@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AI Front Desk — Hotel & Resort Receptionist</title>
+<title>AI Front Desk for Hotels & Resorts</title>
 <style>
   :root{
     --bg1:#0b1b2b;
@@ -32,23 +32,33 @@
     justify-content:center;
     padding:24px;
   }
+  body::before{
+    content:"";
+    position:fixed; inset:0; z-index:-1;
+    background:
+      radial-gradient(500px 500px at 15% 20%, rgba(217,179,108,0.25), transparent 70%),
+      radial-gradient(600px 600px at 85% 15%, rgba(108,198,217,0.22), transparent 70%),
+      radial-gradient(550px 550px at 50% 95%, rgba(124,92,255,0.18), transparent 70%);
+    filter:blur(10px);
+  }
   .app{
     width:100%;
     max-width:900px;
-    background:rgba(255,255,255,0.03);
-    border:1px solid rgba(255,255,255,0.08);
-    border-radius:20px;
+    background:rgba(255,255,255,0.07);
+    border:1px solid rgba(255,255,255,0.18);
+    border-radius:24px;
     overflow:hidden;
-    box-shadow:0 30px 80px rgba(0,0,0,0.45);
-    backdrop-filter:blur(6px);
+    box-shadow:0 30px 80px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.15);
+    backdrop-filter:blur(22px) saturate(180%);
+    -webkit-backdrop-filter:blur(22px) saturate(180%);
   }
   header{
     padding:20px 28px;
     display:flex;
     align-items:center;
     justify-content:space-between;
-    border-bottom:1px solid rgba(255,255,255,0.08);
-    background:linear-gradient(90deg, rgba(217,179,108,0.08), transparent 60%);
+    border-bottom:1px solid rgba(255,255,255,0.12);
+    background:linear-gradient(90deg, rgba(217,179,108,0.12), rgba(108,198,217,0.06) 60%, transparent);
     flex-wrap:wrap;
     gap:12px;
   }
@@ -78,16 +88,18 @@
   .settings{
     display:flex;gap:10px;flex-wrap:wrap;align-items:center;
     padding:14px 28px;
-    background:rgba(255,255,255,0.02);
-    border-bottom:1px solid rgba(255,255,255,0.06);
+    background:rgba(255,255,255,0.04);
+    border-bottom:1px solid rgba(255,255,255,0.1);
   }
   .settings label{font-size:11.5px;color:var(--muted); display:block; margin-bottom:4px;}
   .settings .field{display:flex; flex-direction:column;}
   .settings input[type="text"], .settings select{
     padding:9px 12px;
-    border-radius:10px;
-    border:1px solid rgba(255,255,255,0.12);
-    background:rgba(255,255,255,0.04);
+    border-radius:12px;
+    border:1px solid rgba(255,255,255,0.18);
+    background:rgba(255,255,255,0.08);
+    backdrop-filter:blur(10px);
+    -webkit-backdrop-filter:blur(10px);
     color:var(--text);
     font-size:13.5px;
     outline:none;
@@ -97,9 +109,11 @@
   .settings input:focus, .settings select:focus{border-color:var(--accent2);}
   .settings button{
     padding:9px 16px;
-    border-radius:10px;
-    border:none;
-    background:var(--accent);
+    border-radius:12px;
+    border:1px solid rgba(255,255,255,0.25);
+    background:linear-gradient(135deg, rgba(217,179,108,0.9), rgba(169,121,58,0.9));
+    backdrop-filter:blur(10px);
+    -webkit-backdrop-filter:blur(10px);
     color:#2a1d04;
     font-weight:600;
     cursor:pointer;
@@ -115,15 +129,17 @@
   .chip{
     font-size:12.5px;
     color:var(--text);
-    background:rgba(255,255,255,0.05);
-    border:1px solid rgba(255,255,255,0.1);
+    background:rgba(255,255,255,0.08);
+    border:1px solid rgba(255,255,255,0.16);
+    backdrop-filter:blur(8px);
+    -webkit-backdrop-filter:blur(8px);
     padding:7px 12px;
     border-radius:999px;
     cursor:pointer;
     transition:.15s;
     white-space:nowrap;
   }
-  .chip:hover{background:rgba(217,179,108,0.18); border-color:rgba(217,179,108,0.4);}
+  .chip:hover{background:rgba(217,179,108,0.22); border-color:rgba(217,179,108,0.45);}
 
   .chat{
     height:380px;
@@ -133,10 +149,10 @@
     flex-direction:column;
     gap:12px;
   }
-  .msg{max-width:78%; padding:11px 15px; border-radius:16px; font-size:14.5px; line-height:1.45; animation:fadeIn .25s ease;}
+  .msg{max-width:78%; padding:11px 15px; border-radius:16px; font-size:14.5px; line-height:1.45; animation:fadeIn .25s ease; border:1px solid rgba(255,255,255,0.12); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);}
   @keyframes fadeIn{from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:translateY(0);}}
-  .msg.bot{background:var(--bot); align-self:flex-start; border-bottom-left-radius:4px;}
-  .msg.user{background:var(--user); align-self:flex-end; border-bottom-right-radius:4px;}
+  .msg.bot{background:rgba(29,59,87,0.55); align-self:flex-start; border-bottom-left-radius:4px;}
+  .msg.user{background:rgba(45,95,70,0.55); align-self:flex-end; border-bottom-right-radius:4px;}
   .msg .tag{display:block; font-size:10.5px; color:var(--muted); margin-bottom:4px; text-transform:uppercase; letter-spacing:.6px;}
 
   .controls{
@@ -168,9 +184,11 @@
   .text-input input{
     flex:1;
     padding:13px 16px;
-    border-radius:12px;
-    border:1px solid rgba(255,255,255,0.12);
-    background:rgba(255,255,255,0.04);
+    border-radius:14px;
+    border:1px solid rgba(255,255,255,0.18);
+    background:rgba(255,255,255,0.08);
+    backdrop-filter:blur(10px);
+    -webkit-backdrop-filter:blur(10px);
     color:var(--text);
     font-size:14px;
     outline:none;
@@ -178,9 +196,9 @@
   .text-input input:focus{border-color:var(--accent2);}
   .send{
     padding:0 18px;
-    border-radius:12px;
-    border:none;
-    background:var(--accent);
+    border-radius:14px;
+    border:1px solid rgba(255,255,255,0.25);
+    background:linear-gradient(135deg, rgba(217,179,108,0.9), rgba(169,121,58,0.9));
     color:#2a1d04;
     font-weight:600;
     cursor:pointer;
@@ -196,8 +214,10 @@
 
   .mute-btn{
     width:44px;height:44px;border-radius:50%;
-    border:1px solid rgba(255,255,255,0.12);
-    background:rgba(255,255,255,0.04);
+    border:1px solid rgba(255,255,255,0.18);
+    background:rgba(255,255,255,0.08);
+    backdrop-filter:blur(10px);
+    -webkit-backdrop-filter:blur(10px);
     color:var(--text);
     font-size:17px;
     cursor:pointer;
@@ -212,7 +232,7 @@
       <div class="logo">🏨</div>
       <div>
         <h1 id="brandTitle">AI Front Desk</h1>
-        <p id="brandSubtitle">Voice Receptionist — Hotels &amp; Resorts</p>
+        <p id="brandSubtitle">Voice Receptionist for Hotels &amp; Resorts</p>
       </div>
     </div>
     <div class="status">
@@ -233,12 +253,27 @@
         <option value="resort">Resort</option>
       </select>
     </div>
+    <div class="field">
+      <label for="langSelect">Language</label>
+      <select id="langSelect">
+        <option value="en-IN">English</option>
+        <option value="hi-IN">Hindi</option>
+        <option value="kn-IN">Kannada</option>
+        <option value="ta-IN">Tamil</option>
+        <option value="te-IN">Telugu</option>
+        <option value="ml-IN">Malayalam</option>
+        <option value="mr-IN">Marathi</option>
+        <option value="bn-IN">Bengali</option>
+        <option value="gu-IN">Gujarati</option>
+        <option value="pa-IN">Punjabi</option>
+      </select>
+    </div>
     <button id="applySettings">Update</button>
     <div class="field">
       <label for="voiceSelect">Voice</label>
       <select id="voiceSelect"><option value="">Loading voices…</option></select>
     </div>
-    <div class="note">Works for any Indian hotel or resort — just change the name and type above and Ava adapts her answers (business-centre info for a hotel, beach/pool activities for a resort). Rates are shown in ₹.</div>
+    <div class="note">Works for any Indian hotel or resort, just change the name and type above and Ava adapts her answers (business-centre info for a hotel, beach/pool activities for a resort). Rates are shown in ₹.</div>
   </div>
 
   <div class="quickrow" id="quickRow"></div>
@@ -255,7 +290,7 @@
     </div>
     <button class="mute-btn" id="muteBtn" title="Toggle voice reply">🔊</button>
   </div>
-  <div class="hint">Works best in Chrome or Edge (uses the Web Speech API). Click the mic once to start listening, click again to stop.</div>
+  <div class="hint">Works best in Chrome or Edge (uses the Web Speech API). Click the mic once to start listening, click again to stop. Pick a language above for speech in that language, voice quality depends on what your device offers.</div>
 </div>
 
 <script>
@@ -274,6 +309,7 @@
   const brandTitle = document.getElementById('brandTitle');
   const brandSubtitle = document.getElementById('brandSubtitle');
   const voiceSelect = document.getElementById('voiceSelect');
+  const langSelect = document.getElementById('langSelect');
 
   let muted = false;
   let listening = false;
@@ -281,14 +317,226 @@
   const AGENT_NAME = "Ava";
   let HOTEL = hotelNameInput.value.trim() || "our hotel";
   let TYPE = propertyType.value; // 'hotel' or 'resort'
+  let LANG = langSelect.value;   // BCP-47 code, e.g. 'hi-IN'
 
   function propertyWord(){ return TYPE === 'resort' ? 'resort' : 'hotel'; }
 
   function refreshBrand(){
     brandTitle.textContent = HOTEL;
-    brandSubtitle.textContent = `AI Front Desk — Voice Receptionist (${TYPE === 'resort' ? 'Resort' : 'Hotel'})`;
+    brandSubtitle.textContent = `AI Front Desk for your ${TYPE === 'resort' ? 'Resort' : 'Hotel'}`;
   }
   refreshBrand();
+
+  // ---------- Translations for the core conversation (FAQ answers stay in English) ----------
+  const TRANSLATIONS = {
+    'en-IN': {
+      greet: "Hi, thanks for calling {hotel}. I'm Ava at the front desk. How can I help? I can check rates, book a room, or answer questions about your stay.",
+      greetReply: "Hi there{name}! You've reached {hotel}, I'm Ava at the front desk. What can I help you with? A booking, room info, or anything else about your stay.",
+      thanks: "Anytime! Is there anything else I can help you with?",
+      bye: "Thanks so much for calling {hotel}{name}. Take care, and I hope to see you here soon.",
+      escalate: "Of course. Give me a second and I'll get one of our team on the line for you.",
+      complaintAsk: "Oh no, I'm sorry to hear that. That's definitely not how we want things to go. Could you tell me your room number so I can get someone to sort it out right away?",
+      complaintFlagged: "Thanks. I've flagged room {room} to our duty manager, someone should be with you within 15 minutes. Anything else I can help with while you wait?",
+      complaintNoRoom: "No worries. Whenever you've got the room number, just let me know, or I can send someone over to find you.",
+      bookingAsk: "Happy to help you book a stay at {hotel}. Right now we've got: {rooms}, plus taxes. What dates were you thinking, and how many guests?",
+      bookingRoom: "Noted, \"{details}\". Which room sounds good: {opts}?",
+      bookingConfirm: "Perfect, I've put a tentative hold on a {room} for you. Could I grab a name and phone number to lock in the booking?",
+      bookingDone: "That's everything I need, you're all set! I'll get a confirmation sent to your phone shortly for the {room}, rate plus GST. Anything else you'd like to ask about?",
+      price: "Current rates: {rooms}, plus taxes, breakfast and Wi-Fi included. Want me to check what's open for your dates?",
+      fallback: "Hmm, I want to make sure I get that right for you. Could you say that another way? I can help with bookings, rates, amenities, dining, or check-in and check-out times, or get you a real person if that's easier.",
+      settingsApplied: "Got it. I'll answer now as if you're calling {hotel}. What would you like to know?",
+      checkIn: "Check-in's from 12 noon, and check-out's by 11 in the morning, fairly standard timing. If your flight or train gets in early, just give us a shout and we'll try and get you in sooner, depending on what's free that day.",
+      checkOut: "Check-out is by 11 AM. Running late? A few hours' extension is usually possible for a small fee, worth asking at the desk the morning you leave rather than assuming it's fine.",
+      wifi: "Wi-Fi's free right across the property. The network name and password are on your welcome card, if you've misplaced it, just ask anyone at the desk and they'll read it out to you."
+    },
+    'hi-IN': {
+      greet: "नमस्ते, {hotel} में कॉल करने के लिए धन्यवाद। मैं एवा हूं, फ्रंट डेस्क से। मैं कमरे की दरें बता सकती हूं, बुकिंग कर सकती हूं, या आपके ठहरने से जुड़े सवालों के जवाब दे सकती हूं।",
+      greetReply: "नमस्ते{name}! आपने {hotel} से संपर्क किया है, मैं एवा हूं, फ्रंट डेस्क पर। बताइए, बुकिंग चाहिए, कमरे की जानकारी, या कुछ और?",
+      thanks: "कभी भी! क्या किसी और चीज़ में मदद कर सकती हूं?",
+      bye: "{hotel} को कॉल करने के लिए बहुत धन्यवाद{name}। अपना ख्याल रखिए, फिर मिलेंगे।",
+      escalate: "बिल्कुल, एक पल दीजिए, मैं हमारी टीम के किसी सदस्य से आपकी बात करवाती हूं।",
+      complaintAsk: "यह सुनकर अफ़सोस हुआ। ऐसा नहीं होना चाहिए था। अपना कमरा नंबर बता सकते हैं, ताकि मैं तुरंत किसी को भेज सकूं?",
+      complaintFlagged: "धन्यवाद। मैंने कमरा {room} की जानकारी ड्यूटी मैनेजर को दे दी है, 15 मिनट में कोई आपके पास पहुंच जाएगा। और कुछ चाहिए?",
+      complaintNoRoom: "कोई बात नहीं। जब भी कमरा नंबर मिल जाए, बता दीजिएगा, या मैं किसी को आपको ढूंढने भेज सकती हूं।",
+      bookingAsk: "{hotel} में बुकिंग में खुशी से मदद करूंगी। अभी हमारे पास हैं: {rooms}, टैक्स अलग से। किन तारीखों के बारे में सोच रहे हैं, और कितने मेहमान होंगे?",
+      bookingRoom: "ठीक है, नोट कर लिया, \"{details}\"। कौन सा कमरा पसंद करेंगे: {opts}?",
+      bookingConfirm: "बढ़िया, मैंने {room} के लिए अस्थायी होल्ड लगा दिया है। बुकिंग पक्की करने के लिए नाम और फोन नंबर बता सकते हैं?",
+      bookingDone: "बस इतना ही चाहिए था, आपकी बुकिंग हो गई! {room} के लिए जल्द ही आपके फोन पर पुष्टि आ जाएगी, दर के साथ जीएसटी भी जुड़ेगा। और कुछ पूछना है?",
+      price: "मौजूदा दरें: {rooms}, टैक्स अलग से, नाश्ता और वाई-फाई शामिल है। क्या मैं आपकी तारीखों के लिए उपलब्धता देखूं?",
+      fallback: "मैं सही जवाब देना चाहती हूं। क्या आप इसे दूसरे तरीके से कह सकते हैं? मैं बुकिंग, दरें, सुविधाएं, खाना, या चेक-इन और चेक-आउट समय में मदद कर सकती हूं, या किसी असली व्यक्ति से बात करवा सकती हूं।",
+      settingsApplied: "ठीक है, अब मैं {hotel} की ओर से जवाब दूंगी। क्या जानना चाहेंगे?",
+      checkIn: "चेक-इन दोपहर 12 बजे से है, और चेक-आउट सुबह 11 बजे तक, यह आम समय है। अगर फ्लाइट या ट्रेन जल्दी आ रही है, तो बताइए, हम कोशिश करेंगे।",
+      checkOut: "चेक-आउट सुबह 11 बजे तक है। अगर देर हो रही है, तो कुछ घंटों का विस्तार छोटे शुल्क पर मिल सकता है, जाने वाले दिन सुबह डेस्क पर पूछ लीजिएगा।",
+      wifi: "पूरी प्रॉपर्टी में वाई-फाई मुफ्त है। नेटवर्क नाम और पासवर्ड आपके वेलकम कार्ड पर है, अगर खो गया है, तो डेस्क पर किसी से पूछ लीजिए।"
+    },
+    'kn-IN': {
+      greet: "ನಮಸ್ಕಾರ, {hotel} ಗೆ ಕರೆ ಮಾಡಿದ್ದಕ್ಕೆ ಧನ್ಯವಾದಗಳು. ನಾನು ಅವಾ, ಫ್ರಂಟ್ ಡೆಸ್ಕ್‌ನಿಂದ. ನಾನು ದರಗಳನ್ನು ಹೇಳಬಹುದು, ಬುಕಿಂಗ್ ಮಾಡಬಹುದು, ಅಥವಾ ನಿಮ್ಮ ವಾಸ್ತವ್ಯದ ಬಗ್ಗೆ ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರಿಸಬಹುದು.",
+      greetReply: "ನಮಸ್ಕಾರ{name}! ನೀವು {hotel} ಅನ್ನು ಸಂಪರ್ಕಿಸಿದ್ದೀರಿ, ನಾನು ಅವಾ, ಫ್ರಂಟ್ ಡೆಸ್ಕ್‌ನಲ್ಲಿ. ಏನು ಸಹಾಯ ಬೇಕು, ಬುಕಿಂಗ್, ಕೊಠಡಿ ಮಾಹಿತಿ, ಅಥವಾ ಇನ್ನೇನಾದರೂ?",
+      thanks: "ಯಾವಾಗಲೂ ಸಂತೋಷ! ಇನ್ನೇನಾದರೂ ಸಹಾಯ ಬೇಕೇ?",
+      bye: "{hotel} ಗೆ ಕರೆ ಮಾಡಿದ್ದಕ್ಕೆ ತುಂಬಾ ಧನ್ಯವಾದಗಳು{name}. ಜಾಗ್ರತೆ ಇರಲಿ, ಮತ್ತೆ ಭೇಟಿಯಾಗೋಣ.",
+      escalate: "ಖಂಡಿತ, ಒಂದು ಕ್ಷಣ ಕೊಡಿ, ನಮ್ಮ ತಂಡದ ಯಾರಾದರೂ ಜೊತೆ ಮಾತನಾಡಿಸುತ್ತೇನೆ.",
+      complaintAsk: "ಅಯ್ಯೋ, ಇದನ್ನು ಕೇಳಿ ಬೇಸರವಾಯಿತು. ಹಾಗೆ ಆಗಬಾರದಿತ್ತು. ನಿಮ್ಮ ಕೊಠಡಿ ಸಂಖ್ಯೆ ಹೇಳಬಹುದೇ, ಆದಷ್ಟು ಬೇಗ ಯಾರನ್ನಾದರೂ ಕಳುಹಿಸುತ್ತೇನೆ.",
+      complaintFlagged: "ಧನ್ಯವಾದಗಳು. ಕೊಠಡಿ {room} ಬಗ್ಗೆ ಡ್ಯೂಟಿ ಮ್ಯಾನೇಜರ್‌ಗೆ ತಿಳಿಸಿದ್ದೇನೆ, 15 ನಿಮಿಷದೊಳಗೆ ಯಾರಾದರೂ ಬರುತ್ತಾರೆ. ಇನ್ನೇನಾದರೂ ಬೇಕೇ?",
+      complaintNoRoom: "ಪರವಾಗಿಲ್ಲ. ಕೊಠಡಿ ಸಂಖ್ಯೆ ಸಿಕ್ಕಾಗ ತಿಳಿಸಿ, ಅಥವಾ ನಾನು ಯಾರನ್ನಾದರೂ ನಿಮ್ಮನ್ನು ಹುಡುಕಲು ಕಳುಹಿಸಬಹುದು.",
+      bookingAsk: "{hotel} ನಲ್ಲಿ ಬುಕಿಂಗ್ ಮಾಡಲು ಸಂತೋಷದಿಂದ ಸಹಾಯ ಮಾಡುತ್ತೇನೆ. ಈಗ ನಮ್ಮಲ್ಲಿ ಇವೆ: {rooms}, ತೆರಿಗೆ ಹೆಚ್ಚುವರಿ. ಯಾವ ದಿನಾಂಕಗಳು, ಮತ್ತು ಎಷ್ಟು ಅತಿಥಿಗಳು?",
+      bookingRoom: "ಸರಿ, ಗಮನಿಸಿದ್ದೇನೆ, \"{details}\". ಯಾವ ಕೊಠಡಿ ಇಷ್ಟವಾಗುತ್ತದೆ: {opts}?",
+      bookingConfirm: "ಅದ್ಭುತ, {room} ಗಾಗಿ ತಾತ್ಕಾಲಿಕ ಹೋಲ್ಡ್ ಇಟ್ಟಿದ್ದೇನೆ. ಬುಕಿಂಗ್ ಖಚಿತಪಡಿಸಲು ಹೆಸರು ಮತ್ತು ಫೋನ್ ನಂಬರ್ ಕೊಡಬಹುದೇ?",
+      bookingDone: "ಇಷ್ಟೇ ಬೇಕಾಗಿತ್ತು, ನಿಮ್ಮ ಬುಕಿಂಗ್ ಆಗಿದೆ! {room} ಗಾಗಿ ಶೀಘ್ರದಲ್ಲೇ ನಿಮ್ಮ ಫೋನ್‌ಗೆ ದೃಢೀಕರಣ ಬರುತ್ತದೆ, ದರದ ಜೊತೆಗೆ ಜಿಎಸ್‌ಟಿ ಕೂಡ ಸೇರುತ್ತದೆ. ಇನ್ನೇನಾದರೂ ಕೇಳಬೇಕೇ?",
+      price: "ಪ್ರಸ್ತುತ ದರಗಳು: {rooms}, ತೆರಿಗೆ ಹೆಚ್ಚುವರಿ, ಬ್ರೇಕ್‌ಫಾಸ್ಟ್ ಮತ್ತು ವೈ-ಫೈ ಸೇರಿದೆ. ನಿಮ್ಮ ದಿನಾಂಕಗಳಿಗೆ ಲಭ್ಯತೆ ನೋಡಲೇ?",
+      fallback: "ನಾನು ಸರಿಯಾದ ಉತ್ತರ ಕೊಡಬೇಕು ಎಂದುಕೊಳ್ಳುತ್ತೇನೆ. ಬೇರೆ ರೀತಿಯಲ್ಲಿ ಹೇಳಬಹುದೇ? ಬುಕಿಂಗ್, ದರಗಳು, ಸೌಲಭ್ಯಗಳು, ಊಟ, ಅಥವಾ ಚೆಕ್-ಇನ್ ಚೆಕ್-ಔಟ್ ಸಮಯದಲ್ಲಿ ಸಹಾಯ ಮಾಡಬಲ್ಲೆ, ಅಥವಾ ನಿಜವಾದ ವ್ಯಕ್ತಿಯೊಂದಿಗೆ ಮಾತನಾಡಿಸಬಲ್ಲೆ.",
+      settingsApplied: "ಸರಿ, ಈಗ ನಾನು {hotel} ಪರವಾಗಿ ಉತ್ತರಿಸುತ್ತೇನೆ. ಏನು ತಿಳಿಯಬೇಕು?",
+      checkIn: "ಚೆಕ್-ಇನ್ ಮಧ್ಯಾಹ್ನ 12 ಗಂಟೆಯಿಂದ, ಚೆಕ್-ಔಟ್ ಬೆಳಿಗ್ಗೆ 11 ಗಂಟೆಯವರೆಗೆ, ಇದು ಸಾಮಾನ್ಯ ಸಮಯ. ಫ್ಲೈಟ್ ಅಥವಾ ರೈಲು ಬೇಗ ಬಂದರೆ, ತಿಳಿಸಿ, ಪ್ರಯತ್ನಿಸುತ್ತೇವೆ.",
+      checkOut: "ಚೆಕ್-ಔಟ್ ಬೆಳಿಗ್ಗೆ 11 ಗಂಟೆಯವರೆಗೆ. ತಡವಾದರೆ, ಸ್ವಲ್ಪ ಶುಲ್ಕದೊಂದಿಗೆ ಕೆಲವು ಗಂಟೆಗಳ ವಿಸ್ತರಣೆ ಸಾಧ್ಯ, ಹೋಗುವ ದಿನ ಬೆಳಿಗ್ಗೆ ಡೆಸ್ಕ್‌ನಲ್ಲಿ ಕೇಳಿ.",
+      wifi: "ಇಡೀ ಪ್ರಾಪರ್ಟಿಯಲ್ಲಿ ವೈ-ಫೈ ಉಚಿತ. ನೆಟ್‌ವರ್ಕ್ ಹೆಸರು ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ನಿಮ್ಮ ವೆಲ್‌ಕಮ್ ಕಾರ್ಡ್‌ನಲ್ಲಿದೆ, ಕಳೆದುಹೋಗಿದ್ದರೆ, ಡೆಸ್ಕ್‌ನಲ್ಲಿ ಯಾರನ್ನಾದರೂ ಕೇಳಿ."
+    },
+    'ta-IN': {
+      greet: "வணக்கம், {hotel} ஐ தொடர்பு கொண்டதற்கு நன்றி. நான் ஏவா, முன் அலுவலகத்திலிருந்து. அறை விலைகள், முன்பதிவு, அல்லது உங்கள் தங்குமிடம் பற்றிய கேள்விகளுக்கு பதிலளிக்க முடியும்.",
+      greetReply: "வணக்கம்{name}! நீங்கள் {hotel} ஐ தொடர்பு கொண்டுள்ளீர்கள், நான் ஏவா, முன் அலுவலகத்தில். என்ன உதவி வேண்டும், முன்பதிவு, அறை தகவல், அல்லது வேறு ஏதாவது?",
+      thanks: "எப்போதும் மகிழ்ச்சி! வேறு ஏதாவது உதவி வேண்டுமா?",
+      bye: "{hotel} ஐ தொடர்பு கொண்டதற்கு மிக்க நன்றி{name}. பத்திரமாக இருங்கள், மீண்டும் சந்திப்போம்.",
+      escalate: "நிச்சயமாக, ஒரு நிமிடம் கொடுங்கள், எங்கள் குழுவில் ஒருவரை தொடர்பில் வைக்கிறேன்.",
+      complaintAsk: "அய்யோ, இதைக் கேட்க வருத்தமாக இருக்கிறது. இப்படி நடக்கக்கூடாது. உங்கள் அறை எண்ணைச் சொல்ல முடியுமா, உடனே யாரையாவது அனுப்புகிறேன்.",
+      complaintFlagged: "நன்றி. அறை {room} பற்றி டியூட்டி மேனேஜரிடம் தெரிவித்துவிட்டேன், 15 நிமிடத்தில் யாராவது வருவார்கள். காத்திருக்கும்போது வேறு உதவி வேண்டுமா?",
+      complaintNoRoom: "பரவாயில்லை. அறை எண் கிடைத்தவுடன் சொல்லுங்கள், அல்லது உங்களைத் தேட யாரையாவது அனுப்பலாம்.",
+      bookingAsk: "{hotel} இல் முன்பதிவு செய்ய மகிழ்ச்சியுடன் உதவுகிறேன். தற்போது எங்களிடம் உள்ளவை: {rooms}, வரி தனி. எந்த தேதிகள், எத்தனை விருந்தினர்கள்?",
+      bookingRoom: "சரி, குறித்துக்கொண்டேன், \"{details}\". எந்த அறை பிடிக்கும்: {opts}?",
+      bookingConfirm: "அருமை, {room} க்கு தற்காலிக ஹோல்ட் வைத்துவிட்டேன். முன்பதிவை உறுதிசெய்ய பெயர் மற்றும் தொலைபேசி எண் தர முடியுமா?",
+      bookingDone: "இவ்வளவுதான் தேவை, உங்கள் முன்பதிவு முடிந்தது! {room} க்கான உறுதிப்படுத்தல் விரைவில் உங்கள் தொலைபேசிக்கு வரும், விலையுடன் ஜிஎஸ்டியும் சேரும். வேறு ஏதாவது கேட்க வேண்டுமா?",
+      price: "தற்போதைய விலைகள்: {rooms}, வரி தனி, காலை உணவு மற்றும் வைஃபை சேர்ந்தது. உங்கள் தேதிகளுக்கு கிடைக்குமா எனப் பார்க்கட்டுமா?",
+      fallback: "சரியான பதில் தர விரும்புகிறேன். வேறு விதமாக சொல்ல முடியுமா? முன்பதிவு, விலைகள், வசதிகள், உணவு, அல்லது செக்-இன் செக்-அவுட் நேரத்தில் உதவ முடியும், அல்லது ஒரு நபரிடம் பேசவைக்கலாம்.",
+      settingsApplied: "சரி, இப்போது {hotel} சார்பாக பதிலளிக்கிறேன். என்ன தெரிந்துகொள்ள வேண்டும்?",
+      checkIn: "செக்-இன் மதியம் 12 மணி முதல், செக்-அவுட் காலை 11 மணி வரை, இது வழக்கமான நேரம். விமானம் அல்லது ரயில் சீக்கிரம் வந்தால், சொல்லுங்கள், முயற்சிப்போம்.",
+      checkOut: "செக்-அவுட் காலை 11 மணி வரை. தாமதமானால், சிறிய கட்டணத்துடன் சில மணிநேர நீட்டிப்பு பொதுவாக முடியும், புறப்படும் நாள் காலையில் டெஸ்கில் கேளுங்கள்.",
+      wifi: "முழு இடத்திலும் வைஃபை இலவசம். நெட்வொர்க் பெயர் மற்றும் கடவுச்சொல் உங்கள் வெல்கம் கார்டில் உள்ளது, தொலைந்துவிட்டால், டெஸ்கில் யாரிடமாவது கேளுங்கள்."
+    },
+    'te-IN': {
+      greet: "నమస్కారం, {hotel}కి కాల్ చేసినందుకు ధన్యవాదాలు. నేను అవా, ఫ్రంట్ డెస్క్ నుండి. రేట్లు చెప్పగలను, బుకింగ్ చేయగలను, లేదా మీ బస గురించిన ప్రశ్నలకు సమాధానం ఇవ్వగలను.",
+      greetReply: "నమస్కారం{name}! మీరు {hotel}ని సంప్రదించారు, నేను అవా, ఫ్రంట్ డెస్క్‌లో. ఏమి సహాయం కావాలి, బుకింగ్, గది సమాచారం, లేదా ఇంకేదైనా?",
+      thanks: "ఎప్పుడైనా సంతోషమే! ఇంకేమైనా సహాయం కావాలా?",
+      bye: "{hotel}కి కాల్ చేసినందుకు చాలా ధన్యవాదాలు{name}. జాగ్రత్తగా ఉండండి, మళ్ళీ కలుద్దాం.",
+      escalate: "తప్పకుండా, ఒక నిమిషం ఇవ్వండి, మా బృందంలో ఒకరిని మాట్లాడిస్తాను.",
+      complaintAsk: "అయ్యో, ఇది వినడం బాధగా ఉంది. ఇలా జరగకూడదు. మీ గది నంబర్ చెప్పగలరా, వెంటనే ఎవరినైనా పంపిస్తాను.",
+      complaintFlagged: "ధన్యవాదాలు. గది {room} గురించి డ్యూటీ మేనేజర్‌కి తెలిపాను, 15 నిమిషాల్లో ఎవరైనా వస్తారు. ఎదురుచూస్తున్నప్పుడు ఇంకేమైనా కావాలా?",
+      complaintNoRoom: "పర్వాలేదు. గది నంబర్ దొరికినప్పుడు చెప్పండి, లేదా మిమ్మల్ని వెతకడానికి ఎవరినైనా పంపగలను.",
+      bookingAsk: "{hotel}లో బుకింగ్ చేయడానికి సంతోషంగా సహాయం చేస్తాను. ప్రస్తుతం మా వద్ద ఉన్నవి: {rooms}, పన్నులు అదనం. ఏ తేదీలు ఆలోచిస్తున్నారు, ఎంతమంది అతిథులు?",
+      bookingRoom: "సరే, నోట్ చేసుకున్నాను, \"{details}\". ఏ గది నచ్చుతుంది: {opts}?",
+      bookingConfirm: "అద్భుతం, {room} కోసం తాత్కాలిక హోల్డ్ పెట్టాను. బుకింగ్ ఖరారు చేయడానికి పేరు మరియు ఫోన్ నంబర్ ఇవ్వగలరా?",
+      bookingDone: "ఇంతే కావాలి, మీ బుకింగ్ అయిపోయింది! {room} కోసం త్వరలో మీ ఫోన్‌కి నిర్ధారణ వస్తుంది, రేటుతో పాటు జీఎస్టీ కూడా కలుస్తుంది. ఇంకేమైనా అడగాలా?",
+      price: "ప్రస్తుత రేట్లు: {rooms}, పన్నులు అదనం, బ్రేక్‌ఫాస్ట్ మరియు వైఫై చేర్చబడింది. మీ తేదీలకు లభ్యత చూడనా?",
+      fallback: "నేను సరైన సమాధానం ఇవ్వాలనుకుంటున్నాను. వేరే విధంగా చెప్పగలరా? బుకింగ్, రేట్లు, సౌకర్యాలు, భోజనం, లేదా చెక్-ఇన్ చెక్-అవుట్ సమయాల్లో సహాయం చేయగలను, లేదా నిజమైన వ్యక్తితో మాట్లాడించగలను.",
+      settingsApplied: "సరే, ఇప్పుడు {hotel} తరపున సమాధానం ఇస్తాను. ఏమి తెలుసుకోవాలి?",
+      checkIn: "చెక్-ఇన్ మధ్యాహ్నం 12 గంటల నుండి, చెక్-అవుట్ ఉదయం 11 గంటల వరకు, ఇది సాధారణ సమయం. మీ ఫ్లైట్ లేదా రైలు త్వరగా వస్తే, చెప్పండి, ప్రయత్నిస్తాము.",
+      checkOut: "చెక్-అవుట్ ఉదయం 11 గంటల వరకు. ఆలస్యమైతే, చిన్న రుసుముతో కొన్ని గంటల పొడిగింపు సాధారణంగా సాధ్యం, వెళ్ళే రోజు ఉదయం డెస్క్‌లో అడగండి.",
+      wifi: "మొత్తం ప్రాపర్టీలో వైఫై ఉచితం. నెట్‌వర్క్ పేరు మరియు పాస్‌వర్డ్ మీ వెల్కమ్ కార్డ్‌పై ఉంది, పోయినట్లయితే, డెస్క్‌లో ఎవరినైనా అడగండి."
+    },
+    'ml-IN': {
+      greet: "നമസ്കാരം, {hotel} ലേക്ക് വിളിച്ചതിന് നന്ദി. ഞാൻ ഏവയാണ്, ഫ്രണ്ട് ഡെസ്കിൽ നിന്ന്. നിരക്കുകൾ പറയാം, ബുക്കിംഗ് ചെയ്യാം, അല്ലെങ്കിൽ നിങ്ങളുടെ താമസത്തെക്കുറിച്ചുള്ള ചോദ്യങ്ങൾക്ക് മറുപടി നൽകാം.",
+      greetReply: "നമസ്കാരം{name}! നിങ്ങൾ {hotel} യുമായി ബന്ധപ്പെട്ടിരിക്കുന്നു, ഞാൻ ഏവയാണ്, ഫ്രണ്ട് ഡെസ്കിൽ. എന്ത് സഹായം വേണം, ബുക്കിംഗ്, മുറി വിവരം, അതോ മറ്റെന്തെങ്കിലുമോ?",
+      thanks: "എപ്പോഴും സന്തോഷം! വേറെ എന്തെങ്കിലും സഹായം വേണോ?",
+      bye: "{hotel} ലേക്ക് വിളിച്ചതിന് വളരെ നന്ദി{name}. ശ്രദ്ധിക്കുക, വീണ്ടും കാണാം.",
+      escalate: "തീർച്ചയായും, ഒരു നിമിഷം തരൂ, ഞങ്ങളുടെ ടീമിലെ ഒരാളെ ബന്ധപ്പെടുത്തട്ടെ.",
+      complaintAsk: "അയ്യോ, ഇത് കേട്ട് വിഷമം തോന്നുന്നു. ഇങ്ങനെ സംഭവിക്കാൻ പാടില്ലായിരുന്നു. നിങ്ങളുടെ മുറി നമ്പർ പറയാമോ, ഉടൻ ആരെയെങ്കിലും അയക്കാം.",
+      complaintFlagged: "നന്ദി. മുറി {room} കുറിച്ച് ഡ്യൂട്ടി മാനേജരെ അറിയിച്ചു, 15 മിനിറ്റിനുള്ളിൽ ആരെങ്കിലും വരും. കാത്തിരിക്കുമ്പോൾ വേറെ എന്തെങ്കിലും വേണോ?",
+      complaintNoRoom: "സാരമില്ല. മുറി നമ്പർ കിട്ടുമ്പോൾ പറയൂ, അല്ലെങ്കിൽ നിങ്ങളെ തിരയാൻ ആരെയെങ്കിലും അയക്കാം.",
+      bookingAsk: "{hotel} ൽ ബുക്കിംഗ് ചെയ്യാൻ സന്തോഷത്തോടെ സഹായിക്കാം. ഇപ്പോൾ ഞങ്ങളുടെ പക്കൽ ഉള്ളത്: {rooms}, നികുതി അധികം. ഏത് തീയതികൾ, എത്ര അതിഥികൾ?",
+      bookingRoom: "ശരി, കുറിച്ചുവച്ചു, \"{details}\". ഏത് മുറി ഇഷ്ടമാകും: {opts}?",
+      bookingConfirm: "ഗംഭീരം, {room} നായി താൽക്കാലിക ഹോൾഡ് വച്ചിട്ടുണ്ട്. ബുക്കിംഗ് ഉറപ്പിക്കാൻ പേരും ഫോൺ നമ്പറും തരാമോ?",
+      bookingDone: "ഇത്രയും മതി, നിങ്ങളുടെ ബുക്കിംഗ് പൂർത്തിയായി! {room} നുള്ള സ്ഥിരീകരണം ഉടൻ നിങ്ങളുടെ ഫോണിൽ വരും, നിരക്കിനൊപ്പം ജിഎസ്ടിയും ചേരും. വേറെ എന്തെങ്കിലും ചോദിക്കണോ?",
+      price: "നിലവിലെ നിരക്കുകൾ: {rooms}, നികുതി അധികം, ബ്രേക്ക്ഫാസ്റ്റും വൈഫൈയും ഉൾപ്പെടുന്നു. നിങ്ങളുടെ തീയതികൾക്ക് ലഭ്യത നോക്കട്ടെ?",
+      fallback: "ശരിയായ മറുപടി തരണമെന്ന് ആഗ്രഹിക്കുന്നു. വേറെ രീതിയിൽ പറയാമോ? ബുക്കിംഗ്, നിരക്കുകൾ, സൗകര്യങ്ങൾ, ഭക്ഷണം, അല്ലെങ്കിൽ ചെക്ക്-ഇൻ ചെക്ക്-ഔട്ട് സമയങ്ങളിൽ സഹായിക്കാം, അല്ലെങ്കിൽ ഒരു യഥാർത്ഥ വ്യക്തിയുമായി സംസാരിപ്പിക്കാം.",
+      settingsApplied: "ശരി, ഇപ്പോൾ ഞാൻ {hotel} ന് വേണ്ടി മറുപടി നൽകും. എന്ത് അറിയണം?",
+      checkIn: "ചെക്ക്-ഇൻ ഉച്ചയ്ക്ക് 12 മണി മുതൽ, ചെക്ക്-ഔട്ട് രാവിലെ 11 മണി വരെ, ഇത് സാധാരണ സമയമാണ്. ഫ്ലൈറ്റോ ട്രെയിനോ നേരത്തെ എത്തിയാൽ, പറയൂ, ശ്രമിക്കാം.",
+      checkOut: "ചെക്ക്-ഔട്ട് രാവിലെ 11 മണി വരെ. വൈകിയാൽ, ചെറിയ ചാർജോടെ കുറച്ച് മണിക്കൂർ നീട്ടിക്കിട്ടാം, പോകുന്ന ദിവസം രാവിലെ ഡെസ്കിൽ ചോദിക്കൂ.",
+      wifi: "മുഴുവൻ പ്രോപ്പർട്ടിയിലും വൈഫൈ സൗജന്യമാണ്. നെറ്റ്‌വർക്ക് പേരും പാസ്‌വേഡും നിങ്ങളുടെ വെൽക്കം കാർഡിലുണ്ട്, നഷ്ടപ്പെട്ടെങ്കിൽ, ഡെസ്കിൽ ആരോടെങ്കിലും ചോദിക്കൂ."
+    },
+    'mr-IN': {
+      greet: "नमस्कार, {hotel} ला कॉल केल्याबद्दल धन्यवाद. मी आवा, फ्रंट डेस्कवरून. मी दर सांगू शकते, बुकिंग करू शकते, किंवा तुमच्या मुक्कामाबद्दलच्या प्रश्नांची उत्तरे देऊ शकते.",
+      greetReply: "नमस्कार{name}! तुम्ही {hotel} शी संपर्क साधला आहे, मी आवा, फ्रंट डेस्कवर. काय मदत हवी, बुकिंग, खोलीची माहिती, किंवा आणखी काही?",
+      thanks: "केव्हाही! आणखी काही मदत हवी आहे का?",
+      bye: "{hotel} ला कॉल केल्याबद्दल खूप धन्यवाद{name}. काळजी घ्या, पुन्हा भेटू.",
+      escalate: "नक्कीच, एक क्षण द्या, मी आमच्या टीममधील एखाद्याला बोलायला सांगते.",
+      complaintAsk: "अरेरे, हे ऐकून वाईट वाटलं. असं व्हायला नको होतं. तुमचा खोली क्रमांक सांगाल का, मी लगेच कोणाला तरी पाठवते.",
+      complaintFlagged: "धन्यवाद. खोली {room} बद्दल ड्युटी मॅनेजरला कळवलं आहे, 15 मिनिटांत कोणीतरी येईल. वाट पाहताना आणखी काही हवं आहे का?",
+      complaintNoRoom: "हरकत नाही. खोली क्रमांक मिळाला की सांगा, किंवा मी तुम्हाला शोधायला कोणाला तरी पाठवू शकते.",
+      bookingAsk: "{hotel} मध्ये बुकिंग करायला आनंदाने मदत करेन. सध्या आमच्याकडे आहेत: {rooms}, कर वेगळा. कोणत्या तारखा विचार करत आहात, आणि किती पाहुणे?",
+      bookingRoom: "ठीक आहे, नोंद केली, \"{details}\". कोणती खोली आवडेल: {opts}?",
+      bookingConfirm: "छान, {room} साठी तात्पुरती होल्ड ठेवली आहे. बुकिंग पक्की करण्यासाठी नाव आणि फोन नंबर देऊ शकाल का?",
+      bookingDone: "इतकंच हवं होतं, तुमचं बुकिंग झालं! {room} साठी लवकरच तुमच्या फोनवर पुष्टी येईल, दरासोबत जीएसटीही जोडला जाईल. आणखी काही विचारायचं आहे का?",
+      price: "सध्याचे दर: {rooms}, कर वेगळा, नाश्ता आणि वाय-फाय समाविष्ट. तुमच्या तारखांसाठी उपलब्धता बघू का?",
+      fallback: "मला बरोबर उत्तर द्यायचं आहे. वेगळ्या पद्धतीने सांगाल का? बुकिंग, दर, सुविधा, जेवण, किंवा चेक-इन चेक-आउट वेळांमध्ये मदत करू शकते, किंवा खऱ्या व्यक्तीशी बोलवून देऊ शकते.",
+      settingsApplied: "ठीक आहे, आता मी {hotel} च्या वतीने उत्तर देईन. काय जाणून घ्यायचं आहे?",
+      checkIn: "चेक-इन दुपारी 12 वाजल्यापासून, आणि चेक-आउट सकाळी 11 पर्यंत, ही नेहमीची वेळ आहे. तुमचं विमान किंवा ट्रेन लवकर आली तर सांगा, आम्ही प्रयत्न करू.",
+      checkOut: "चेक-आउट सकाळी 11 पर्यंत आहे. उशीर होत असेल तर, थोड्या शुल्कात काही तासांची मुदतवाढ साधारणपणे मिळू शकते, निघण्याच्या दिवशी सकाळी डेस्कवर विचारा.",
+      wifi: "संपूर्ण प्रॉपर्टीमध्ये वाय-फाय मोफत आहे. नेटवर्कचं नाव आणि पासवर्ड तुमच्या वेलकम कार्डवर आहे, हरवलं असेल तर डेस्कवर कोणालाही विचारा."
+    },
+    'bn-IN': {
+      greet: "নমস্কার, {hotel}-এ কল করার জন্য ধন্যবাদ। আমি আভা, ফ্রন্ট ডেস্ক থেকে। আমি রেট বলতে পারি, বুকিং করতে পারি, অথবা আপনার থাকার বিষয়ে প্রশ্নের উত্তর দিতে পারি।",
+      greetReply: "নমস্কার{name}! আপনি {hotel}-এর সাথে যোগাযোগ করেছেন, আমি আভা, ফ্রন্ট ডেস্কে। কী সাহায্য লাগবে, বুকিং, রুমের তথ্য, নাকি অন্য কিছু?",
+      thanks: "যেকোনো সময়! আর কিছু সাহায্য লাগবে?",
+      bye: "{hotel}-এ কল করার জন্য অনেক ধন্যবাদ{name}। ভালো থাকবেন, আবার দেখা হবে।",
+      escalate: "অবশ্যই, একটু সময় দিন, আমাদের টিমের কাউকে লাইনে দিচ্ছি।",
+      complaintAsk: "ওহ, এটা শুনে খারাপ লাগল। এমনটা হওয়া উচিত নয়। আপনার রুম নম্বরটা বলবেন, আমি এখনই কাউকে পাঠাচ্ছি।",
+      complaintFlagged: "ধন্যবাদ। রুম {room} সম্পর্কে ডিউটি ম্যানেজারকে জানিয়ে দিয়েছি, 15 মিনিটের মধ্যে কেউ আসবে। অপেক্ষার সময় আর কিছু লাগবে?",
+      complaintNoRoom: "কোনো অসুবিধা নেই। রুম নম্বর পেলেই জানাবেন, অথবা আমি আপনাকে খুঁজতে কাউকে পাঠাতে পারি।",
+      bookingAsk: "{hotel}-এ বুকিং করতে খুশি মনে সাহায্য করব। এখন আমাদের কাছে আছে: {rooms}, কর আলাদা। কোন তারিখ ভাবছেন, আর কতজন অতিথি?",
+      bookingRoom: "ঠিক আছে, লিখে রাখলাম, \"{details}\"। কোন রুম পছন্দ হবে: {opts}?",
+      bookingConfirm: "দারুণ, {room}-এর জন্য সাময়িক হোল্ড রেখেছি। বুকিং পাকা করতে নাম আর ফোন নম্বর দিতে পারবেন?",
+      bookingDone: "এটুকুই দরকার ছিল, আপনার বুকিং হয়ে গেছে! {room}-এর জন্য শীঘ্রই আপনার ফোনে নিশ্চিতকরণ আসবে, রেটের সাথে জিএসটিও যোগ হবে। আর কিছু জানতে চান?",
+      price: "বর্তমান রেট: {rooms}, কর আলাদা, ব্রেকফাস্ট আর ওয়াই-ফাই অন্তর্ভুক্ত। আপনার তারিখের জন্য উপলব্ধতা দেখব?",
+      fallback: "আমি সঠিক উত্তর দিতে চাই। অন্যভাবে বলবেন? বুকিং, রেট, সুবিধা, খাবার, অথবা চেক-ইন চেক-আউট সময়ে সাহায্য করতে পারি, অথবা আসল মানুষের সাথে কথা বলিয়ে দিতে পারি।",
+      settingsApplied: "ঠিক আছে, এখন আমি {hotel}-এর পক্ষ থেকে উত্তর দেব। কী জানতে চান?",
+      checkIn: "চেক-ইন দুপুর 12টা থেকে, আর চেক-আউট সকাল 11টার মধ্যে, এটা সাধারণ সময়। আপনার ফ্লাইট বা ট্রেন তাড়াতাড়ি এলে জানাবেন, আমরা চেষ্টা করব।",
+      checkOut: "চেক-আউট সকাল 11টার মধ্যে। দেরি হলে, সামান্য চার্জে কয়েক ঘণ্টার এক্সটেনশন সাধারণত সম্ভব, যাওয়ার দিন সকালে ডেস্কে জিজ্ঞাসা করুন।",
+      wifi: "পুরো প্রপার্টিতে ওয়াই-ফাই ফ্রি। নেটওয়ার্কের নাম আর পাসওয়ার্ড আপনার ওয়েলকাম কার্ডে আছে, হারিয়ে গেলে ডেস্কে যে কাউকে জিজ্ঞাসা করুন।"
+    },
+    'gu-IN': {
+      greet: "નમસ્તે, {hotel} ને કૉલ કરવા બદલ આભાર. હું આવા છું, ફ્રન્ટ ડેસ્ક પરથી. હું દર જણાવી શકું, બુકિંગ કરી શકું, અથવા તમારા રોકાણ વિશેના પ્રશ્નોના જવાબ આપી શકું.",
+      greetReply: "નમસ્તે{name}! તમે {hotel} નો સંપર્ક કર્યો છે, હું આવા છું, ફ્રન્ટ ડેસ્ક પર. શું મદદ જોઈએ, બુકિંગ, રૂમની માહિતી, કે બીજું કંઈક?",
+      thanks: "ગમે ત્યારે! બીજી કોઈ મદદ જોઈએ?",
+      bye: "{hotel} ને કૉલ કરવા બદલ ખૂબ આભાર{name}. ધ્યાન રાખજો, ફરી મળીશું.",
+      escalate: "ચોક્કસ, એક ક્ષણ આપો, હું અમારી ટીમમાંથી કોઈને વાત કરાવું છું.",
+      complaintAsk: "અરે, આ સાંભળીને દુઃખ થયું. આવું ન થવું જોઈએ. તમારો રૂમ નંબર કહેશો, હું તરત કોઈને મોકલું છું.",
+      complaintFlagged: "આભાર. રૂમ {room} વિશે ડ્યુટી મેનેજરને જણાવી દીધું છે, 15 મિનિટમાં કોઈ આવશે. રાહ જોતી વખતે બીજું કંઈ જોઈએ?",
+      complaintNoRoom: "વાંધો નહીં. રૂમ નંબર મળે ત્યારે જણાવજો, અથવા હું તમને શોધવા કોઈને મોકલી શકું.",
+      bookingAsk: "{hotel} માં બુકિંગ કરવામાં ખુશીથી મદદ કરીશ. અત્યારે અમારી પાસે છે: {rooms}, ટેક્સ અલગ. કઈ તારીખો વિચારી રહ્યા છો, અને કેટલા મહેમાન?",
+      bookingRoom: "ઠીક છે, નોંધી લીધું, \"{details}\". કયો રૂમ ગમશે: {opts}?",
+      bookingConfirm: "સરસ, {room} માટે કામચલાઉ હોલ્ડ મૂક્યો છે. બુકિંગ પાકું કરવા નામ અને ફોન નંબર આપશો?",
+      bookingDone: "આટલું જ જોઈતું હતું, તમારું બુકિંગ થઈ ગયું! {room} માટે ટૂંક સમયમાં તમારા ફોન પર પુષ્ટિ આવશે, દર સાથે જીએસટી પણ ઉમેરાશે. બીજું કંઈ પૂછવું છે?",
+      price: "હાલના દર: {rooms}, ટેક્સ અલગ, નાસ્તો અને વાઇ-ફાઇ સામેલ. તમારી તારીખો માટે ઉપલબ્ધતા જોઈ લઉં?",
+      fallback: "મારે યોગ્ય જવાબ આપવો છે. બીજી રીતે કહેશો? બુકિંગ, દર, સુવિધાઓ, ભોજન, અથવા ચેક-ઇન ચેક-આઉટ સમયમાં મદદ કરી શકું, અથવા સાચા વ્યક્તિ સાથે વાત કરાવી શકું.",
+      settingsApplied: "ઠીક છે, હવે હું {hotel} વતી જવાબ આપીશ. શું જાણવું છે?",
+      checkIn: "ચેક-ઇન બપોરે 12 વાગ્યાથી, અને ચેક-આઉટ સવારે 11 વાગ્યા સુધી, આ સામાન્ય સમય છે. તમારી ફ્લાઇટ કે ટ્રેન વહેલી આવે તો જણાવજો, અમે પ્રયત્ન કરીશું.",
+      checkOut: "ચેક-આઉટ સવારે 11 વાગ્યા સુધી છે. મોડું થાય તો, થોડા ચાર્જમાં થોડા કલાકોનું વિસ્તરણ સામાન્ય રીતે શક્ય છે, જતા દિવસે સવારે ડેસ્ક પર પૂછી લેજો.",
+      wifi: "આખી પ્રોપર્ટીમાં વાઇ-ફાઇ મફત છે. નેટવર્કનું નામ અને પાસવર્ડ તમારા વેલકમ કાર્ડ પર છે, ખોવાઈ ગયું હોય તો ડેસ્ક પર કોઈને પૂછી લેજો."
+    },
+    'pa-IN': {
+      greet: "ਸਤ ਸ੍ਰੀ ਅਕਾਲ, {hotel} ਨੂੰ ਕਾਲ ਕਰਨ ਲਈ ਧੰਨਵਾਦ। ਮੈਂ ਆਵਾ ਹਾਂ, ਫਰੰਟ ਡੈਸਕ ਤੋਂ। ਮੈਂ ਰੇਟ ਦੱਸ ਸਕਦੀ ਹਾਂ, ਬੁਕਿੰਗ ਕਰ ਸਕਦੀ ਹਾਂ, ਜਾਂ ਤੁਹਾਡੇ ਠਹਿਰਨ ਬਾਰੇ ਸਵਾਲਾਂ ਦੇ ਜਵਾਬ ਦੇ ਸਕਦੀ ਹਾਂ।",
+      greetReply: "ਸਤ ਸ੍ਰੀ ਅਕਾਲ{name}! ਤੁਸੀਂ {hotel} ਨਾਲ ਸੰਪਰਕ ਕੀਤਾ ਹੈ, ਮੈਂ ਆਵਾ ਹਾਂ, ਫਰੰਟ ਡੈਸਕ ਤੇ। ਕੀ ਮਦਦ ਚਾਹੀਦੀ ਹੈ, ਬੁਕਿੰਗ, ਕਮਰੇ ਦੀ ਜਾਣਕਾਰੀ, ਜਾਂ ਕੁਝ ਹੋਰ?",
+      thanks: "ਕਦੇ ਵੀ! ਕੀ ਹੋਰ ਮਦਦ ਚਾਹੀਦੀ ਹੈ?",
+      bye: "{hotel} ਨੂੰ ਕਾਲ ਕਰਨ ਲਈ ਬਹੁਤ ਧੰਨਵਾਦ{name}। ਧਿਆਨ ਰੱਖਣਾ, ਫਿਰ ਮਿਲਾਂਗੇ।",
+      escalate: "ਜ਼ਰੂਰ, ਇੱਕ ਪਲ ਦਿਓ, ਮੈਂ ਸਾਡੀ ਟੀਮ ਵਿੱਚੋਂ ਕਿਸੇ ਨਾਲ ਗੱਲ ਕਰਵਾਉਂਦੀ ਹਾਂ।",
+      complaintAsk: "ਓਹ, ਇਹ ਸੁਣ ਕੇ ਦੁੱਖ ਹੋਇਆ। ਇੰਝ ਨਹੀਂ ਹੋਣਾ ਚਾਹੀਦਾ ਸੀ। ਆਪਣਾ ਕਮਰਾ ਨੰਬਰ ਦੱਸੋਗੇ, ਮੈਂ ਹੁਣੇ ਕਿਸੇ ਨੂੰ ਭੇਜਦੀ ਹਾਂ।",
+      complaintFlagged: "ਧੰਨਵਾਦ। ਕਮਰਾ {room} ਬਾਰੇ ਡਿਊਟੀ ਮੈਨੇਜਰ ਨੂੰ ਦੱਸ ਦਿੱਤਾ ਹੈ, 15 ਮਿੰਟਾਂ ਵਿੱਚ ਕੋਈ ਆ ਜਾਵੇਗਾ। ਉਡੀਕ ਕਰਦਿਆਂ ਹੋਰ ਕੁਝ ਚਾਹੀਦਾ ਹੈ?",
+      complaintNoRoom: "ਕੋਈ ਗੱਲ ਨਹੀਂ। ਕਮਰਾ ਨੰਬਰ ਮਿਲਣ ਤੇ ਦੱਸ ਦਿਓ, ਜਾਂ ਮੈਂ ਤੁਹਾਨੂੰ ਲੱਭਣ ਲਈ ਕਿਸੇ ਨੂੰ ਭੇਜ ਸਕਦੀ ਹਾਂ।",
+      bookingAsk: "{hotel} ਵਿੱਚ ਬੁਕਿੰਗ ਕਰਨ ਵਿੱਚ ਖੁਸ਼ੀ ਨਾਲ ਮਦਦ ਕਰਾਂਗੀ। ਹੁਣ ਸਾਡੇ ਕੋਲ ਹਨ: {rooms}, ਟੈਕਸ ਵੱਖਰਾ। ਕਿਹੜੀਆਂ ਤਾਰੀਖਾਂ ਸੋਚ ਰਹੇ ਹੋ, ਤੇ ਕਿੰਨੇ ਮਹਿਮਾਨ?",
+      bookingRoom: "ਠੀਕ ਹੈ, ਨੋਟ ਕਰ ਲਿਆ, \"{details}\"। ਕਿਹੜਾ ਕਮਰਾ ਪਸੰਦ ਆਵੇਗਾ: {opts}?",
+      bookingConfirm: "ਵਧੀਆ, {room} ਲਈ ਆਰਜ਼ੀ ਹੋਲਡ ਲਾ ਦਿੱਤਾ ਹੈ। ਬੁਕਿੰਗ ਪੱਕੀ ਕਰਨ ਲਈ ਨਾਮ ਤੇ ਫੋਨ ਨੰਬਰ ਦਿਓਗੇ?",
+      bookingDone: "ਇਹੀ ਚਾਹੀਦਾ ਸੀ, ਤੁਹਾਡੀ ਬੁਕਿੰਗ ਹੋ ਗਈ! {room} ਲਈ ਛੇਤੀ ਹੀ ਤੁਹਾਡੇ ਫੋਨ ਤੇ ਪੁਸ਼ਟੀ ਆ ਜਾਵੇਗੀ, ਰੇਟ ਨਾਲ ਜੀਐਸਟੀ ਵੀ ਜੁੜੇਗਾ। ਹੋਰ ਕੁਝ ਪੁੱਛਣਾ ਹੈ?",
+      price: "ਮੌਜੂਦਾ ਰੇਟ: {rooms}, ਟੈਕਸ ਵੱਖਰਾ, ਨਾਸ਼ਤਾ ਤੇ ਵਾਈ-ਫਾਈ ਸ਼ਾਮਲ। ਤੁਹਾਡੀਆਂ ਤਾਰੀਖਾਂ ਲਈ ਉਪਲਬਧਤਾ ਵੇਖਾਂ?",
+      fallback: "ਮੈਂ ਸਹੀ ਜਵਾਬ ਦੇਣਾ ਚਾਹੁੰਦੀ ਹਾਂ। ਕਿਸੇ ਹੋਰ ਤਰੀਕੇ ਨਾਲ ਦੱਸੋਗੇ? ਬੁਕਿੰਗ, ਰੇਟ, ਸਹੂਲਤਾਂ, ਖਾਣਾ, ਜਾਂ ਚੈੱਕ-ਇਨ ਚੈੱਕ-ਆਉਟ ਸਮੇਂ ਵਿੱਚ ਮਦਦ ਕਰ ਸਕਦੀ ਹਾਂ, ਜਾਂ ਕਿਸੇ ਅਸਲੀ ਵਿਅਕਤੀ ਨਾਲ ਗੱਲ ਕਰਵਾ ਸਕਦੀ ਹਾਂ।",
+      settingsApplied: "ਠੀਕ ਹੈ, ਹੁਣ ਮੈਂ {hotel} ਵੱਲੋਂ ਜਵਾਬ ਦਿਆਂਗੀ। ਕੀ ਜਾਣਨਾ ਚਾਹੁੰਦੇ ਹੋ?",
+      checkIn: "ਚੈੱਕ-ਇਨ ਦੁਪਹਿਰ 12 ਵਜੇ ਤੋਂ, ਤੇ ਚੈੱਕ-ਆਉਟ ਸਵੇਰੇ 11 ਵਜੇ ਤੱਕ, ਇਹ ਆਮ ਸਮਾਂ ਹੈ। ਜੇ ਤੁਹਾਡੀ ਫਲਾਈਟ ਜਾਂ ਰੇਲ ਜਲਦੀ ਆਉਂਦੀ ਹੈ, ਦੱਸੋ, ਅਸੀਂ ਕੋਸ਼ਿਸ਼ ਕਰਾਂਗੇ।",
+      checkOut: "ਚੈੱਕ-ਆਉਟ ਸਵੇਰੇ 11 ਵਜੇ ਤੱਕ ਹੈ। ਦੇਰ ਹੋ ਰਹੀ ਹੈ? ਥੋੜ੍ਹੇ ਖਰਚੇ ਨਾਲ ਕੁਝ ਘੰਟਿਆਂ ਦਾ ਵਾਧਾ ਆਮ ਤੌਰ ਤੇ ਸੰਭਵ ਹੈ, ਜਾਣ ਵਾਲੇ ਦਿਨ ਸਵੇਰੇ ਡੈਸਕ ਤੇ ਪੁੱਛ ਲਿਓ।",
+      wifi: "ਪੂਰੀ ਜਾਇਦਾਦ ਵਿੱਚ ਵਾਈ-ਫਾਈ ਮੁਫ਼ਤ ਹੈ। ਨੈੱਟਵਰਕ ਦਾ ਨਾਮ ਤੇ ਪਾਸਵਰਡ ਤੁਹਾਡੇ ਵੈਲਕਮ ਕਾਰਡ ਤੇ ਹੈ, ਗੁਆਚ ਗਿਆ ਹੈ ਤਾਂ ਡੈਸਕ ਤੇ ਕਿਸੇ ਨੂੰ ਪੁੱਛ ਲਿਓ।"
+    }
+  };
+
+  function t(key, vars){
+    const dict = TRANSLATIONS[LANG] || TRANSLATIONS['en-IN'];
+    let str = dict[key] || TRANSLATIONS['en-IN'][key] || '';
+    if (vars) Object.keys(vars).forEach(k => { str = str.split('{' + k + '}').join(vars[k]); });
+    return str;
+  }
 
   // ---------- Conversation state ----------
   const state = {
@@ -301,7 +549,7 @@
   let voices = [];
   let selectedVoiceURI = null;
 
-  // Ranked by how natural/pleasant they generally sound in Chrome/Edge — checked
+  // Ranked by how natural/pleasant they generally sound in Chrome/Edge, checked
   // in order, most pleasant first, rather than just grabbing the first English voice.
   const VOICE_RANKING = [
     /Google UK English Female/i,
@@ -319,11 +567,16 @@
 
   function bestDefaultVoice(){
     if (!voices.length) return null;
-    const indian = voices.find(v => v.lang === 'en-IN');
-    if (indian) return indian;
-    for (const pattern of VOICE_RANKING){
-      const match = voices.find(v => pattern.test(v.name));
-      if (match) return match;
+    // Prefer an exact match for the chosen language first (e.g. a hi-IN voice when Hindi is selected).
+    const exact = voices.find(v => v.lang === LANG);
+    if (exact) return exact;
+    const sameBase = voices.find(v => v.lang && v.lang.split('-')[0] === LANG.split('-')[0]);
+    if (sameBase) return sameBase;
+    if (LANG === 'en-IN'){
+      for (const pattern of VOICE_RANKING){
+        const match = voices.find(v => pattern.test(v.name));
+        if (match) return match;
+      }
     }
     return voices.find(v => v.lang && v.lang.startsWith('en')) || voices[0];
   }
@@ -331,22 +584,22 @@
   function populateVoiceList(){
     voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
     if (!voices.length) return;
-    const englishFirst = [...voices].sort((a, b) => {
-      const aEn = a.lang && a.lang.startsWith('en') ? 0 : 1;
-      const bEn = b.lang && b.lang.startsWith('en') ? 0 : 1;
-      return aEn - bEn || a.name.localeCompare(b.name);
+    // Sort so voices matching the currently selected language float to the top.
+    const base = LANG.split('-')[0];
+    const sorted = [...voices].sort((a, b) => {
+      const aMatch = a.lang === LANG ? 0 : (a.lang && a.lang.startsWith(base) ? 1 : 2);
+      const bMatch = b.lang === LANG ? 0 : (b.lang && b.lang.startsWith(base) ? 1 : 2);
+      return aMatch - bMatch || a.name.localeCompare(b.name);
     });
     voiceSelect.innerHTML = '';
-    englishFirst.forEach(v => {
+    sorted.forEach(v => {
       const opt = document.createElement('option');
       opt.value = v.voiceURI;
       opt.textContent = `${v.name} (${v.lang})`;
       voiceSelect.appendChild(opt);
     });
-    if (!selectedVoiceURI){
-      const best = bestDefaultVoice();
-      if (best) selectedVoiceURI = best.voiceURI;
-    }
+    const best = bestDefaultVoice();
+    if (best) selectedVoiceURI = best.voiceURI;
     if (selectedVoiceURI) voiceSelect.value = selectedVoiceURI;
   }
 
@@ -357,6 +610,13 @@
 
   voiceSelect.addEventListener('change', () => {
     selectedVoiceURI = voiceSelect.value;
+  });
+
+  langSelect.addEventListener('change', () => {
+    LANG = langSelect.value;
+    if (recognition) recognition.lang = LANG;
+    selectedVoiceURI = null;
+    populateVoiceList();
   });
 
   function pickVoice(){
@@ -370,7 +630,7 @@
     const u = new SpeechSynthesisUtterance(text);
     const v = pickVoice();
     if (v) u.voice = v;
-    u.rate = 0.96;    // calm, natural pace — not rushed
+    u.rate = 0.96;    // calm, natural pace, not rushed
     u.pitch = 1.0;    // normal pitch, nothing shrill or "chipmunk"-like
     u.onstart = () => setStatus('speaking', 'Speaking…');
     u.onend = () => setStatus('idle', 'Ready');
@@ -407,7 +667,7 @@
     HOTEL = hotelNameInput.value.trim() || "our hotel";
     TYPE = propertyType.value;
     refreshBrand();
-    botSay(`Got it — I'll answer now as if you're calling ${HOTEL}. What would you like to know?`);
+    botSay(t('settingsApplied', { hotel: HOTEL }));
   });
 
   // ---------- Mock property data (Indian pricing, in ₹) ----------
@@ -433,90 +693,90 @@
   // ---------- FAQ: keys to match, which property types it applies to, and a humanised answer ----------
   const FAQ = [
     { keys: ["check-in", "checkin", "check in time", "arrival time"], types:['hotel','resort'],
-      answer: "Check-in's from 12 noon, and check-out's by 11 in the morning — fairly standard timing. If your flight or train gets in early, just give us a shout and we'll try and get you in sooner, depending on what's free that day." },
+      answer: () => t('checkIn') },
     { keys: ["check-out", "checkout", "check out time"], types:['hotel','resort'],
-      answer: "Check-out is by 11 AM. Running late? A few hours' extension is usually possible for a small fee — worth asking at the desk the morning you leave rather than assuming it's fine." },
+      answer: () => t('checkOut') },
     { keys: ["wifi", "wi-fi", "internet"], types:['hotel','resort'],
-      answer: "Wi-Fi's free right across the property. The network name and password are on your welcome card — if you've misplaced it, just ask anyone at the desk and they'll read it out to you." },
+      answer: () => t('wifi') },
     { keys: ["pool", "swimming"], types:['hotel','resort'],
       answer: TYPE === 'resort'
         ? "We've got a pool open from 7 AM to 9 PM, and most of our rooms have their own private plunge pool too if you'd rather not share."
-        : "There's a pool on-site, open 7 AM to 9 PM — nothing fancy, but a nice way to cool off after a day of meetings or sightseeing." },
+        : "There's a pool on-site, open 7 AM to 9 PM, nothing fancy, but a nice way to cool off after a day of meetings or sightseeing." },
     { keys: ["gym", "fitness"], types:['hotel','resort'],
-      answer: "The gym's open round the clock — basic cardio and weights, plus a yoga mat or two if you'd rather stretch it out." },
+      answer: "The gym's open round the clock, basic cardio and weights, plus a yoga mat or two if you'd rather stretch it out." },
     { keys: ["spa"], types:['hotel','resort'],
       answer: "Our spa does everything from a quick foot massage to a full Ayurvedic session, open 9 AM to 8 PM. Want me to pencil in a slot for you?" },
     { keys: ["restaurant", "dinner", "food", "dining", "room service"], types:['hotel','resort'],
-      answer: "We run a multi-cuisine restaurant — breakfast's 7 to 10:30, lunch and dinner later on — plus round-the-clock in-room dining." },
+      answer: "We run a multi-cuisine restaurant, breakfast's 7 to 10:30, lunch and dinner later on, plus round-the-clock in-room dining." },
     { keys: ["veg", "non veg", "non-veg", "vegetarian", "jain"], types:['hotel','resort'],
-      answer: "We do both veg and non-veg, and Jain food on request too — just mention your preference when you order and the kitchen will sort you out." },
+      answer: "We do both veg and non-veg, and Jain food on request too, just mention your preference when you order and the kitchen will sort you out." },
     { keys: ["breakfast"], types:['hotel','resort'],
-      answer: "Breakfast's included in your room rate — it's a buffet spread, 7 to 10:30 AM in the restaurant, or we can send it up to your room if you'd rather eat in." },
+      answer: "Breakfast's included in your room rate, it's a buffet spread, 7 to 10:30 AM in the restaurant, or we can send it up to your room if you'd rather eat in." },
     { keys: ["parking"], types:['hotel','resort'],
-      answer: "Yes, there's parking right on the property — self-park or valet, no extra charge either way." },
+      answer: "Yes, there's parking right on the property, self-park or valet, no extra charge either way." },
     { keys: ["shuttle", "airport", "railway", "station", "pickup"], types:['hotel','resort'],
-      answer: "We can send a cab to pick you up from the airport or station — just pass on your flight or train number and roughly when you'll land, and we'll have someone waiting." },
+      answer: "We can send a cab to pick you up from the airport or station, just pass on your flight or train number and roughly when you'll land, and we'll have someone waiting." },
     { keys: ["pet", "dog", "cat"], types:['hotel','resort'],
-      answer: "Well-behaved pets are welcome in a few of our rooms, usually with a small cleaning fee added on — let us know ahead so we can set the right room aside." },
+      answer: "Well-behaved pets are welcome in a few of our rooms, usually with a small cleaning fee added on, let us know ahead so we can set the right room aside." },
     { keys: ["cancellation", "cancel", "refund"], types:['hotel','resort'],
-      answer: "You can cancel free of charge up to 48 hours before check-in. Any later than that and one night's rate gets charged — that part's non-negotiable on our end, unfortunately." },
+      answer: "You can cancel free of charge up to 48 hours before check-in. Any later than that and one night's rate gets charged. That part's non-negotiable on our end, unfortunately." },
     { keys: ["wake up", "wake-up", "alarm"], types:['hotel','resort'],
       answer: "Sure, happy to set up a wake-up call. What time works, and which room should I note it against?" },
     { keys: ["laundry", "dry clean", "ironing", "iron"], types:['hotel','resort'],
-      answer: "Same-day laundry and ironing are both available — leave things in the bag in your closet before around 9 AM and they'll be back by evening." },
+      answer: "Same-day laundry and ironing are both available, leave things in the bag in your closet before around 9 AM and they'll be back by evening." },
     { keys: ["directions", "location", "address", "where are you"], types:['hotel','resort'],
-      answer: "Happy to send you the exact map pin and directions once I know where you're coming from — are you driving in, or coming by flight or train?" },
+      answer: "Happy to send you the exact map pin and directions once I know where you're coming from, are you driving in, or coming by flight or train?" },
     { keys: ["currency", "payment", "card", "upi", "paytm", "cash", "gst invoice", "gst bill"], types:['hotel','resort'],
-      answer: "We take cards, UPI, and cash — everything in Indian Rupees. If it's a business trip, just ask and we'll get you a proper GST invoice for your records." },
+      answer: "We take cards, UPI, and cash, everything in Indian Rupees. If it's a business trip, just ask and we'll get you a proper GST invoice for your records." },
     { keys: ["forex", "currency exchange", "exchange money"], types:['hotel','resort'],
-      answer: "We don't exchange foreign currency at the desk ourselves, but there's usually an exchange counter close by — I can point you toward the nearest one." },
+      answer: "We don't exchange foreign currency at the desk ourselves, but there's usually an exchange counter close by, I can point you toward the nearest one." },
     { keys: ["sim", "sim card", "data", "mobile network"], types:['hotel','resort'],
-      answer: "For a local SIM or data pack, there's usually a telecom shop not far from us — the desk can point you there, or sometimes arrange one directly." },
+      answer: "For a local SIM or data pack, there's usually a telecom shop not far from us, the desk can point you there, or sometimes arrange one directly." },
     { keys: ["doctor", "medical", "emergency", "not feeling well", "sick"], types:['hotel','resort'],
-      answer: "If you're not feeling well, let the desk know any time, day or night — we'll get a doctor called in, usually within the hour." },
+      answer: "If you're not feeling well, let the desk know any time, day or night, we'll get a doctor called in, usually within the hour." },
     { keys: ["power", "backup", "generator", "electricity"], types:['hotel','resort'],
       answer: "We've got backup power, so an outage in the area won't leave you without AC or lights for long." },
     { keys: ["smoking"], types:['hotel','resort'],
       answer: "Rooms themselves are non-smoking, but there's a spot set aside near the lobby or garden if you need one." },
     { keys: ["extra bed", "crib", "baby", "cot"], types:['hotel','resort'],
-      answer: "We can add an extra bed or a baby cot to most rooms for a small charge — just mention it ahead of time so it's ready when you arrive." },
+      answer: "We can add an extra bed or a baby cot to most rooms for a small charge, just mention it ahead of time so it's ready when you arrive." },
     { keys: ["group booking", "corporate", "block booking", "bulk booking"], types:['hotel','resort'],
-      answer: "For group or corporate stays we can set up a block booking with a proper GST invoice — just send over the headcount and dates and I'll get our team to work out a rate." },
+      answer: "For group or corporate stays we can set up a block booking with a proper GST invoice, just send over the headcount and dates and I'll get our team to work out a rate." },
     { keys: ["banquet", "wedding", "event hall", "conference hall", "function"], types:['hotel','resort'],
-      answer: "We've got a banquet space for weddings, conferences, and get-togethers — I can connect you with our events team for packages and availability." },
+      answer: "We've got a banquet space for weddings, conferences, and get-togethers, I can connect you with our events team for packages and availability." },
     { keys: ["business center", "business centre", "meeting room", "printing"], types:['hotel'],
-      answer: "There's a small business centre with printing, and a couple of meeting rooms if you need somewhere quiet to work — just book ahead, they fill up during conference season." },
+      answer: "There's a small business centre with printing, and a couple of meeting rooms if you need somewhere quiet to work, just book ahead, they fill up during conference season." },
     { keys: ["honeymoon"], types:['hotel','resort'],
-      answer: "We do run a honeymoon package — usually a room upgrade, a cake, and a candlelight dinner thrown in. Want me to note that down for your stay?" },
+      answer: "We do run a honeymoon package, usually a room upgrade, a cake, and a candlelight dinner thrown in. Want me to note that down for your stay?" },
     { keys: ["water sport", "jet ski", "banana boat", "beach", "bonfire"], types:['resort'],
       answer: "Being right by the water, we run water sports like jet-skiing and banana boat rides most days, and bonfire evenings on the beach a few nights a week." },
     { keys: ["kids", "children", "kids club", "play area"], types:['hotel','resort'],
       answer: "There's a kids' play area on-site, and during busier seasons we usually run a supervised kids' club too, so the little ones have something to keep them busy." },
     { keys: ["sightseeing", "tour", "local attraction", "things to do"], types:['hotel','resort'],
-      answer: "We can line up a local sightseeing taxi or a day tour for you — tell me what you're interested in and I'll get our concierge to put something together." },
+      answer: "We can line up a local sightseeing taxi or a day tour for you, tell me what you're interested in and I'll get our concierge to put something together." },
     { keys: ["lost", "left something", "lost and found"], types:['hotel','resort'],
-      answer: "If you've left something behind, just contact the front desk — we log lost items and hold onto them for a good while in case you come back for them." },
+      answer: "If you've left something behind, just contact the front desk, we log lost items and hold onto them for a good while in case you come back for them." },
     { keys: ["housekeeping", "cleaning", "do not disturb"], types:['hotel','resort'],
       answer: "Housekeeping usually comes by once a day, typically late morning. If you'd rather not be disturbed, just hang the 'Do Not Disturb' card on your door." },
     { keys: ["luggage", "bags", "late checkout flight"], types:['hotel','resort'],
-      answer: "If your flight or train is later in the day, you're welcome to leave your bags with us after checkout — no charge for a few hours' storage." },
+      answer: "If your flight or train is later in the day, you're welcome to leave your bags with us after checkout, no charge for a few hours' storage." },
     { keys: ["id proof", "identity proof", "documents required", "aadhar", "aadhaar", "valid id", "govt id"], types:['hotel','resort'],
-      answer: "Just carry a valid government ID for every guest checking in — Aadhaar, passport, voter ID, or driving licence all work fine. Standard practice here in India, so do keep it handy at the desk." },
+      answer: "Just carry a valid government ID for every guest checking in, Aadhaar, passport, voter ID, or driving licence all work fine. Standard practice here in India, so do keep it handy at the desk." },
     { keys: ["bar", "alcohol", "liquor", "beer", "wine", "drinks menu"], types:['hotel','resort'],
       answer: "Yes, we've got a bar on-site, open till around 11 PM depending on local licensing hours. Room service can usually get you a drink a little later too, just ask." },
     { keys: ["ev charging", "electric car", "charging point", "electric vehicle"], types:['hotel','resort'],
-      answer: "We've got an EV charging point in the parking area — let the desk know when you check in and they'll point you right to it." },
+      answer: "We've got an EV charging point in the parking area, let the desk know when you check in and they'll point you right to it." },
     { keys: ["online check-in", "self check-in", "app check-in", "digital check-in"], types:['hotel','resort'],
-      answer: "You can skip the paperwork with online check-in through our app or website — once your booking's confirmed, I can send you the link and you're set before you even arrive." },
+      answer: "You can skip the paperwork with online check-in through our app or website, once your booking's confirmed, I can send you the link and you're set before you even arrive." },
     { keys: ["elevator", "lift", "wheelchair", "accessible", "accessibility", "ramp"], types:['hotel','resort'],
-      answer: "We've got lifts to every floor, and a few accessible rooms with wider doorways and grab bars — tell me ahead of time and I'll make sure one's set aside for you." }
+      answer: "We've got lifts to every floor, and a few accessible rooms with wider doorways and grab bars, tell me ahead of time and I'll make sure one's set aside for you." }
   ];
 
   function findFaq(text){
     const t = text.toLowerCase();
     for (const item of FAQ){
       if (!item.types.includes(TYPE)) continue;
-      if (item.keys.some(k => t.includes(k))) return item.answer;
+      if (item.keys.some(k => t.includes(k))) return typeof item.answer === 'function' ? item.answer() : item.answer;
     }
     return null;
   }
@@ -539,30 +799,30 @@
     // Goodbye / end
     if (/\b(bye|goodbye|that'?s all|thank you,? bye|hang up|end call)\b/.test(lower)){
       const name = state.guestName ? `, ${state.guestName}` : "";
-      botSay(`Thanks so much for calling ${HOTEL}${name} — take care, and hope to see you here soon!`);
+      botSay(t('bye', { hotel: HOTEL, name }));
       state.stage = null;
       return;
     }
 
     // Human escalation
     if (/\b(human|manager|real person|speak to someone|front desk agent)\b/.test(lower)){
-      botSay("Of course — give me a second and I'll get one of our team on the line for you.");
+      botSay(t('escalate'));
       return;
     }
 
     // Complaint handling
     if (/\b(complain|problem|issue|not working|broken|dirty|noise|unhappy|disappointed)\b/.test(lower)){
-      botSay("Oh no, I'm sorry to hear that — that's definitely not how we want things to go. Could you tell me your room number so I can get someone to sort it out right away?");
+      botSay(t('complaintAsk'));
       state.stage = 'complaint';
       return;
     }
     if (state.stage === 'complaint'){
       const roomMatch = lower.match(/\b(\d{3,4})\b/);
       if (roomMatch){
-        botSay(`Thanks — I've flagged room ${roomMatch[1]} to our duty manager, someone should be with you within 15 minutes. Anything else I can help with while you wait?`);
+        botSay(t('complaintFlagged', { room: roomMatch[1] }));
         state.stage = null;
       } else {
-        botSay("No worries — whenever you've got the room number, just let me know, or I can send someone over to track you down.");
+        botSay(t('complaintNoRoom'));
       }
       return;
     }
@@ -570,14 +830,14 @@
     // Booking flow
     if (/\b(book|reserve|reservation|availability|available room|vacancy)\b/.test(lower)){
       state.stage = 'booking_dates';
-      botSay(`Happy to help you book a stay at ${HOTEL}. Right now we've got: ${roomsSummary()} — plus taxes. What dates were you thinking, and how many guests?`);
+      botSay(t('bookingAsk', { hotel: HOTEL, rooms: roomsSummary() }));
       return;
     }
     if (state.stage === 'booking_dates'){
       state.booking.details = text;
       state.stage = 'booking_room';
       const opts = rooms().map(r => r.type).join(', ');
-      botSay(`Noted — "${text}". Which room sounds good: ${opts}?`);
+      botSay(t('bookingRoom', { details: text, opts }));
       return;
     }
     if (state.stage === 'booking_room'){
@@ -585,19 +845,19 @@
       const chosen = room ? room.type : text;
       state.booking.room = chosen;
       state.stage = 'booking_confirm';
-      botSay(`Perfect, I've put a tentative hold on a ${chosen} for you. Could I grab a name and phone number to lock in the booking?`);
+      botSay(t('bookingConfirm', { room: chosen }));
       return;
     }
     if (state.stage === 'booking_confirm'){
       state.booking.contact = text;
       state.stage = null;
-      botSay(`That's everything I need — you're all set! I'll get a confirmation sent to your phone shortly for the ${state.booking.room}, rate plus GST. Anything else you'd like to ask about?`);
+      botSay(t('bookingDone', { room: state.booking.room }));
       return;
     }
 
     // Price question
     if (/\b(price|rate|cost|how much|tariff)\b/.test(lower)){
-      botSay(`Current rates: ${roomsSummary()} — plus taxes, breakfast and Wi-Fi included. Want me to check what's open for your dates?`);
+      botSay(t('price', { rooms: roomsSummary() }));
       return;
     }
 
@@ -611,18 +871,18 @@
     // Greeting
     if (/\b(hi|hello|hey|good morning|good afternoon|good evening|namaste)\b/.test(lower) && lower.length < 40){
       const name = state.guestName ? `, ${state.guestName}` : "";
-      botSay(`Hi there${name}! You've reached ${HOTEL}, I'm ${AGENT_NAME} at the front desk. What can I help you with — a booking, room info, or anything else about your stay?`);
+      botSay(t('greetReply', { hotel: HOTEL, name }));
       return;
     }
 
     // Thanks
     if (/\b(thanks|thank you)\b/.test(lower)){
-      botSay("Anytime! Anything else I can help you with?");
+      botSay(t('thanks'));
       return;
     }
 
     // Fallback
-    botSay("Hmm, I want to make sure I get that right for you — could you say that another way? I can help with bookings, rates, amenities, dining, or check-in/out times, or get you a real person if that's easier.");
+    botSay(t('fallback'));
   }
 
   // ---------- Input wiring ----------
@@ -669,7 +929,7 @@
   let recognition = null;
   if (SR){
     recognition = new SR();
-    recognition.lang = 'en-IN';
+    recognition.lang = LANG;
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
 
@@ -691,12 +951,12 @@
     });
   } else {
     micBtn.disabled = true;
-    micBtn.title = "Speech recognition isn't supported in this browser — try Chrome or Edge, or use the text box.";
+    micBtn.title = "Speech recognition isn't supported in this browser, try Chrome or Edge, or use the text box.";
   }
 
   // ---------- Boot ----------
   setStatus('idle', 'Ready');
-  botSay(`Hi, thanks for calling ${HOTEL}! I'm ${AGENT_NAME} at the front desk. How can I help — booking a room, checking rates, or something else?`);
+  botSay(t('greet', { hotel: HOTEL }));
 })();
 </script>
 </body>
