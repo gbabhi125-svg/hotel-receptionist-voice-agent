@@ -688,7 +688,7 @@
       if (!begun){ begun = true; clearTimeout(slow); started(ticket, 'live'); }
     };
     try {
-      const r = await fetch((bilingual() ? '/api/say?voice=' + avaVoice.value + (fixed ? '&keep=1' : '') : '/api/tts?fmt=pcm') + '&lang=' + encodeURIComponent(LANG) + '&text=' + encodeURIComponent(toSpeech(text)), { signal: abort.signal });
+      const r = await fetch((bilingual() ? '/api/say?v=2&voice=' + avaVoice.value + (fixed ? '&keep=1' : '') : '/api/tts?fmt=pcm') + '&lang=' + encodeURIComponent(LANG) + '&text=' + encodeURIComponent(toSpeech(text)), { signal: abort.signal });
       if (!r.ok || !r.body) throw new Error('status ' + r.status);
       const reader = r.body.getReader();
       for (;;){
