@@ -1,11 +1,23 @@
-// Which voice speaks for Ava. Malayalam and Punjabi have none.
+// Which voice speaks for Ava.
 
+// English, Hindi and any mix: Cartesia Sonic, run through Deepgram's Voice Agent, so it needs no
+// extra key. These are Indian voices that move between the two languages inside a sentence and
+// read Hindi written in English letters.
+export const AVA_MODEL = 'sonic-3.6';
+export const AVA_VOICES = {
+  preeti: '92da9281-7cf3-4c61-be0f-face03a3312f',
+  shailika: 'b3610b4c-0fd6-4912-89d1-ace6cb6054dd',
+  arushi: '95d51f79-c397-46f9-b49a-23763d3eaa2d',
+  siya: '4459a9a5-69d6-4680-b970-e13dc51845b6'
+};
+
+// Other languages: one Deepgram Flux voice each. Malayalam and Punjabi have none.
 export const VOICES = { 'kn-IN': 'flux-manjunath-kn', 'ta-IN': 'flux-kavya-ta', 'te-IN': 'flux-sravani-te', 'mr-IN': 'flux-pooja-mr', 'bn-IN': 'flux-afsana-bn', 'gu-IN': 'flux-bhavna-gu' };
-// These speak Hindi, English and a mix of both clearly, so Ava keeps one voice throughout. The
-// English-only voices can't read Hindi at all.
-export const AVA_VOICES = ['pallavi', 'shreya', 'ritu', 'anjali'];
 
-export function voiceFor(lang, name){
-  if (lang === 'en-IN' || lang === 'hi-IN') return `flux-${AVA_VOICES.includes(name) ? name : 'pallavi'}-hi`;
-  return VOICES[lang] || null;
+export const isBilingual = (lang) => lang === 'en-IN' || lang === 'hi-IN';
+
+// The "speak" part of a Voice Agent session, or null if the language has no voice.
+export function speakProvider(lang, name){
+  if (isBilingual(lang)) return { type: 'cartesia', model_id: AVA_MODEL, voice: { mode: 'id', id: AVA_VOICES[name] || AVA_VOICES.preeti }, language: 'hi' };
+  return VOICES[lang] ? { type: 'deepgram', version: 'v2', model: VOICES[lang] } : null;
 }

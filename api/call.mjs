@@ -5,7 +5,7 @@
 import http from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { callSettings } from './_call.mjs';
-import { voiceFor } from './_voices.js';
+import { speakProvider } from './_voices.js';
 
 export const maxDuration = 300;
 const LIMIT_MS = 285000;          // the page reconnects with the history if a call runs longer
@@ -46,11 +46,11 @@ wss.on('connection', (guest) => {
   guest.on('error', () => close('guest error'));
 
   function connect(start){
-    if (!voiceFor(start.lang, start.voice)){ say({ type: 'Failed', reason: 'language' }); close('language'); return; }
+    if (!speakProvider(start.lang, start.voice)){ say({ type: 'Failed', reason: 'language' }); close('language'); return; }
     const messages = (Array.isArray(start.messages) ? start.messages : [])
       .filter(h => h && (h.role === 'user' || h.role === 'assistant') && typeof h.content === 'string' && h.content.trim())
       .slice(-30).map(h => ({ role: h.role, content: h.content.slice(0, 600) }));
-    const settings = callSettings({ hotel: start.hotel, type: start.property, lang: start.lang, voice: start.voice, greeting: String(start.greeting || '').slice(0, 300) || undefined, messages });
+    const settings = callSettings({ model: start.model, hotel: start.hotel, type: start.property, lang: start.lang, voice: start.voice, greeting: String(start.greeting || '').slice(0, 300) || undefined, messages });
     agent = new WebSocket('wss://agent.deepgram.com/v1/agent/converse', { headers: { Authorization: `Token ${process.env.DEEPGRAM_API_KEY}` } });
     agent.on('message', (data, binary) => {
       if (guest.readyState !== 1) return;

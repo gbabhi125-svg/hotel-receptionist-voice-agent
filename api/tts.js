@@ -1,3 +1,5 @@
+// Speech for the regional languages (English and Hindi use api/say.mjs).
+//
 // Serverless function (Vercel, Edge runtime) that turns bot text into real speech using
 // Deepgram's Flux TTS, instead of relying on whatever voice the visitor's browser ships.
 // The API key stays server-side only (set as the DEEPGRAM_API_KEY env var on the Vercel
@@ -10,7 +12,7 @@
 
 export const config = { runtime: 'edge' };
 
-import { voiceFor } from './_voices.js';
+import { VOICES } from './_voices.js';
 
 const json = (status, body) => new Response(JSON.stringify(body), {
   status,
@@ -20,7 +22,6 @@ const json = (status, body) => new Response(JSON.stringify(body), {
 export default async function handler(req){
   let text = '';
   let lang = 'en-IN';
-  let name = '';        // which of Ava's voices
   let raw = false;      // plain audio samples, which the page can play from the very first piece
   let keep = false;     // fixed answers (the quick questions) may be cached and reused
 
@@ -29,7 +30,6 @@ export default async function handler(req){
     const url = new URL(req.url);
     text = url.searchParams.get('text') || '';
     lang = url.searchParams.get('lang') || 'en-IN';
-    name = url.searchParams.get('voice') || '';
     raw = url.searchParams.get('fmt') === 'pcm';
     keep = url.searchParams.get('keep') === '1';
   } else if (req.method === 'POST'){
@@ -46,7 +46,7 @@ export default async function handler(req){
   text = String(text).slice(0, 1900);   // Deepgram accepts up to 2,000 characters per request
   if (!text.trim()) return json(400, { error: 'Missing text' });
 
-  const voice = voiceFor(lang, name);
+  const voice = VOICES[lang];
   if (!voice) return new Response(null, { status: 204 });   // no cloud voice for this language
 
   async function callDeepgram(){

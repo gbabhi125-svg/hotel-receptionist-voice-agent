@@ -1,35 +1,37 @@
 import { WebSocket } from 'ws';
 export const maxDuration = 120;
-const K = process.env.DEEPGRAM_API_KEY;
-const T = {
-  en: "Hi, sure! The Deluxe Room is forty-five hundred rupees a night, and breakfast is included. So, when are you planning to come?",
-  latin: "Haan ji, Deluxe Room chaar hazaar paanch sau rupaye per night hai, breakfast included hai. Aapko kab ke liye chahiye?",
-  dev: "हाँ जी, Deluxe Room चार हज़ार पाँच सौ रुपये per night है, breakfast included है। आपको कब के लिए चाहिए?"
+const CALLS = {
+  hi: ["नमस्ते, room का rate क्या है?", "थोड़ा कम कीजिए ना, तीन रात रुकना है।", "ठीक है, चौबीस तारीख से चाहिए, दो लोग हैं, Deluxe Room.", "मेरा नाम राहुल है, number है नौ आठ सात छह पाँच शून्य एक दो तीन चार.", "हाँ जी, book कर दीजिए।", "ठीक है, धन्यवाद, bye."],
+  en: ["Hi, do you have a swimming pool?", "And what is the price for the cheapest room?", "Another hotel is giving me three thousand only.", "Accha, breakfast kitne baje milta hai?", "Okay thanks, bye."]
 };
-const V = { preeti: '92da9281-7cf3-4c61-be0f-face03a3312f', shailika: 'b3610b4c-0fd6-4912-89d1-ace6cb6054dd', arushi: '95d51f79-c397-46f9-b49a-23763d3eaa2d', siya: '4459a9a5-69d6-4680-b970-e13dc51845b6', riva: 'a631bc8b-ea1c-49bb-8dab-7a118afd11b8' };
-function say(model, voice, language, text){
-  return new Promise((res) => {
-    const t0 = Date.now(); let first = 0, note = ''; const parts = [];
-    const ws = new WebSocket('wss://agent.deepgram.com/v1/agent/converse', { headers: { Authorization: 'Token ' + K } });
-    const end = () => { clearTimeout(lim); try { ws.close(); } catch (e) {} res({ pcm: Buffer.concat(parts), first, note }); };
-    const lim = setTimeout(() => { note += ' timeout'; end(); }, 14000);
-    ws.on('error', e => { note += ' ' + e.message; end(); });
+export async function GET(req){
+  const u = new URL(req.url).searchParams, host = 'hotel-receptionist-voice-agent.vercel.app', out = [], t0 = Date.now();
+  const log = (x) => out.push(((Date.now() - t0) / 1000).toFixed(1) + '  ' + x);
+  const lines = [];
+  for (const text of CALLS[u.get('c') || 'hi']){
+    const r = await fetch('https://api.deepgram.com/v2/speak?' + new URLSearchParams({ model: 'flux-nikhil-hi', encoding: 'linear16', container: 'none', sample_rate: '16000' }), { method: 'POST', headers: { Authorization: 'Token ' + process.env.DEEPGRAM_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+    if (!r.ok) return new Response('guest voice ' + r.status + await r.text());
+    lines.push(Buffer.from(await r.arrayBuffer()));
+  }
+  log('guest lines ready');
+  const ws = new WebSocket('wss://' + host + '/api/call', { origin: 'https://' + host });
+  let sending = null, spoken = 0, playUntil = 0, turn = 0, ready = false, done = false; const silence = Buffer.alloc(1600);
+  await new Promise((res) => {
+    const stop = setTimeout(() => { log('timeout'); ws.close(); res(); }, 95000);
+    const pump = setInterval(() => {
+      if (!ready || ws.readyState !== 1) return;
+      if (sending){ ws.send(sending.subarray(0, 1600)); sending = sending.subarray(1600); if (!sending.length){ sending = null; spoken = Date.now(); } }
+      else { ws.send(silence); if (turn < lines.length && done && Date.now() > playUntil + 200){ done = false; sending = lines[turn++]; } }
+    }, 50);
+    ws.on('open', () => ws.send(JSON.stringify({ type: 'Start', hotel: 'Grand Horizon Hotel', lang: 'en-IN', greeting: 'Good evening, Grand Horizon Hotel, this is Ava. How can I help?', model: u.get('m') })));
+    ws.on('close', (c, r) => { log('closed ' + c + ' ' + r); clearTimeout(stop); clearInterval(pump); res(); }); ws.on('error', e => log('error ' + e.message));
     ws.on('message', (d, b) => {
-      if (b){ if (!first) first = Date.now() - t0; parts.push(d); return; }
+      if (b){ if (spoken){ log('   (answered in ' + (Date.now() - spoken) + ' ms)'); spoken = 0; } playUntil = Math.max(playUntil, Date.now()) + d.length / 48; return; }
       const m = JSON.parse(d.toString());
-      if (m.type === 'Welcome') ws.send(JSON.stringify({ type: 'Settings', audio: { input: { encoding: 'linear16', sample_rate: 16000 }, output: { encoding: 'linear16', sample_rate: 24000, container: 'none' } }, agent: { greeting: text, listen: { provider: { type: 'deepgram', model: 'nova-3', version: 'v1' } }, think: { provider: { type: 'google', model: 'gemini-3.5-flash-lite' }, prompt: 'x' }, speak: { provider: { type: 'cartesia', model_id: model, voice: { mode: 'id', id: voice }, ...(language ? { language } : {}) } } } }));
-      if (m.type === 'Error' || m.type === 'Warning') { note += ` ${m.type}:${m.code}:${m.description}`; if (m.type === 'Error') end(); }
-      if (m.type === 'AgentAudioDone') end();
+      if (m.type === 'Ready') ready = true; if (m.type === 'AgentAudioDone') done = true;
+      if (m.type === 'ConversationText') log((m.role === 'user' ? 'GUEST: ' : 'AVA:   ') + m.content); else if (!['UserStartedSpeaking', 'AgentAudioDone', 'AgentThinking'].includes(m.type)) log(m.type + ' ' + (m.reason || ''));
+      if (m.type === 'HangUp') setTimeout(() => ws.close(), 300);
     });
   });
-}
-async function hear(pcm, k){
-  const r = await fetch('https://api.deepgram.com/v1/listen?' + new URLSearchParams({ model: 'nova-3', language: k === 'en' ? 'en-IN' : 'multi', encoding: 'linear16', sample_rate: '24000' }), { method: 'POST', headers: { Authorization: 'Token ' + K, 'Content-Type': 'application/octet-stream' }, body: pcm });
-  const a = (await r.json()).results?.channels[0].alternatives[0]; return `conf=${a?.confidence?.toFixed(2)} ${a?.transcript}`;
-}
-export async function GET(req){
-  const u = new URL(req.url).searchParams, out = [];
-  const jobs = u.get('models') ? u.get('models').split(',').flatMap(m => [[m, 'preeti', 'hi', 'latin']]) : (u.get('v') || 'preeti').split(',').flatMap(v => Object.keys(T).map(k => [u.get('m') || 'sonic-3.6', v, u.get('l') === 'none' ? '' : u.get('l') || 'hi', k]));
-  for (const [m, v, l, k] of jobs){ const s = await say(m, V[v], l, T[k]); out.push(`${m} ${v} lang=${l} ${k}: first=${s.first}ms len=${(s.pcm.length / 48000).toFixed(1)}s${s.note} | ${s.pcm.length ? await hear(s.pcm, k) : ''}`); }
   return new Response(out.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
