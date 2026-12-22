@@ -53,16 +53,30 @@ export default async function handler(req){
   const voice = VOICE_MAP[lang];
   if (!voice) return new Response(null, { status: 204 });   // no cloud voice for this language
 
+  // expressivity nudges the delivery away from a flat, read-aloud register toward something
+  // closer to how a person actually talks at a front desk: warmer on greetings and apologies,
+  // still even-keeled on plain facts like rates or Wi-Fi. 0.6 is a light touch, not a dramatic
+  // reading. Early Access languages and some voices don't support every param combination, so
+  // this is attempted first and silently retried plain if Deepgram rejects it.
+  async function callDeepgram(extraParams){
+    const qs = new URLSearchParams({ model: voice, encoding: 'mp3', bit_rate: '48000', ...extraParams });
+    return fetch(`https://api.deepgram.com/v2/speak?${qs}`, {
+      method: 'POST',
+      headers: { Authorization: `Token ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text })
+    });
+  }
+
   let upstream;
   try {
-    upstream = await fetch(
-      `https://api.deepgram.com/v2/speak?model=${encodeURIComponent(voice)}&encoding=mp3&bit_rate=32000`,
-      {
-        method: 'POST',
-        headers: { Authorization: `Token ${apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text })
-      }
-    );
+    upstream = await callDeepgram({ expressivity: '0.6' });
+    if (!upstream.ok){
+      // Likely an unsupported param for this voice/language, not a real outage. Try again
+      // without the extras rather than falling all the way back to the browser voice.
+      const detail = await upstream.text().catch(() => '');
+      console.warn('Deepgram TTS rejected expressivity, retrying plain', upstream.status, detail.slice(0, 200));
+      upstream = await callDeepgram({});
+    }
   } catch (err){
     console.error('Deepgram TTS request threw', String(err && err.message || err));
     return json(502, { error: 'TTS synthesis failed' });
