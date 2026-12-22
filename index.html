@@ -241,6 +241,28 @@
     cursor:pointer;
   }
   .mute-btn.off{opacity:.45;}
+  .empty{margin:auto; color:var(--muted); font-size:14px; text-align:center;}
+  .text-input, .text-input input{min-width:0;}
+  .mic, .mute-btn{flex-shrink:0;}
+  @media (max-width:640px){
+    body{padding:0; align-items:stretch;}
+    .app{border-radius:0; border:none; height:100dvh; display:flex; flex-direction:column;}
+    .app > *{flex-shrink:0;}
+    header{padding:12px 16px; flex-wrap:nowrap;}
+    .brand{min-width:0; gap:10px;}
+    .brand h1{font-size:15px;}
+    .logo{width:38px; height:38px;}
+    .settings-toggle{padding:8px 16px;}
+    .settings{padding:12px 16px;}
+    .quickrow{flex-wrap:nowrap; overflow-x:auto; padding:10px 16px 0; scrollbar-width:none;}
+    .quickrow::-webkit-scrollbar{display:none;}
+    .chip{flex-shrink:0;}
+    .app > .chat{flex:1 1 0; height:auto; min-height:0; padding:14px 16px;}
+    .msg{max-width:88%;}
+    .controls{padding:12px 16px; gap:10px;}
+    .text-input input{font-size:16px;}
+    .hint{padding:0 16px 12px;}
+  }
 </style>
 </head>
 <body>
@@ -261,7 +283,7 @@
 
   <div class="settings-toggle" id="settingsToggle">
     <span class="arrow">▶</span>
-    <span id="settingsToggleLabel">Demo settings (property name, language, voice)</span>
+    <span id="settingsToggleLabel">Demo settings (property name, language)</span>
   </div>
 
   <div class="settings collapsed" id="settingsPanel">
@@ -293,7 +315,7 @@
     </div>
     <button id="applySettings">Update</button>
     <div class="field">
-      <label for="voiceSelect">Voice</label>
+      <label for="voiceSelect">Backup voice (Malayalam, Punjabi)</label>
       <select id="voiceSelect"><option value="">Loading voices…</option></select>
     </div>
     <div class="note">Works for any Indian hotel or resort, just change the name and type above and Ava adapts her answers (business-centre info for a hotel, beach/pool activities for a resort). Rates are shown in ₹.</div>
@@ -301,19 +323,19 @@
 
   <div class="quickrow" id="quickRow"></div>
 
-  <div class="chat" id="chat"></div>
+  <div class="chat" id="chat"><div class="empty">Tap the phone below to call the front desk.</div></div>
 
   <div class="controls">
     <div class="mic-wrap">
-      <button class="mic" id="micBtn" title="Click to talk">🎤</button>
+      <button class="mic" id="micBtn" title="Call the front desk" aria-label="Call the front desk">📞</button>
     </div>
     <div class="text-input">
-      <input id="textInput" type="text" placeholder="Type a message, or click the mic and speak…" autocomplete="off">
+      <input id="textInput" type="text" placeholder="Or type here…" autocomplete="off">
       <button class="send" id="sendBtn">Send</button>
     </div>
     <button class="mute-btn" id="muteBtn" title="Toggle voice reply">🔊</button>
   </div>
-  <div class="hint">Works best in Chrome or Edge (uses the Web Speech API). Click the mic once to start listening, click again to stop. Pick a language above for speech in that language, voice quality depends on what your device offers.</div>
+  <div class="hint">Tap the phone to call, then just talk. Tap again to hang up. Works best in Chrome.</div>
 </div>
 
 <script>
@@ -344,7 +366,7 @@
     settingsToggle.classList.toggle('open', nowOpen);
     settingsToggleLabel.textContent = nowOpen
       ? 'Hide demo settings'
-      : 'Demo settings (property name, language, voice)';
+      : 'Demo settings (property name, language)';
   });
 
   let muted = false;
@@ -366,25 +388,25 @@
   // ---------- Translations for the core conversation (FAQ answers stay in English) ----------
   const TRANSLATIONS = {
     'en-IN': {
-      greet: "Hi, thanks for calling {hotel}. I'm Ava at the front desk. How can I help? I can check rates, book a room, or answer questions about your stay.",
-      greetReply: "Hi there{name}! You've reached {hotel}, I'm Ava at the front desk. What can I help you with? A booking, room info, or anything else about your stay.",
-      thanks: "Anytime! Is there anything else I can help you with?",
-      bye: "Thanks so much for calling {hotel}{name}. Take care, and I hope to see you here soon.",
-      escalate: "Of course. Give me a second and I'll get one of our team on the line for you.",
-      complaintAsk: "Oh no, I'm sorry to hear that. That's definitely not how we want things to go. Could you tell me your room number so I can get someone to sort it out right away?",
-      complaintFlagged: "Thanks. I've flagged room {room} to our duty manager, someone should be with you within 15 minutes. Anything else I can help with while you wait?",
-      complaintNoRoom: "No worries. Whenever you've got the room number, just let me know, or I can send someone over to find you.",
-      complaintFollowup: "Still on it for room {room}, our duty manager should be with you any minute now. Sorry for the wait, I'll keep an eye on it.",
-      bookingAsk: "Happy to help you book a stay at {hotel}. Right now we've got: {rooms}, plus taxes. What dates were you thinking, and how many guests?",
-      bookingRoom: "Got it, let me see what fits. For those dates we've got {opts}, which one sounds good to you?",
-      bookingConfirm: "Perfect, I've put a tentative hold on a {room} for you. Could I grab a name and phone number to lock in the booking?",
-      bookingDone: "That's everything I need, you're all set! I'll get a confirmation sent to your phone shortly for the {room}, rate plus GST. Anything else you'd like to ask about?",
-      price: "Sure, let me run through what we've got. {rooms}, plus taxes, and that's with breakfast and Wi-Fi already thrown in. Want me to check what's actually open for your dates?",
-      fallback: "Hmm, I want to make sure I get that right for you. Could you say that another way? I can help with bookings, rates, amenities, dining, or check-in and check-out times, or get you a real person if that's easier.",
+      greet: "Good day, thanks for calling {hotel}. This is Ava at the front desk, how can I help?",
+      greetReply: "Hello{name}! This is Ava at {hotel}. What can I do for you?",
+      thanks: "You're welcome! Anything else?",
+      bye: "Thanks for calling{name}. Take care, bye!",
+      escalate: "Of course. Give me one moment, I'll put you through to my manager.",
+      complaintAsk: "Oh no, I'm so sorry about that. Which room are you in?",
+      complaintFlagged: "Okay, room {room}. I'm letting our duty manager know right now, someone will be with you in about fifteen minutes. Anything else in the meantime?",
+      complaintNoRoom: "Sorry, I didn't catch the room number. Could you say it once more?",
+      complaintFollowup: "Let me check. Yes, room {room} is with our duty manager, they're on their way. Sorry to keep you waiting.",
+      bookingAsk: "Sure, I can do that for you. What dates are you looking at, and how many guests?",
+      bookingRoom: "Okay, {details}. I've got {opts}. Which would you like?",
+      bookingConfirm: "Lovely, the {room}. Can I take your name and a phone number?",
+      bookingDone: "All done, your {room} is booked. You'll get the confirmation on your phone. Anything else I can help with?",
+      price: "Sure. {rooms}. That's plus tax, with breakfast included. Did you have dates in mind?",
+      fallback: "Sorry, I didn't quite get that. Could you say it again?",
       settingsApplied: "Got it. I'll answer now as if you're calling {hotel}. What would you like to know?",
-      checkIn: "Check-in's from 12 noon, and check-out's by 11 in the morning, fairly standard timing. If your flight or train gets in early, just give us a shout and we'll try and get you in sooner, depending on what's free that day.",
-      checkOut: "Check-out is by 11 AM. Running late? A few hours' extension is usually possible for a small fee, worth asking at the desk the morning you leave rather than assuming it's fine.",
-      wifi: "Wi-Fi's free right across the property. The network name and password are on your welcome card, if you've misplaced it, just ask anyone at the desk and they'll read it out to you."
+      checkIn: "Check-in's from 12 noon. If you're getting in earlier, tell me your arrival time and I'll see what we can do.",
+      checkOut: "Check-out's at 11 in the morning. If you need a bit longer, just let us know and we'll try to help.",
+      wifi: "Wi-Fi's free for all our guests. The password is on the welcome card in your room."
     },
     'hi-IN': {
       greet: "नमस्ते, {hotel} में कॉल करने के लिए धन्यवाद। मैं एवा हूं, फ्रंट डेस्क से। मैं कमरे की दरें बता सकती हूं, बुकिंग कर सकती हूं, या आपके ठहरने से जुड़े सवालों के जवाब दे सकती हूं।",
@@ -668,10 +690,8 @@
   // loading, the older one is stale and must not play, otherwise you get the previous answer
   // talking over the new one.
   let speechTicket = 0;
-  // Remembers, per language, whether the cloud voice actually works, so we don't pay for a
-  // round trip that is going to fail again, and so the voice stays the same from one answer
-  // to the next instead of flipping between cloud and browser.
-  const cloudVoiceStatus = {};
+  let inCall = false;
+  let hangUpAfterReply = false;
 
   // Hard stop on everything that could be making noise, both channels.
   function stopSpeaking(){
@@ -687,7 +707,7 @@
   }
 
   function speakWithBrowserVoice(text, ticket){
-    if (!window.speechSynthesis) { setStatus('idle', 'Ready'); return; }
+    if (!window.speechSynthesis) { afterSpeech(ticket); return; }
     if (ticket !== speechTicket) return;
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
@@ -697,88 +717,79 @@
     u.rate = 0.96;    // calm, natural pace, not rushed
     u.pitch = 1.0;    // normal pitch, nothing shrill or "chipmunk"-like
     u.onstart = () => { if (ticket === speechTicket) setStatus('speaking', 'Speaking…'); };
-    u.onend = () => { if (ticket === speechTicket) setStatus('idle', 'Ready'); };
+    u.onend = u.onerror = () => afterSpeech(ticket);
     window.speechSynthesis.speak(u);
   }
 
   // Languages Deepgram actually has a voice for. Checked here so Malayalam and Punjabi never
   // pay for a pointless round trip before falling back.
   const CLOUD_LANGS = new Set(['en-IN','hi-IN','kn-IN','ta-IN','te-IN','mr-IN','bn-IN','gu-IN']);
-  const cloudFailures = {};
 
-  // Plays the real cloud voice (Deepgram Flux, via our own /api/tts endpoint), which sounds far
-  // better than anything the browser ships. The audio element is pointed straight at the
-  // endpoint so the browser streams the MP3 and starts talking on the first chunks, rather than
-  // us downloading the whole clip first and leaving the guest listening to silence meanwhile.
+  // One audio element for the whole call. Phones allow later replies to play once an element
+  // has been started by a tap.
+  const player = new Audio();
+  player.preload = 'auto';
+
+  // What is written and what is said differ: nobody says "rupee sign 4,500 slash night".
+  function toSpeech(text){
+    if (LANG !== 'en-IN') return text;
+    return text
+      .replace(/₹\s?([\d,]+)/g, (m, n) => n.replace(/,/g, '') + ' rupees')
+      .replace(/\/night/g, ' a night')
+      .replace(/ & /g, ' and ')
+      .replace(/Wi-Fi/g, 'wifi');
+  }
+
+  // Ava has one voice. If the cloud voice is slow we wait and try once more; if it still fails,
+  // the reply stays on screen. It never swaps to the phone's built-in robot voice, except in
+  // Malayalam and Punjabi, which have no cloud voice at all.
   async function speak(text){
     stopSpeaking();
-    if (muted) return;
     const ticket = speechTicket;
+    if (muted){ afterSpeech(ticket); return; }
+    if (!CLOUD_LANGS.has(LANG)){ speakWithBrowserVoice(text, ticket); return; }
 
-    if (!CLOUD_LANGS.has(LANG) || cloudVoiceStatus[LANG] === 'unavailable'){
-      speakWithBrowserVoice(text, ticket);
-      return;
-    }
-
-    // One answer flipping to the flat browser voice because of a single slow or dropped
-    // request, while every other answer uses the cloud voice, is exactly what sounds broken,
-    // a guest hears the voice change mid-conversation for no reason they can see. So a single
-    // bad attempt gets one quick, silent retry on a fresh request before we give up on the
-    // cloud voice for that reply; only if both attempts fail does it fall back and count
-    // toward benching the cloud voice for the rest of the session.
-    const attempt = (isRetry) => new Promise((resolve) => {
-      const audio = new Audio();
-      audio.preload = 'auto';
-      currentAudio = audio;
+    const attempt = (n) => new Promise((resolve) => {
       let settled = false;
-
-      const fail = (reason) => {
-        if (settled || ticket !== speechTicket) { resolve(false); return; }
+      const finish = (result) => {
+        if (settled) return;
         settled = true;
         clearTimeout(timer);
-        try { audio.pause(); } catch (e) {}
-        audio.onplaying = audio.onended = audio.onerror = null;
-        if (currentAudio === audio) currentAudio = null;
-        if (isRetry && reason === 'error'){
-          cloudFailures[LANG] = (cloudFailures[LANG] || 0) + 1;
-          if (cloudFailures[LANG] >= 4) cloudVoiceStatus[LANG] = 'unavailable';
-        }
-        resolve(false);
+        resolve(result);
       };
-
-      // Once a language is known to work, give it more room, most delays by then are just an
-      // ordinary slow moment, not a cold start, and are worth waiting out rather than
-      // switching voices over.
-      const timeoutMs = isRetry ? 4500 : (cloudVoiceStatus[LANG] === 'ok' ? 8000 : 6000);
-      const timer = setTimeout(() => fail('timeout'), timeoutMs);
-
-      audio.onplaying = () => {
-        if (ticket !== speechTicket) { resolve(false); return; }
-        settled = true;
-        clearTimeout(timer);
-        cloudVoiceStatus[LANG] = 'ok';
-        cloudFailures[LANG] = 0;
+      const timer = setTimeout(() => finish('timeout'), 12000);
+      currentAudio = player;
+      player.onplaying = () => {
+        if (ticket !== speechTicket) return;
         setStatus('speaking', 'Speaking…');
-        resolve(true);
+        finish('ok');
       };
-      audio.onended = () => {
-        clearTimeout(timer);
-        if (currentAudio === audio) currentAudio = null;
-        if (ticket === speechTicket) setStatus('idle', 'Ready');
+      player.onended = () => { if (ticket === speechTicket){ currentAudio = null; afterSpeech(ticket); } };
+      player.onerror = () => {
+        if (ticket !== speechTicket) return finish('stale');
+        if (settled){ currentAudio = null; afterSpeech(ticket); }   // dropped mid-sentence
+        else finish('error');
       };
-      audio.onerror = () => fail('error');   // covers 204, 502 and any bad clip
-
-      setStatus('idle', 'Thinking…');
-      audio.src = '/api/tts?lang=' + encodeURIComponent(LANG) + '&text=' + encodeURIComponent(text)
-        + (isRetry ? '&retry=1' : '');   // cache-bust so a flaky edge isn't served twice
-      audio.play().catch(() => fail('error'));
+      setStatus('idle', inCall ? 'On call' : 'One moment…');
+      player.src = '/api/tts?lang=' + encodeURIComponent(LANG) + '&text=' + encodeURIComponent(toSpeech(text)) + (n ? '&retry=1' : '');
+      player.play().catch((e) => finish(e && e.name === 'NotAllowedError' ? 'blocked' : 'error'));
     });
 
-    const firstTry = await attempt(false);
-    if (firstTry || ticket !== speechTicket) return;
-    const retryOk = await attempt(true);
-    if (retryOk || ticket !== speechTicket) return;
-    speakWithBrowserVoice(text, ticket);
+    let result = await attempt(0);
+    if (ticket !== speechTicket || result === 'ok') return;
+    if (result !== 'blocked') result = await attempt(1);
+    if (ticket !== speechTicket || result === 'ok') return;
+    stopSpeaking();
+    afterSpeech(speechTicket);
+    if (!inCall) setStatus('idle', 'Voice unavailable, reply is in the chat');
+  }
+
+  // Runs when Ava finishes a turn: on a call, it's the guest's turn, so open the mic.
+  function afterSpeech(ticket){
+    if (ticket !== speechTicket) return;
+    if (inCall && hangUpAfterReply){ endCall(); return; }
+    if (inCall) listen();
+    else setStatus('idle', 'Ready');
   }
 
   function setStatus(mode, label){
@@ -797,6 +808,8 @@
     const body = document.createElement('div');
     body.textContent = text;
     div.appendChild(body);
+    const empty = chat.querySelector('.empty');
+    if (empty) empty.remove();
     chat.appendChild(div);
     chat.scrollTop = chat.scrollHeight;
   }
@@ -831,6 +844,10 @@
   }
 
   function roomsSummary(){
+    if (LANG === 'en-IN'){
+      const l = rooms().map(r => `the ${r.type} at ₹${r.rate.toLocaleString('en-IN')}`);
+      return 'We have ' + l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] + ' a night';
+    }
     return rooms().map(r => `${r.type} at ₹${r.rate.toLocaleString('en-IN')}/night (${r.desc})`).join("; ");
   }
 
@@ -845,25 +862,25 @@
     { keys: ["pool", "swimming"], types:['hotel','resort'],
       answer: () => TYPE === 'resort'
         ? "We've got a pool open from 7 AM to 9 PM, and most of our rooms have their own private plunge pool too if you'd rather not share."
-        : "There's a pool on-site, open 7 AM to 9 PM, nothing fancy, but a nice way to cool off after a day of meetings or sightseeing." },
+        : "Yes, we do. The pool's open from 7 in the morning till 9 at night." },
     { keys: ["gym", "fitness"], types:['hotel','resort'],
       answer: "The gym's open round the clock, basic cardio and weights, plus a yoga mat or two if you'd rather stretch it out." },
     { keys: ["spa"], types:['hotel','resort'],
-      answer: "Our spa does everything from a quick foot massage to a full Ayurvedic session, open 9 AM to 8 PM. Want me to pencil in a slot for you?" },
+      answer: "The spa's open from 9 in the morning till 8 in the evening. Shall I book you a slot?" },
     { keys: ["restaurant", "dinner", "food", "dining", "room service"], types:['hotel','resort'],
       answer: "We run a multi-cuisine restaurant, breakfast's 7 to 10:30, lunch and dinner later on, plus round-the-clock in-room dining." },
     { keys: ["veg", "non veg", "non-veg", "vegetarian", "jain"], types:['hotel','resort'],
-      answer: "We do both veg and non-veg, and Jain food on request too, just mention your preference when you order and the kitchen will sort you out." },
+      answer: "Yes, we serve both veg and non-veg, and the kitchen can do Jain food if you ask." },
     { keys: ["breakfast"], types:['hotel','resort'],
       answer: "Breakfast's included in your room rate, it's a buffet spread, 7 to 10:30 AM in the restaurant, or we can send it up to your room if you'd rather eat in." },
     { keys: ["parking"], types:['hotel','resort'],
       answer: "Yes, there's parking right on the property, self-park or valet, no extra charge either way." },
     { keys: ["shuttle", "airport", "railway", "station", "pickup"], types:['hotel','resort'],
-      answer: "We can send a cab to pick you up from the airport or station, just pass on your flight or train number and roughly when you'll land, and we'll have someone waiting." },
+      answer: "Yes, we can arrange a pickup. What's your flight or train number, and when do you land?" },
     { keys: ["pet", "dog", "cat"], types:['hotel','resort'],
       answer: "Well-behaved pets are welcome in a few of our rooms, usually with a small cleaning fee added on, let us know ahead so we can set the right room aside." },
     { keys: ["cancellation", "cancel", "refund"], types:['hotel','resort'],
-      answer: "You can cancel free of charge up to 48 hours before check-in. Any later than that and one night's rate gets charged. That part's non-negotiable on our end, unfortunately." },
+      answer: "It's free to cancel up to 48 hours before check-in. After that, we charge one night." },
     { keys: ["wake up", "wake-up", "alarm"], types:['hotel','resort'],
       answer: "Sure, happy to set up a wake-up call. What time works, and which room should I note it against?" },
     { keys: ["laundry", "dry clean", "ironing", "iron"], types:['hotel','resort'],
@@ -905,9 +922,9 @@
     { keys: ["luggage", "bags", "late checkout flight"], types:['hotel','resort'],
       answer: "If your flight or train is later in the day, you're welcome to leave your bags with us after checkout, no charge for a few hours' storage." },
     { keys: ["id proof", "identity proof", "documents", "document", "aadhar", "aadhaar", "valid id", "govt id"], types:['hotel','resort'],
-      answer: "Just carry a valid government ID for every guest checking in, Aadhaar, passport, voter ID, or driving licence all work fine. Standard practice here in India, so do keep it handy at the desk." },
+      answer: "Just a government ID for each guest. Aadhaar, passport, voter ID or driving licence, any of those is fine." },
     { keys: ["bar", "alcohol", "liquor", "beer", "wine", "drinks menu"], types:['hotel','resort'],
-      answer: "Yes, we've got a bar on-site, open till around 11 PM depending on local licensing hours. Room service can usually get you a drink a little later too, just ask." },
+      answer: "Yes, there's a bar downstairs, open till about 11 at night." },
     { keys: ["ev charging", "electric car", "charging point", "electric vehicle"], types:['hotel','resort'],
       answer: "We've got an EV charging point in the parking area, let the desk know when you check in and they'll point you right to it." },
     { keys: ["online check-in", "self check-in", "app check-in", "digital check-in"], types:['hotel','resort'],
@@ -972,7 +989,86 @@
   // A short nudge back to whatever the guest was doing before they went off-topic, so the
   // conversation actually continues rather than just abandoning the booking or complaint
   // the moment something else gets asked.
+  // Pulls dates and guest count out of however the guest phrases it, so Ava never asks for
+  // something she has already been told.
+  const NUM = { one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10 };
+  const toNum = (w) => NUM[w] || parseInt(w, 10);
+  const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+  const DAY = '(?:mon|tues|wednes|thurs|fri|satur|sun)day';
+  const DATE_RE = new RegExp('\\b(?:day after tomorrow|tomorrow|tonight|today|(?:this|next|coming) (?:weekend|week|month|' + DAY + ')|weekend|'
+    + '\\d{1,2}(?:st|nd|rd|th)?(?: of)? ' + MONTH + '|' + MONTH + ' \\d{1,2}(?:st|nd|rd|th)?|\\d{1,2}(?:st|nd|rd|th)|' + DAY + ')\\b', 'g');
+
+  function readSlots(lower, b){
+    let found = false;
+    const dates = lower.match(DATE_RE);
+    if (dates){
+      b.dates = [...new Set(dates)].slice(0, 2).join(' to ')
+        .replace(new RegExp('\\b(?:' + DAY + '|' + MONTH + ')\\b', 'g'), w => w[0].toUpperCase() + w.slice(1));
+      found = true;
+    }
+    const nights = lower.match(/\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten) nights?\b/);
+    if (nights){ b.nights = toNum(nights[1]); found = true; }
+    let guests = 0;
+    for (const m of lower.matchAll(/\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten) (?:adults?|guests?|people|persons?|of us|pax|kids?|child(?:ren)?)\b/g)) guests += toNum(m[1]);
+    if (!guests && /\b(just me|only me|myself|alone)\b/.test(lower)) guests = 1;
+    if (!guests && /\b(couple|(?:my|me and my) (?:wife|husband|partner|friend))\b/.test(lower)) guests = 2;
+    if (!guests && b.dates && !b.guests){
+      const bare = lower.match(/^(?:it'?s |for |we are |we're )?(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)[.!]?$/);
+      if (bare) guests = toNum(bare[1]);
+    }
+    if (guests){ b.guests = guests; found = true; }
+    return found;
+  }
+
+  function staySummary(b){
+    return b.dates + (b.nights ? `, ${b.nights} night${b.nights > 1 ? 's' : ''}` : '') + `, ${b.guests} guest${b.guests > 1 ? 's' : ''}`;
+  }
+
+  function findRoom(lower){
+    const list = rooms();
+    const named = list.find(r => new RegExp('\\b' + r.type.toLowerCase().split(' ')[0] + '\\b').test(lower));
+    if (named) return named;
+    if (/\b(cheapest|cheaper|lowest|basic|first one)\b/.test(lower)) return list[0];
+    if (/\b(middle|second one)\b/.test(lower)) return list[1];
+    if (/\b(best|biggest|top|last one|third one)\b/.test(lower)) return list[2];
+    return null;
+  }
+
+  function roomChoices(){
+    const l = rooms().map(r => `the ${r.type} at ₹${r.rate.toLocaleString('en-IN')}`);
+    return l.slice(0, -1).join(', ') + ', or ' + l[l.length - 1] + ' a night';
+  }
+
+  // Moves an English booking on by asking only for whatever is still missing.
+  function continueBooking(lead){
+    const b = state.booking;
+    const say = (line) => botSay((lead ? lead + ' ' : '') + line);
+    if (!b.dates || !b.guests){
+      state.stage = 'booking_dates';
+      if (!b.dates && !b.guests) return say(t('bookingAsk'));
+      return say(b.dates ? `Okay, ${b.dates}. And how many guests?` : 'Okay. And which dates?');
+    }
+    if (!b.room){
+      state.stage = 'booking_room';
+      return say(t('bookingRoom', { details: staySummary(b), opts: roomChoices() }));
+    }
+    if (!b.name || !b.phone){
+      state.stage = 'booking_confirm';
+      if (!b.name && !b.phone) return say(t('bookingConfirm', { room: b.room }));
+      return say(b.name ? `Thanks, ${b.name.split(' ')[0]}. And your phone number?` : 'Got the number. And what name should I put it under?');
+    }
+    state.stage = 'booking_final';
+    say(`Thanks, ${b.name.split(' ')[0]}. So that's the ${b.room}, ${staySummary(b)}, and your number ends in ${b.phone.slice(-4).split('').join(' ')}. Shall I go ahead and book it?`);
+  }
+
   function resumeStageReminder(){
+    if (LANG === 'en-IN'){
+      if (state.stage === 'booking_dates') return state.booking.dates ? ' So, how many guests will it be?' : ' And what dates were you thinking of?';
+      if (state.stage === 'booking_room') return ' So, which room would you like?';
+      if (state.stage === 'booking_confirm') return ' Now, could I take your name and number for the booking?';
+      if (state.stage === 'booking_final') return ' So, shall I go ahead and book it?';
+      if (state.stage === 'complaint') return ' And which room are you in?';
+    }
     if (state.stage === 'booking_dates') return " Still happy to get that room booked, whenever you're ready, just tell me the dates and how many guests.";
     if (state.stage === 'booking_room') return " And whenever you'd like, we can go ahead and pick a room for that booking.";
     if (state.stage === 'booking_confirm') return " Whenever you're ready, just give me a name and number and I'll lock that room in.";
@@ -983,23 +1079,26 @@
   function handleUserText(raw){
     const text = raw.trim();
     if (!text) return;
+    if (listening && recognition){ heardSomething = true; recognition.abort(); }
     stopSpeaking();   // a new question cuts the previous answer off straight away
     addMessage('user', text);
     const lower = stripFillers(text.toLowerCase());
 
-    // Name capture
+    // Name capture. "I'm looking for a room" is not an introduction, so "I'm X" only counts
+    // when nothing much follows it and X isn't an ordinary word.
     if (!state.guestName){
-      const nameMatch = lower.match(/\bmy name is ([a-z\s]{2,30})/i) || lower.match(/\bi'?m ([a-z\s]{2,20})\b/i);
-      if (nameMatch){
-        state.guestName = nameMatch[1].trim().replace(/\b\w/g, c => c.toUpperCase());
+      const m = lower.match(/\bmy name is ([a-z]{2,20})/) || lower.match(/^(?:(?:hi|hello|hey)[, ]+)?(?:i'?m|this is) ([a-z]{2,20})(?:[.,!]|$)/);
+      if (m && !/^(looking|calling|here|fine|good|sorry|not|in|at|back|ready|okay|ok|done|lost|sick|late|hungry|vegetarian|urgent|important|terrible|bad)$/.test(m[1])){
+        state.guestName = m[1][0].toUpperCase() + m[1].slice(1);
       }
     }
 
     // Goodbye / end
     if (/\b(bye|goodbye|that'?s all|thank you,? bye|hang up|end call)\b/.test(lower)){
       const name = state.guestName ? `, ${state.guestName}` : "";
-      botSay(t('bye', { hotel: HOTEL, name }));
       state.stage = null;
+      hangUpAfterReply = inCall;
+      botSay(t('bye', { hotel: HOTEL, name }));
       return;
     }
 
@@ -1013,17 +1112,20 @@
     // else entirely ("actually, what's the wifi password") gets that answered on the spot,
     // with a quick reminder to pick back up where we left off, rather than the unrelated
     // text being silently swallowed as if it were the answer to whatever we'd just asked.
+    let gotSlots = false;
     if (state.stage){
+      if (state.stage === 'booking_dates') gotSlots = readSlots(lower, state.booking);
       // Only complaint and room-choice have a recognisable "shape" for a real reply (a room
       // number, a named room type). Dates/guest-count and name/phone are free-form text with
       // no shape to check, so for those a recognised side-question always wins; a genuine
       // date or phone number is extremely unlikely to accidentally contain an FAQ keyword.
       const isExpectedReply =
         (state.stage === 'complaint' && /\b\d{3,4}\b/.test(lower)) ||
-        (state.stage === 'booking_room' && rooms().some(r => lower.includes(r.type.toLowerCase().split(' ')[0])));
+        (state.stage === 'booking_room' && !!findRoom(lower)) ||
+        (state.stage === 'booking_confirm' && lower.replace(/\D/g, '').length >= 10);
       const sideAnswer = findSideQuestion(lower);
       if (sideAnswer && !isExpectedReply){
-        botSay(sideAnswer + resumeStageReminder());
+        botSay(sideAnswer.replace(' Did you have dates in mind?', '') + resumeStageReminder());
         return;
       }
     }
@@ -1041,8 +1143,14 @@
 
     // Complaint handling
     if (/\b(complain|complaints?|problems?|issues?|not working|broken|dirty|noise|unhappy|disappointed)\b/.test(lower)){
-      botSay(t('complaintAsk'));
+      const known = lower.match(/\broom (?:number |no\.? )?(\d{3,4})\b/);
+      if (known){
+        state.complaintRoom = known[1];
+        botSay((LANG === 'en-IN' ? "Oh, I'm sorry about that. " : '') + t('complaintFlagged', { room: known[1] }));
+        return;
+      }
       state.stage = 'complaint';
+      botSay(t('complaintAsk'));
       return;
     }
     if (state.stage === 'complaint'){
@@ -1057,7 +1165,66 @@
       return;
     }
 
-    // Booking flow
+    // Booking flow (English): one question at a time, never re-asking what we already know
+    if (LANG === 'en-IN'){
+      const b = state.booking;
+      const inBooking = /^booking_/.test(state.stage || '');
+      if (!inBooking && /\b(book|booking|reserve|reservation|availability|available|vacancy|need a room|want a room|looking for a room)\b/.test(lower)){
+        state.booking = { name: state.guestName };
+        readSlots(lower, state.booking);
+        const r = findRoom(lower);
+        if (r) state.booking.room = r.type;
+        continueBooking();
+        return;
+      }
+      if (state.stage === 'booking_dates'){
+        const room = findRoom(lower);
+        if (room) b.room = room.type;
+        if (!gotSlots && !room){
+          if (!b.dates && b.missed) b.dates = text;       // take their wording rather than loop
+          else { b.missed = true; botSay(b.dates ? 'Sorry, how many guests was that?' : 'Sorry, which dates was that?'); return; }
+        }
+        continueBooking();
+        return;
+      }
+      if (state.stage === 'booking_room'){
+        const room = findRoom(lower);
+        if (!room){ botSay(`Sorry, which one was that? The ${rooms().map(r => r.type).join(', the ')}?`); return; }
+        b.room = room.type;
+        continueBooking();
+        return;
+      }
+      if (state.stage === 'booking_confirm'){
+        const digits = text.replace(/\D/g, '');
+        if (digits.length >= 10) b.phone = digits.slice(-10);
+        const name = text.replace(/[\d+()-]/g, ' ')
+          .replace(/\b(hi|yes|yeah|sure|okay|ok|um+|uh+|so|my|the|name|number|phone|mobile|is|it'?s|its|i'?m|this|and|under|put|please|you|can|reach|me|on|at|contact)\b/gi, ' ')
+          .replace(/[^a-zA-Z\s]/g, ' ').trim().split(/\s+/).filter(Boolean).slice(0, 2).join(' ');
+        if (name && !b.name){
+          b.name = name.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+          if (!state.guestName) state.guestName = b.name.split(' ')[0];
+        }
+        if (digits && digits.length < 10 && !b.phone){ botSay('Sorry, I think I missed a digit. Could you give me the full number again?'); return; }
+        continueBooking();
+        return;
+      }
+      if (state.stage === 'booking_final'){
+        const room = findRoom(lower);
+        const changed = readSlots(lower, b);
+        if (room) b.room = room.type;
+        if (room || changed){ continueBooking('No problem.'); return; }
+        if (/\b(yes|yeah|yep|sure|ok|okay|go ahead|confirm|please|correct|perfect|right|book)\b/.test(lower) && !/\b(no|not|don'?t|wrong)\b/.test(lower)){
+          state.stage = null;
+          botSay(t('bookingDone', { room: b.room }));
+          return;
+        }
+        if (/\b(cancel|leave it|forget it|later)\b/.test(lower)){ state.stage = null; botSay("No problem, I won't book it. Anything else?"); return; }
+        botSay('Sure, what should I change? The dates, the guests, or the room?');
+        return;
+      }
+    }
+
+    // Booking flow (other languages)
     if (/\b(book|reserve|reservation|availability|available room|vacancy)\b/.test(lower)){
       state.stage = 'booking_dates';
       botSay(t('bookingAsk', { hotel: HOTEL, rooms: roomsSummary() }));
@@ -1100,7 +1267,7 @@
     // Multiple things asked in one breath ("what time's checkout, and do you have a pool")
     const multi = findAllSideQuestions(lower);
     if (multi){
-      botSay(multi.join(' Also, '));
+      botSay(multi.join(' '));
       return;
     }
 
@@ -1125,6 +1292,11 @@
     }
 
     // Thanks
+    if (/^(no|nope|nothing|no thanks|no thank you|nothing else)[.!]?$/.test(lower) && LANG === 'en-IN'){
+      hangUpAfterReply = inCall;
+      botSay(t('bye', { hotel: HOTEL, name: state.guestName ? `, ${state.guestName}` : '' }));
+      return;
+    }
     if (/\b(thanks|thank you)\b/.test(lower)){
       botSay(t('thanks'));
       return;
@@ -1148,7 +1320,7 @@
     muted = !muted;
     muteBtn.textContent = muted ? '🔇' : '🔊';
     muteBtn.classList.toggle('off', muted);
-    if (muted) { stopSpeaking(); setStatus('idle', 'Ready'); }
+    if (muted) { const talking = !!currentAudio; stopSpeaking(); if (talking || !inCall) afterSpeech(speechTicket); }
   });
 
   // Quick suggestion chips
@@ -1173,61 +1345,83 @@
     quickRow.appendChild(chip);
   });
 
-  // ---------- Speech recognition ----------
+  // ---------- The call ----------
+  // Tap once to ring the front desk. After that it runs like a phone call: Ava speaks, the mic
+  // opens by itself, the guest speaks, and so on until either side hangs up.
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   let recognition = null;
+  let micBlocked = false;
+  let heardSomething = false;
+  let silentTurns = 0;
+
   if (SR){
     recognition = new SR();
-    recognition.lang = LANG;
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
-
-    // Chrome can fire onresult more than once for the same utterance, which would submit the
-    // question twice and start two answers talking over each other.
-    let lastTranscript = '';
-    let lastTranscriptAt = 0;
-
-    const clearListening = () => {
-      listening = false;
-      micBtn.classList.remove('active');
-      // Don't stomp on "Speaking…" if the agent already started answering.
-      const busy = (currentAudio && !currentAudio.paused) || (window.speechSynthesis && window.speechSynthesis.speaking);
-      if (!busy) setStatus('idle', 'Ready');
-    };
-
-    recognition.onstart = () => { listening = true; micBtn.classList.add('active'); setStatus('listening', 'Listening…'); };
-    recognition.onend = clearListening;
-    recognition.onerror = clearListening;
+    recognition.onstart = () => { listening = true; if (inCall) setStatus('listening', 'Listening…'); };
     recognition.onresult = (event) => {
       const res = event.results[event.results.length - 1];
-      if (!res || !res.isFinal) return;
+      if (!inCall || heardSomething || !res || !res.isFinal) return;
       const transcript = (res[0].transcript || '').trim();
       if (!transcript) return;
-      const now = Date.now();
-      if (transcript === lastTranscript && now - lastTranscriptAt < 2000) return;  // duplicate fire
-      lastTranscript = transcript;
-      lastTranscriptAt = now;
+      heardSomething = true;      // Chrome can report the same sentence twice
+      silentTurns = 0;
       handleUserText(transcript);
     };
-
-    micBtn.addEventListener('click', () => {
-      if (listening){
-        recognition.stop();
-      } else {
-        // Stop the agent talking before listening, otherwise the mic picks up its own voice.
-        stopSpeaking();
-        setStatus('idle', 'Ready');
-        try { recognition.start(); } catch(e) { /* already started */ }
-      }
-    });
-  } else {
-    micBtn.disabled = true;
-    micBtn.title = "Speech recognition isn't supported in this browser, try Chrome or Edge, or use the text box.";
+    recognition.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') micBlocked = true;
+    };
+    recognition.onend = () => {
+      listening = false;
+      if (!inCall || heardSomething || currentAudio) return;
+      if (micBlocked){ setStatus('idle', 'Mic is blocked, type instead'); return; }
+      silentTurns++;
+      if (silentTurns === 3){ botSay('Hello, are you still there?'); return; }
+      if (silentTurns >= 6){ endCall(); return; }
+      setTimeout(listen, 250);
+    };
   }
+
+  function listen(){
+    if (!inCall) return;
+    if (!recognition || micBlocked){ setStatus('idle', 'On call, type your reply'); return; }
+    if (listening || currentAudio) return;
+    heardSomething = false;
+    recognition.lang = LANG;
+    try { recognition.start(); } catch (e) { setTimeout(listen, 400); }
+  }
+
+  function startCall(){
+    inCall = true;
+    hangUpAfterReply = false;
+    micBlocked = false;
+    silentTurns = 0;
+    state.guestName = null;
+    state.stage = null;
+    state.booking = {};
+    state.complaintRoom = null;
+    chat.innerHTML = '';
+    micBtn.classList.add('active');
+    micBtn.title = 'Hang up';
+    micBtn.setAttribute('aria-label', 'Hang up');
+    botSay(t('greet', { hotel: HOTEL }));
+  }
+
+  function endCall(){
+    inCall = false;
+    hangUpAfterReply = false;
+    if (recognition && listening) recognition.abort();
+    stopSpeaking();
+    micBtn.classList.remove('active');
+    micBtn.title = 'Call the front desk';
+    micBtn.setAttribute('aria-label', 'Call the front desk');
+    setStatus('idle', 'Call ended');
+  }
+
+  micBtn.addEventListener('click', () => { inCall ? endCall() : startCall(); });
 
   // ---------- Boot ----------
   setStatus('idle', 'Ready');
-  botSay(t('greet', { hotel: HOTEL }));
 })();
 </script>
 </body>

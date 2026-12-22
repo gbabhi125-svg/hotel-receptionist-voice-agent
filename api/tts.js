@@ -62,11 +62,13 @@ export default async function handler(req){
   // Deepgram rejects it.
   async function callDeepgram(extraParams){
     const qs = new URLSearchParams({ model: voice, encoding: 'mp3', bit_rate: '48000', ...extraParams });
-    return fetch(`https://api.deepgram.com/v2/speak?${qs}`, {
+    const send = () => fetch(`https://api.deepgram.com/v2/speak?${qs}`, {
       method: 'POST',
       headers: { Authorization: `Token ${apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ text })
     });
+    // A dropped connection to Deepgram is usually momentary, so try once more.
+    return send().catch(send);
   }
 
   let upstream;
