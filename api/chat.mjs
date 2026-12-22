@@ -1,10 +1,13 @@
-// Ava's brain. Takes the call so far and returns what she says next, using a language model
-// through Vercel AI Gateway. On Vercel the project authenticates itself, so no key is stored.
+// Ava's brain. Takes the call so far and returns what she says next. The language model comes
+// with Deepgram's Voice Agent service, so it uses the same DEEPGRAM_API_KEY as her voice.
 // The page falls back to its built-in rules if this fails.
 
-export const config = { runtime: 'edge' };
+export const maxDuration = 20;
 
-const MODELS = ['google/gemini-3.1-flash-lite', 'google/gemini-2.5-flash-lite', 'deepseek/deepseek-v4-flash'];
+const MODELS = [
+  { type: 'google', model: 'gemini-3.5-flash-lite', temperature: 0.6 },
+  { type: 'open_ai', model: 'gpt-4.1-mini', temperature: 0.6 }
+];
 
 const LANGS = {
   'en-IN': 'Indian English', 'hi-IN': 'Hindi in Devanagari script', 'kn-IN': 'Kannada in Kannada script',
@@ -59,15 +62,61 @@ const json = (status, body) => new Response(JSON.stringify(body), {
   status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
 });
 
-export default async function handler(req){
-  if (req.method !== 'POST') return json(405, { error: 'Use POST' });
+// One turn: open a session, hand over the history, send the guest's words as text, collect the
+// words of the reply. The session's own audio is ignored; api/tts.js does the speaking.
+function askModel(key, provider, prompt, history, said, timeoutMs){
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket('wss://agent.deepgram.com/v1/agent/converse', ['token', key]);
+    ws.binaryType = 'arraybuffer';
+    const parts = [];
+    let quiet = null, over = false;
+    const finish = (err) => {
+      if (over) return;
+      over = true;
+      clearTimeout(limit); clearTimeout(quiet);
+      try { ws.close(); } catch (e) {}
+      const text = parts.join(' ').trim();
+      text ? resolve(text) : reject(err || new Error('empty reply'));
+    };
+    const limit = setTimeout(() => finish(new Error('timeout')), timeoutMs);
+    ws.onerror = (e) => finish(new Error('socket error ' + (e.message || '')));
+    ws.onclose = (e) => finish(new Error('closed ' + e.code + ' ' + e.reason));
+    ws.onmessage = (e) => {
+      if (typeof e.data !== 'string') return;
+      const m = JSON.parse(e.data);
+      if (m.type === 'Welcome'){
+        ws.send(JSON.stringify({
+          type: 'Settings',
+          audio: { input: { encoding: 'linear16', sample_rate: 16000 }, output: { encoding: 'linear16', sample_rate: 16000, container: 'none' } },
+          agent: {
+            context: { messages: history.map(h => ({ type: 'History', role: h.role, content: h.content })) },
+            listen: { provider: { type: 'deepgram', model: 'nova-3', version: 'v1' } },
+            think: { provider, prompt },
+            speak: { provider: { type: 'deepgram', model: 'aura-2-thalia-en', version: 'v1' } }
+          }
+        }));
+      } else if (m.type === 'SettingsApplied'){
+        ws.send(JSON.stringify({ type: 'InjectUserMessage', content: said }));
+      } else if (m.type === 'ConversationText' && m.role === 'assistant'){
+        parts.push(m.content);
+        clearTimeout(quiet);
+        quiet = setTimeout(finish, 2500);        // safety net if the "done" event never comes
+      } else if (m.type === 'AgentAudioDone'){
+        finish();
+      } else if (m.type === 'Error' || m.type === 'InjectionRefused'){
+        finish(new Error(m.type + ' ' + (m.code || '') + ' ' + (m.description || m.message || '')));
+      }
+    };
+  });
+}
 
-  // Only this site's own page may use it, so strangers can't spend the AI allowance casually.
+export async function POST(req){
+  // Only this site's own page may use it, so strangers can't casually spend the allowance.
   const origin = req.headers.get('origin');
-  if (!origin || new URL(origin).host !== new URL(req.url).host) return json(403, { error: 'Not allowed' });
+  if (!origin || new URL(origin).host !== req.headers.get('host')) return json(403, { error: 'Not allowed' });
 
-  const token = process.env.AI_GATEWAY_API_KEY || req.headers.get('x-vercel-oidc-token') || process.env.VERCEL_OIDC_TOKEN;
-  if (!token) return json(501, { error: 'AI access is not set up on this deployment.' });
+  const key = process.env.DEEPGRAM_API_KEY;
+  if (!key) return json(501, { error: 'DEEPGRAM_API_KEY is not configured.' });
 
   const body = await req.json().catch(() => ({}));
   const lang = LANGS[body.lang] ? body.lang : 'en-IN';
@@ -79,25 +128,17 @@ export default async function handler(req){
     .map(m => ({ role: m.role, content: m.content.slice(0, 600) }));
   if (!turns.length || turns[turns.length - 1].role !== 'user') return json(400, { error: 'Missing message' });
 
-  for (const model of MODELS){
+  const said = turns.pop().content;
+  const prompt = systemPrompt(hotel, type, lang);
+  for (const provider of MODELS){
+    const started = Date.now();
     try {
-      const r = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model, max_tokens: 400, temperature: 0.6, messages: [{ role: 'system', content: systemPrompt(hotel, type, lang) }, ...turns] }),
-        signal: AbortSignal.timeout(6000)
-      });
-      if (!r.ok){
-        console.error('AI Gateway', model, r.status, (await r.text()).slice(0, 400));
-        if (r.status === 401 || r.status === 402) break;
-        continue;
-      }
-      const data = await r.json();
-      const raw = (data.choices && data.choices[0] && data.choices[0].message.content || '').trim();
+      const raw = await askModel(key, provider, prompt, turns, said, 8000);
       const reply = raw.replace(/\[END\]/gi, '').replace(/[*_#`]/g, '').replace(/\s+/g, ' ').trim();
+      console.log('Ava replied', provider.model, Date.now() - started, 'ms');
       if (reply) return json(200, { reply, end: /\[END\]/i.test(raw) });
     } catch (err){
-      console.error('AI Gateway', model, String(err && err.message || err));
+      console.error('Ava model failed', provider.model, Date.now() - started, 'ms', String(err && err.message || err));
     }
   }
   return json(502, { error: 'AI reply failed' });
