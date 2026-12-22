@@ -1,7 +1,7 @@
 import { WebSocket } from 'ws';
 export const maxDuration = 120;
 const CALLS = {
-  hi: ["नमस्ते, room का rate क्या है?", "थोड़ा कम कीजिए ना, तीन रात रुकना है।", "ठीक है, twenty-fourth से चाहिए, दो लोग हैं, Deluxe Room.", "मेरा नाम राहुल है, number है नौ आठ सात छह पाँच शून्य एक दो तीन चार.", "हाँ जी, book कर दीजिए।", "ठीक है, धन्यवाद, bye."],
+  hi: ["नमस्ते, room का rate क्या है?", "थोड़ा कम कीजिए ना, तीन रात रुकना है।", "ठीक है, चौबीस तारीख से चाहिए, दो लोग हैं, Deluxe Room.", "मेरा नाम राहुल है, number है नौ आठ सात छह पाँच शून्य एक दो तीन चार.", "हाँ जी, book कर दीजिए।", "ठीक है, धन्यवाद, bye."],
   en: ["Hi, do you have a swimming pool?", "And what is the price for the cheapest room?", "Another hotel is giving me three thousand only.", "Accha, breakfast kitne baje milta hai?", "Okay thanks, bye."]
 };
 export async function GET(req){
