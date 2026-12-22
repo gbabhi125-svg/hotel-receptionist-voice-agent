@@ -7,6 +7,7 @@ const K = () => ({ Authorization: 'Token ' + process.env.DEEPGRAM_API_KEY });
 const CALLS = {
   a: ["Hi, what are your room rates?", "Is there a bar? Till what time?", "What time is breakfast?", "Accha, and pool timing?", "Breakfast kitne baje milta hai?", "Okay, and what is the check-out time?", "I want the Deluxe Room from twenty eighth December, for two nights, two people.", "My name is Rahul, nine eight seven six five zero one two three four."],
   c: ["Namaste ji, what is the room rate?", "Accha, is breakfast included?", "Ek night ka price kya hai?", "Okay ji, and do you have a gym?", "Hello, namaste, I want to book a room for tomorrow.", "Arre, room service hai kya?", "Accha okay. How far is the airport?", "Namaste, is the bar open now?"],
+  d: ["Room ka rate kya hai?", "Gym kab tak khula hai?", "Is the bar open right now?", "Room service hai kya abhi?", "Okay, what time is check-in?"],
   b: ["Namaste, do you have rooms available for tomorrow?", "Can you do it for less?", "Is the spa open now?", "थोड़ा कम कीजिए ना, तीन रात रुकना है।", "Is airport pickup there?", "What is your cancellation policy?", "Okay thanks, bye."]
 };
 const Q = ["Check-in is from 12 noon, and check-out is at 11 in the morning. What time do you expect to arrive?", "The Deluxe Room is 4,500 rupees a night, the Premier Suite is 7,800 rupees, and the Executive Suite is 12,500 rupees. That's plus tax, with breakfast included.", "Yes, we have both. The pool is open from 7 in the morning till 9 at night, and the spa from 9 in the morning till 8 in the evening.", "Yes, we have a bar, and it's open till about 11 at night.", "You can cancel free of charge up to 48 hours before check-in. After that, we charge one night."];
@@ -23,7 +24,7 @@ export async function GET(req){
   }
   if (c === 't'){
     const past = [{ role: 'user', content: 'breakfast kab milta hai?' }, { role: 'assistant', content: 'Subah saat se saadhe das tak.' }];
-    for (const t of ["Is there a bar on-site?", "What time is check-in?", "kitna hai room ka?", "acha, and the pool?", "Can you reduce it?"]){
+    for (const t of ["Is there a bar on-site?", "What time is check-in?", "kitna hai room ka?", "executive suite ka rate batao", "gym kab khulta hai?", "Is the bar open now?", "cancel karna ho toh?", "acha, and the pool?", "Can you reduce it?"]){
       const r = await chat(new Request('https://x/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', origin: 'https://x', host: 'x', 'x-forwarded-host': 'x' }, body: JSON.stringify({ hotel: 'Grand Horizon Hotel', type: 'hotel', lang: 'en-IN', messages: [...past, { role: 'user', content: t }] }) }));
       const j = await r.json(); out.push(t + '  =>  ' + (j.reply || JSON.stringify(j)));
     }
