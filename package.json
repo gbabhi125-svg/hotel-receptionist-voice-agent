@@ -1,0 +1,6 @@
+{
+  "name": "hotel-receptionist-voice-agent",
+  "private": true,
+  "type": "module",
+  "dependencies": { "ws": "^8.18.0" }
+}

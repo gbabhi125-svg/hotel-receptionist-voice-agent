@@ -10,7 +10,8 @@ export function voiceFor(lang, name){
 }
 
 // Everything the voice service needs to run the call: ears, brain, voice.
-export function callSettings({ hotel, type, lang, voice, greeting, messages, think }){
+const TRY = { 'gpt-4.1-mini': { type: 'open_ai', model: 'gpt-4.1-mini', temperature: 0.7 }, 'claude-haiku-4-5': { type: 'anthropic', model: 'claude-haiku-4-5', temperature: 0.7 }, 'gemini-3.6-flash': { type: 'google', model: 'gemini-3.6-flash', temperature: 0.7 } };
+export function callSettings({ model, hotel, type, lang, voice, greeting, messages }){
   lang = LANGS[lang] ? lang : 'en-IN';
   type = type === 'resort' ? 'resort' : 'hotel';
   return {
@@ -23,19 +24,11 @@ export function callSettings({ hotel, type, lang, voice, greeting, messages, thi
         ? { type: 'deepgram', model: 'flux-general-en', version: 'v2' }
         : { type: 'deepgram', model: 'nova-3', version: 'v1', language: LISTEN[lang] } },
       think: {
-        provider: think || { type: 'google', model: 'gemini-3.5-flash-lite', temperature: 0.7 },
+        provider: TRY[model] || { type: 'google', model: 'gemini-3.5-flash-lite', temperature: 0.7 },
         prompt: systemPrompt(cleanHotel(hotel), type, lang, true),
         functions: [{ name: 'end_call', description: 'Hang up. Use only after saying goodbye, when the guest has nothing more to ask.', parameters: { type: 'object', properties: {} } }]
       },
       speak: { provider: { type: 'deepgram', version: 'v2', model: voiceFor(lang, voice) } }
     }
   };
-}
-
-export async function grantToken(key){
-  const r = await fetch('https://api.deepgram.com/v1/auth/grant', {
-    method: 'POST', headers: { Authorization: `Token ${key}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl_seconds: 30 })
-  });
-  if (!r.ok) throw new Error('grant ' + r.status + ' ' + (await r.text()).slice(0, 200));
-  return (await r.json()).access_token;
 }
