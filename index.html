@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AI Front Desk for Hotels & Resorts</title>
+<title>Front Desk</title>
 <style>
   :root{
     --bg1:#0b1b2b;
@@ -283,8 +283,8 @@
     <div class="brand">
       <div class="logo">🏨</div>
       <div>
-        <h1 id="brandTitle">AI Front Desk</h1>
-        <p id="brandSubtitle">Voice Receptionist for Hotels &amp; Resorts</p>
+        <h1 id="brandTitle">Front Desk</h1>
+        <p id="brandSubtitle">Front Desk</p>
       </div>
     </div>
     <div class="status">
@@ -347,7 +347,7 @@
     </div>
     <button class="mute-btn" id="muteBtn" title="Toggle voice reply">🔊</button>
   </div>
-  <div class="hint">Tap the phone to call, then just talk. Tap again to hang up. Works best in Chrome.</div>
+  <div class="hint">Tap the phone to call, then just talk. Tap again to hang up.</div>
 </div>
 
 <script>
@@ -393,7 +393,8 @@
 
   function refreshBrand(){
     brandTitle.textContent = HOTEL;
-    brandSubtitle.textContent = `AI Front Desk for your ${TYPE === 'resort' ? 'Resort' : 'Hotel'}`;
+    document.title = HOTEL + ' | Front Desk';
+    brandSubtitle.textContent = 'Front Desk';
   }
   refreshBrand();
 
@@ -687,7 +688,6 @@
     stopSpeaking();                 // don't leave the old language mid-sentence
     setStatus('idle', 'Ready');
     LANG = langSelect.value;
-    if (recognition) recognition.lang = LANG;
     selectedVoiceURI = null;
     populateVoiceList();
   });
@@ -1093,7 +1093,7 @@
   function handleUserText(raw){
     const text = raw.trim();
     if (!text) return;
-    if (listening && recognition){ heardSomething = true; recognition.abort(); }
+    stopListening();
     stopSpeaking();   // a new question cuts the previous answer off straight away
     addMessage('user', text);
     history.push({ role: 'user', content: text });
@@ -1392,53 +1392,119 @@
   // ---------- The call ----------
   // Tap once to ring the front desk. After that it runs like a phone call: Ava speaks, the mic
   // opens by itself, the guest speaks, and so on until either side hangs up.
-  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  let recognition = null;
-  let micBlocked = false;
-  let heardSomething = false;
+  let mic = null;            // the open microphone for this call
+  let turn = null;           // the recording in progress
+  let micProblem = '';
   let silentTurns = 0;
 
-  if (SR){
-    recognition = new SR();
-    recognition.interimResults = false;
-    recognition.maxAlternatives = 1;
-    recognition.onstart = () => { listening = true; if (inCall) setStatus('listening', 'Listening…'); };
-    recognition.onresult = (event) => {
-      const res = event.results[event.results.length - 1];
-      if (!inCall || heardSomething || !res || !res.isFinal) return;
-      const transcript = (res[0].transcript || '').trim();
-      if (!transcript) return;
-      heardSomething = true;      // Chrome can report the same sentence twice
-      silentTurns = 0;
-      handleUserText(transcript);
-    };
-    recognition.onerror = (e) => {
-      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') micBlocked = true;
-    };
-    recognition.onend = () => {
-      listening = false;
-      if (!inCall || heardSomething || currentAudio) return;
-      if (micBlocked){ setStatus('idle', 'Mic is blocked, type instead'); return; }
-      silentTurns++;
-      if (silentTurns === 3){ botSay('Hello, are you still there?'); return; }
-      if (silentTurns >= 6){ endCall(); return; }
-      setTimeout(listen, 250);
-    };
+  // Asked for on the tap that starts the call, so the browser shows its permission box then.
+  // Echo cancellation is off because it makes phones drop to thin call-quality sound, and we
+  // never listen while Ava is speaking anyway.
+  async function openMic(){
+    if (!navigator.mediaDevices || !window.MediaRecorder) throw new Error('unsupported');
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new Ctx();
+    ctx.resume();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } });
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      ctx.createMediaStreamSource(stream).connect(analyser);
+      return { stream, ctx, analyser, floor: 0.004 };
+    } catch (e) { ctx.close(); throw e; }
   }
 
+  function closeMic(){
+    stopListening();
+    if (!mic) return;
+    mic.stream.getTracks().forEach(t => t.stop());
+    mic.ctx.close().catch(() => {});
+    mic = null;
+  }
+
+  function stopListening(){
+    listening = false;
+    if (!turn) return;
+    const old = turn;
+    turn = null;
+    clearInterval(old.timer);
+    old.cancelled = true;
+    if (old.rec.state !== 'inactive') old.rec.stop();
+  }
+
+  // Records one guest turn: starts straight away so the first word isn't clipped, and ends
+  // about a second after they stop talking.
   function listen(){
+    if (!inCall || listening || currentAudio) return;
+    if (!mic){ setStatus('idle', micProblem || 'Allow the mic to talk'); return; }
+    listening = true;
+    mic.ctx.resume();
+    const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(t => MediaRecorder.isTypeSupported(t));
+    const rec = new MediaRecorder(mic.stream, type ? { mimeType: type, audioBitsPerSecond: 32000 } : undefined);
+    const chunks = [];
+    const me = turn = { rec, timer: 0, cancelled: false };
+    const samples = new Float32Array(mic.analyser.fftSize);
+    const began = Date.now();
+    let loud = 0, spoke = false, lastVoice = began, peak = 0;
+
+    rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    rec.onstop = () => { if (!me.cancelled) heard(new Blob(chunks, { type: rec.mimeType || type || 'audio/webm' })); };
+    rec.start();
+    setStatus('listening', 'Listening…');
+
+    me.timer = setInterval(() => {
+      mic.analyser.getFloatTimeDomainData(samples);
+      let sum = 0;
+      for (const v of samples) sum += v * v;
+      const level = Math.sqrt(sum / samples.length);
+      peak = Math.max(peak, level);
+      // Room noise: follows quiet quickly, creeps up slowly so speech doesn't count as noise.
+      mic.floor = level < mic.floor ? mic.floor * 0.8 + level * 0.2 : mic.floor * 1.004;
+      const now = Date.now();
+      if (level > Math.max(0.008, mic.floor * 2.5)){
+        loud++;
+        lastVoice = now;
+        if (loud >= 3 && !spoke){ spoke = true; setStatus('listening', 'I can hear you…'); }
+      } else if (!spoke) loud = 0;
+
+      const done = spoke ? (now - lastVoice > 1000 || now - began > 20000) : now - began > 9000;
+      if (!done) return;
+      clearInterval(me.timer);
+      listening = false;
+      turn = null;
+      if (!spoke && peak < 0.003){ me.cancelled = true; rec.stop(); nothingHeard(); return; }
+      rec.stop();            // quiet voices are still sent; Deepgram decides if there are words
+    }, 50);
+  }
+
+  async function heard(blob){
     if (!inCall) return;
-    if (!recognition || micBlocked){ setStatus('idle', 'On call, type your reply'); return; }
-    if (listening || currentAudio) return;
-    heardSomething = false;
-    recognition.lang = LANG;
-    try { recognition.start(); } catch (e) { setTimeout(listen, 400); }
+    const ticket = speechTicket;
+    setStatus('idle', 'One moment…');
+    let text = null;
+    try {
+      const r = await fetch('/api/stt?lang=' + encodeURIComponent(LANG), { method: 'POST', headers: { 'Content-Type': blob.type || 'audio/webm' }, body: blob });
+      if (r.ok) text = (await r.json()).text;
+    } catch (e) { /* handled below */ }
+    if (!inCall || ticket !== speechTicket) return;
+    if (text === null){ botSay(LANG === 'en-IN' ? "Sorry, the line's a bit weak. Could you say that again?" : t('fallback')); return; }
+    if (!text){ nothingHeard(); return; }
+    silentTurns = 0;
+    handleUserText(text);
+  }
+
+  function nothingHeard(){
+    if (!inCall) return;
+    silentTurns++;
+    if (silentTurns === 2 && LANG === 'en-IN'){ botSay('Hello, are you still there? I can\'t hear you.'); return; }
+    if (silentTurns >= 5){ endCall(); return; }
+    listen();
   }
 
   function startCall(){
     inCall = true;
     hangUpAfterReply = false;
-    micBlocked = false;
+    micProblem = '';
     silentTurns = 0;
     state.guestName = null;
     state.stage = null;
@@ -1449,13 +1515,21 @@
     micBtn.classList.add('active');
     micBtn.title = 'Hang up';
     micBtn.setAttribute('aria-label', 'Hang up');
+    openMic().then(m => {
+      if (!inCall){ m.stream.getTracks().forEach(t => t.stop()); m.ctx.close(); return; }
+      mic = m;
+      if (!currentAudio) listen();
+    }).catch(e => {
+      micProblem = e.name === 'NotAllowedError' ? 'Mic is blocked, allow it or type' : e.name === 'NotFoundError' ? 'No mic found, type instead' : "Mic isn't available, type instead";
+      if (inCall && !currentAudio) setStatus('idle', micProblem);
+    });
     botSay(t('greet', { hotel: HOTEL }));
   }
 
   function endCall(){
     inCall = false;
     hangUpAfterReply = false;
-    if (recognition && listening) recognition.abort();
+    closeMic();
     stopSpeaking();
     micBtn.classList.remove('active');
     micBtn.title = 'Call the front desk';
