@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Aurora Bay Resort — AI Receptionist Demo</title>
+<title>AI Front Desk — Hotel & Resort Receptionist Demo</title>
 <style>
   :root{
     --bg1:#0b1b2b;
@@ -34,7 +34,7 @@
   }
   .app{
     width:100%;
-    max-width:880px;
+    max-width:900px;
     background:rgba(255,255,255,0.03);
     border:1px solid rgba(255,255,255,0.08);
     border-radius:20px;
@@ -43,12 +43,14 @@
     backdrop-filter:blur(6px);
   }
   header{
-    padding:22px 28px;
+    padding:20px 28px;
     display:flex;
     align-items:center;
     justify-content:space-between;
     border-bottom:1px solid rgba(255,255,255,0.08);
     background:linear-gradient(90deg, rgba(217,179,108,0.08), transparent 60%);
+    flex-wrap:wrap;
+    gap:12px;
   }
   .brand{display:flex; align-items:center; gap:14px;}
   .logo{
@@ -56,6 +58,7 @@
     background:linear-gradient(135deg, var(--accent), #a9793a);
     display:flex;align-items:center;justify-content:center;
     font-size:22px;
+    flex-shrink:0;
   }
   .brand h1{font-size:17px;margin:0;letter-spacing:.3px;}
   .brand p{margin:2px 0 0;font-size:12.5px;color:var(--muted);}
@@ -65,11 +68,45 @@
     padding:6px 12px;border-radius:999px;
     background:rgba(255,255,255,0.05);
     border:1px solid rgba(255,255,255,0.08);
+    white-space:nowrap;
   }
   .dot{width:8px;height:8px;border-radius:50%;background:#56c17c;box-shadow:0 0 8px #56c17c;}
   .dot.listening{background:var(--accent2);box-shadow:0 0 10px var(--accent2);animation:pulse 1.1s infinite;}
   .dot.speaking{background:var(--accent);box-shadow:0 0 10px var(--accent);animation:pulse 1.1s infinite;}
   @keyframes pulse{0%{opacity:1;}50%{opacity:.35;}100%{opacity:1;}}
+
+  .settings{
+    display:flex;gap:10px;flex-wrap:wrap;align-items:center;
+    padding:14px 28px;
+    background:rgba(255,255,255,0.02);
+    border-bottom:1px solid rgba(255,255,255,0.06);
+  }
+  .settings label{font-size:11.5px;color:var(--muted); display:block; margin-bottom:4px;}
+  .settings .field{display:flex; flex-direction:column;}
+  .settings input[type="text"], .settings select{
+    padding:9px 12px;
+    border-radius:10px;
+    border:1px solid rgba(255,255,255,0.12);
+    background:rgba(255,255,255,0.04);
+    color:var(--text);
+    font-size:13.5px;
+    outline:none;
+    min-width:220px;
+  }
+  .settings select{min-width:140px;}
+  .settings input:focus, .settings select:focus{border-color:var(--accent2);}
+  .settings button{
+    padding:9px 16px;
+    border-radius:10px;
+    border:none;
+    background:var(--accent);
+    color:#2a1d04;
+    font-weight:600;
+    cursor:pointer;
+    font-size:13px;
+    align-self:flex-end;
+  }
+  .settings .note{font-size:11px; color:var(--muted); flex-basis:100%;}
 
   .quickrow{
     display:flex;gap:8px;flex-wrap:wrap;
@@ -172,10 +209,10 @@
 <div class="app">
   <header>
     <div class="brand">
-      <div class="logo">🏝️</div>
+      <div class="logo">🏨</div>
       <div>
-        <h1>Aurora Bay Resort</h1>
-        <p>AI Front Desk — Demo Voice Receptionist</p>
+        <h1 id="brandTitle">AI Front Desk</h1>
+        <p id="brandSubtitle">Demo Voice Receptionist — Hotels &amp; Resorts</p>
       </div>
     </div>
     <div class="status">
@@ -184,13 +221,29 @@
     </div>
   </header>
 
+  <div class="settings">
+    <div class="field">
+      <label for="hotelNameInput">Property name</label>
+      <input id="hotelNameInput" type="text" placeholder="e.g. Shivani Grand Hotel, Lake View Resort" value="Grand Horizon Hotel &amp; Resort">
+    </div>
+    <div class="field">
+      <label for="propertyType">Property type</label>
+      <select id="propertyType">
+        <option value="hotel">Hotel</option>
+        <option value="resort">Resort</option>
+      </select>
+    </div>
+    <button id="applySettings">Update</button>
+    <div class="note">This demo works for any Indian hotel or resort — just change the name and type above and Ava adapts her answers (business-centre info for a hotel, beach/pool activities for a resort). Rates are shown in ₹.</div>
+  </div>
+
   <div class="quickrow" id="quickRow"></div>
 
   <div class="chat" id="chat"></div>
 
   <div class="controls">
     <div class="mic-wrap">
-      <button class="mic" id="micBtn" title="Hold to talk">🎤</button>
+      <button class="mic" id="micBtn" title="Click to talk">🎤</button>
     </div>
     <div class="text-input">
       <input id="textInput" type="text" placeholder="Type a message, or click the mic and speak…" autocomplete="off">
@@ -211,17 +264,31 @@
   const statusText = document.getElementById('statusText');
   const muteBtn = document.getElementById('muteBtn');
   const quickRow = document.getElementById('quickRow');
+  const hotelNameInput = document.getElementById('hotelNameInput');
+  const propertyType = document.getElementById('propertyType');
+  const applySettings = document.getElementById('applySettings');
+  const brandTitle = document.getElementById('brandTitle');
+  const brandSubtitle = document.getElementById('brandSubtitle');
 
   let muted = false;
   let listening = false;
 
   const AGENT_NAME = "Ava";
-  const HOTEL = "Aurora Bay Resort";
+  let HOTEL = hotelNameInput.value.trim() || "our hotel";
+  let TYPE = propertyType.value; // 'hotel' or 'resort'
+
+  function propertyWord(){ return TYPE === 'resort' ? 'resort' : 'hotel'; }
+
+  function refreshBrand(){
+    brandTitle.textContent = HOTEL;
+    brandSubtitle.textContent = `AI Front Desk — Demo Voice Receptionist (${TYPE === 'resort' ? 'Resort' : 'Hotel'})`;
+  }
+  refreshBrand();
 
   // ---------- Conversation state ----------
   const state = {
     guestName: null,
-    stage: null,        // e.g. 'booking', 'awaiting_dates', etc
+    stage: null,
     booking: {}
   };
 
@@ -234,8 +301,13 @@
   }
   function pickVoice(){
     if (!voices || !voices.length) return null;
-    const preferred = voices.find(v => /female|samantha|victoria|zira|jenny|aria/i.test(v.name));
-    return preferred || voices.find(v => v.lang && v.lang.startsWith('en')) || voices[0];
+    // Prefer an Indian-English voice if the browser has one, for a locally natural accent
+    const indian = voices.find(v => v.lang === 'en-IN');
+    if (indian) return indian;
+    // Otherwise prefer well-known natural-sounding voices over harsher default ones
+    const natural = voices.find(v => /Google UK English Female|Google US English|Microsoft Aria|Microsoft Jenny|Microsoft Libby|Samantha|Moira/i.test(v.name));
+    if (natural) return natural;
+    return voices.find(v => v.lang && v.lang.startsWith('en')) || voices[0];
   }
 
   function speak(text){
@@ -244,8 +316,8 @@
     const u = new SpeechSynthesisUtterance(text);
     const v = pickVoice();
     if (v) u.voice = v;
-    u.rate = 1.0;
-    u.pitch = 1.05;
+    u.rate = 0.97;   // calm, natural pace — not rushed
+    u.pitch = 1.0;   // normal pitch, nothing shrill or "chipmunk"-like
     u.onstart = () => setStatus('speaking', 'Speaking…');
     u.onend = () => setStatus('idle', 'Ready');
     window.speechSynthesis.speak(u);
@@ -276,40 +348,109 @@
     speak(text);
   }
 
-  // ---------- Mock hotel data ----------
-  const ROOMS = [
-    { type: "Garden View Room", rate: 149, desc: "cozy room overlooking the tropical gardens, sleeps 2" },
-    { type: "Ocean View Suite", rate: 259, desc: "spacious suite with a private balcony facing the bay, sleeps 3" },
-    { type: "Beachfront Villa", rate: 420, desc: "standalone villa steps from the sand with a plunge pool, sleeps 4" }
-  ];
+  // ---------- Settings ----------
+  applySettings.addEventListener('click', () => {
+    HOTEL = hotelNameInput.value.trim() || "our hotel";
+    TYPE = propertyType.value;
+    refreshBrand();
+    botSay(`Got it — I'll answer now as if you're calling ${HOTEL}. What would you like to know?`);
+  });
 
+  // ---------- Mock property data (Indian pricing, in ₹) ----------
+  function rooms(){
+    if (TYPE === 'resort'){
+      return [
+        { type: "Garden Cottage", rate: 4800, desc: "a cosy cottage looking out over the gardens, good for 2" },
+        { type: "Pool Villa", rate: 9200, desc: "a private villa with your own plunge pool, sleeps 3" },
+        { type: "Lake View Suite", rate: 15500, desc: "our top suite, right on the water with a private sit-out, sleeps 4" }
+      ];
+    }
+    return [
+      { type: "Deluxe Room", rate: 4500, desc: "a comfortable room with a city or garden view, good for 2" },
+      { type: "Premier Suite", rate: 7800, desc: "a bigger suite with a sit-out balcony and nicer furnishings, sleeps 3" },
+      { type: "Executive Suite", rate: 12500, desc: "our top room with a separate living area, sleeps 3-4" }
+    ];
+  }
+
+  function roomsSummary(){
+    return rooms().map(r => `${r.type} at ₹${r.rate.toLocaleString('en-IN')}/night (${r.desc})`).join("; ");
+  }
+
+  // ---------- FAQ: keys to match, which property types it applies to, and a humanised answer ----------
   const FAQ = [
-    { keys: ["check-in", "checkin", "check in time"], answer: "Check-in is from 3:00 PM, and check-out is by 11:00 AM. Early check-in or late check-out can be arranged, subject to availability." },
-    { keys: ["check-out", "checkout", "check out time"], answer: "Check-out is by 11:00 AM. If you'd like a late check-out until 1:00 PM, I can note that for a small fee, subject to availability." },
-    { keys: ["wifi", "wi-fi", "internet"], answer: "Complimentary high-speed Wi-Fi is available throughout the resort. The network is 'AuroraBay-Guest' and the password is on your room key card sleeve." },
-    { keys: ["pool", "swimming"], answer: "We have an infinity pool overlooking the bay, open from 7:00 AM to 9:00 PM, plus a quieter adults-only pool near the spa." },
-    { keys: ["gym", "fitness"], answer: "Our fitness center is open 24 hours and includes free weights, cardio machines, and a yoga studio." },
-    { keys: ["spa"], answer: "The Aurora Spa offers massages, facials, and couples treatments. It's open 9:00 AM to 8:00 PM — would you like me to pencil in an appointment?" },
-    { keys: ["restaurant", "breakfast", "dinner", "food", "dining"], answer: "We have three dining options: the all-day Bayfront Café, the fine-dining Horizon Grill open for dinner from 6 PM, and poolside snacks. Breakfast is served 6:30–10:30 AM." },
-    { keys: ["parking"], answer: "Complimentary self-parking and valet parking are both available at the main entrance." },
-    { keys: ["shuttle", "airport"], answer: "We offer a complimentary airport shuttle. Just share your flight details and we'll have you picked up." },
-    { keys: ["pet", "dog", "cat"], answer: "We're happy to welcome well-behaved pets in our Garden View Rooms for a small additional cleaning fee." },
-    { keys: ["cancellation", "cancel", "refund"], answer: "Reservations can be cancelled free of charge up to 48 hours before arrival. Within 48 hours, one night's rate applies." },
-    { keys: ["wake up", "wake-up", "alarm"], answer: "Of course — I can arrange a wake-up call. What time would you like it, and for which room?" },
-    { keys: ["laundry"], answer: "Same-day laundry and dry cleaning are available — just leave items in the bag provided in your closet before 9 AM." },
-    { keys: ["directions", "location", "address"], answer: "We're located at 12 Aurora Bay Road, right on the waterfront, about 25 minutes from the airport." }
+    { keys: ["check-in", "checkin", "check in time", "arrival time"], types:['hotel','resort'],
+      answer: "Check-in's from 12 noon, and check-out's by 11 in the morning — fairly standard timing. If your flight or train gets in early, just give us a shout and we'll try and get you in sooner, depending on what's free that day." },
+    { keys: ["check-out", "checkout", "check out time"], types:['hotel','resort'],
+      answer: "Check-out is by 11 AM. Running late? A few hours' extension is usually possible for a small fee — worth asking at the desk the morning you leave rather than assuming it's fine." },
+    { keys: ["wifi", "wi-fi", "internet"], types:['hotel','resort'],
+      answer: "Wi-Fi's free right across the property. The network name and password are on your welcome card — if you've misplaced it, just ask anyone at the desk and they'll read it out to you." },
+    { keys: ["pool", "swimming"], types:['hotel','resort'],
+      answer: TYPE === 'resort'
+        ? "We've got a pool open from 7 AM to 9 PM, and most of our rooms have their own private plunge pool too if you'd rather not share."
+        : "There's a pool on-site, open 7 AM to 9 PM — nothing fancy, but a nice way to cool off after a day of meetings or sightseeing." },
+    { keys: ["gym", "fitness"], types:['hotel','resort'],
+      answer: "The gym's open round the clock — basic cardio and weights, plus a yoga mat or two if you'd rather stretch it out." },
+    { keys: ["spa"], types:['hotel','resort'],
+      answer: "Our spa does everything from a quick foot massage to a full Ayurvedic session, open 9 AM to 8 PM. Want me to pencil in a slot for you?" },
+    { keys: ["restaurant", "breakfast", "dinner", "food", "dining", "veg", "vegetarian", "jain"], types:['hotel','resort'],
+      answer: "We run a multi-cuisine restaurant — breakfast's 7 to 10:30, lunch and dinner later on — plus round-the-clock in-room dining. Pure veg and Jain food are both no problem, just mention it when you order." },
+    { keys: ["parking"], types:['hotel','resort'],
+      answer: "Yes, there's parking right on the property — self-park or valet, no extra charge either way." },
+    { keys: ["shuttle", "airport", "railway", "station", "pickup"], types:['hotel','resort'],
+      answer: "We can send a cab to pick you up from the airport or station — just pass on your flight or train number and roughly when you'll land, and we'll have someone waiting." },
+    { keys: ["pet", "dog", "cat"], types:['hotel','resort'],
+      answer: "Well-behaved pets are welcome in a few of our rooms, usually with a small cleaning fee added on — let us know ahead so we can set the right room aside." },
+    { keys: ["cancellation", "cancel", "refund"], types:['hotel','resort'],
+      answer: "You can cancel free of charge up to 48 hours before check-in. Any later than that and one night's rate gets charged — that part's non-negotiable on our end, unfortunately." },
+    { keys: ["wake up", "wake-up", "alarm"], types:['hotel','resort'],
+      answer: "Sure, happy to set up a wake-up call. What time works, and which room should I note it against?" },
+    { keys: ["laundry", "dry clean", "ironing", "iron"], types:['hotel','resort'],
+      answer: "Same-day laundry and ironing are both available — leave things in the bag in your closet before around 9 AM and they'll be back by evening." },
+    { keys: ["directions", "location", "address", "where are you"], types:['hotel','resort'],
+      answer: "Happy to send you the exact map pin and directions once I know where you're coming from — are you driving in, or coming by flight or train?" },
+    { keys: ["currency", "payment", "card", "upi", "paytm", "cash", "gst invoice", "gst bill"], types:['hotel','resort'],
+      answer: "We take cards, UPI, and cash — everything in Indian Rupees. If it's a business trip, just ask and we'll get you a proper GST invoice for your records." },
+    { keys: ["forex", "currency exchange", "exchange money"], types:['hotel','resort'],
+      answer: "We don't exchange foreign currency at the desk ourselves, but there's usually an exchange counter close by — I can point you toward the nearest one." },
+    { keys: ["sim", "sim card", "data", "mobile network"], types:['hotel','resort'],
+      answer: "For a local SIM or data pack, there's usually a telecom shop not far from us — the desk can point you there, or sometimes arrange one directly." },
+    { keys: ["doctor", "medical", "emergency", "not feeling well", "sick"], types:['hotel','resort'],
+      answer: "If you're not feeling well, let the desk know any time, day or night — we'll get a doctor called in, usually within the hour." },
+    { keys: ["power", "backup", "generator", "electricity"], types:['hotel','resort'],
+      answer: "We've got backup power, so an outage in the area won't leave you without AC or lights for long." },
+    { keys: ["smoking"], types:['hotel','resort'],
+      answer: "Rooms themselves are non-smoking, but there's a spot set aside near the lobby or garden if you need one." },
+    { keys: ["extra bed", "crib", "baby", "cot"], types:['hotel','resort'],
+      answer: "We can add an extra bed or a baby cot to most rooms for a small charge — just mention it ahead of time so it's ready when you arrive." },
+    { keys: ["group booking", "corporate", "block booking", "bulk booking"], types:['hotel','resort'],
+      answer: "For group or corporate stays we can set up a block booking with a proper GST invoice — just send over the headcount and dates and I'll get our team to work out a rate." },
+    { keys: ["banquet", "wedding", "event hall", "conference hall", "function"], types:['hotel','resort'],
+      answer: "We've got a banquet space for weddings, conferences, and get-togethers — I can connect you with our events team for packages and availability." },
+    { keys: ["business center", "business centre", "meeting room", "printing"], types:['hotel'],
+      answer: "There's a small business centre with printing, and a couple of meeting rooms if you need somewhere quiet to work — just book ahead, they fill up during conference season." },
+    { keys: ["honeymoon"], types:['hotel','resort'],
+      answer: "We do run a honeymoon package — usually a room upgrade, a cake, and a candlelight dinner thrown in. Want me to note that down for your stay?" },
+    { keys: ["water sport", "jet ski", "banana boat", "beach", "bonfire"], types:['resort'],
+      answer: "Being right by the water, we run water sports like jet-skiing and banana boat rides most days, and bonfire evenings on the beach a few nights a week." },
+    { keys: ["kids", "children", "kids club", "play area"], types:['hotel','resort'],
+      answer: "There's a kids' play area on-site, and during busier seasons we usually run a supervised kids' club too, so the little ones have something to keep them busy." },
+    { keys: ["sightseeing", "tour", "local attraction", "things to do"], types:['hotel','resort'],
+      answer: "We can line up a local sightseeing taxi or a day tour for you — tell me what you're interested in and I'll get our concierge to put something together." },
+    { keys: ["lost", "left something", "lost and found"], types:['hotel','resort'],
+      answer: "If you've left something behind, just contact the front desk — we log lost items and hold onto them for a good while in case you come back for them." },
+    { keys: ["housekeeping", "cleaning", "do not disturb"], types:['hotel','resort'],
+      answer: "Housekeeping usually comes by once a day, typically late morning. If you'd rather not be disturbed, just hang the 'Do Not Disturb' card on your door." },
+    { keys: ["luggage", "bags", "late checkout flight"], types:['hotel','resort'],
+      answer: "If your flight or train is later in the day, you're welcome to leave your bags with us after checkout — no charge for a few hours' storage." }
   ];
 
   function findFaq(text){
     const t = text.toLowerCase();
     for (const item of FAQ){
+      if (!item.types.includes(TYPE)) continue;
       if (item.keys.some(k => t.includes(k))) return item.answer;
     }
     return null;
-  }
-
-  function roomsSummary(){
-    return ROOMS.map(r => `${r.type} at $${r.rate}/night (${r.desc})`).join("; ");
   }
 
   // ---------- Intent handling ----------
@@ -330,30 +471,30 @@
     // Goodbye / end
     if (/\b(bye|goodbye|that'?s all|thank you,? bye|hang up|end call)\b/.test(lower)){
       const name = state.guestName ? `, ${state.guestName}` : "";
-      botSay(`Thank you for calling ${HOTEL}${name}! Have a wonderful day, and we look forward to welcoming you.`);
+      botSay(`Thanks so much for calling ${HOTEL}${name} — take care, and hope to see you here soon!`);
       state.stage = null;
       return;
     }
 
     // Human escalation
     if (/\b(human|manager|real person|speak to someone|front desk agent)\b/.test(lower)){
-      botSay("Of course — I'll connect you with a member of our front desk team right away. Please hold for just a moment.");
+      botSay("Of course — give me a second and I'll get one of our team on the line for you.");
       return;
     }
 
     // Complaint handling
     if (/\b(complain|problem|issue|not working|broken|dirty|noise|unhappy|disappointed)\b/.test(lower)){
-      botSay("I'm really sorry to hear that — that's not the experience we want you to have. Could you tell me your room number so I can get our team to help right away?");
+      botSay("Oh no, I'm sorry to hear that — that's definitely not how we want things to go. Could you tell me your room number so I can get someone to sort it out right away?");
       state.stage = 'complaint';
       return;
     }
     if (state.stage === 'complaint'){
       const roomMatch = lower.match(/\b(\d{3,4})\b/);
       if (roomMatch){
-        botSay(`Thank you. I've alerted our duty manager about room ${roomMatch[1]}, and someone will be with you within 15 minutes. Is there anything else I can help with in the meantime?`);
+        botSay(`Thanks — I've flagged room ${roomMatch[1]} to our duty manager, someone should be with you within 15 minutes. Anything else I can help with while you wait?`);
         state.stage = null;
       } else {
-        botSay("No problem — whenever you have the room number, just let me know, or I can send someone to find you.");
+        botSay("No worries — whenever you've got the room number, just let me know, or I can send someone over to track you down.");
       }
       return;
     }
@@ -361,33 +502,34 @@
     // Booking flow
     if (/\b(book|reserve|reservation|availability|available room|vacancy)\b/.test(lower)){
       state.stage = 'booking_dates';
-      botSay(`I'd be happy to help you book a stay at ${HOTEL}. We currently have: ${roomsSummary()}. What dates are you looking at, and how many guests?`);
+      botSay(`Happy to help you book a stay at ${HOTEL}. Right now we've got: ${roomsSummary()} — plus taxes. What dates were you thinking, and how many guests?`);
       return;
     }
     if (state.stage === 'booking_dates'){
       state.booking.details = text;
       state.stage = 'booking_room';
-      botSay(`Great, I've noted: "${text}". Which room would you prefer — Garden View, Ocean View Suite, or Beachfront Villa?`);
+      const opts = rooms().map(r => r.type).join(', ');
+      botSay(`Noted — "${text}". Which room sounds good: ${opts}?`);
       return;
     }
     if (state.stage === 'booking_room'){
-      const room = ROOMS.find(r => lower.includes(r.type.toLowerCase().split(' ')[0]));
+      const room = rooms().find(r => lower.includes(r.type.toLowerCase().split(' ')[0]));
       const chosen = room ? room.type : text;
       state.booking.room = chosen;
       state.stage = 'booking_confirm';
-      botSay(`Perfect — I've placed a tentative hold on a ${chosen} for you. Could I get a name and phone number to confirm the reservation?`);
+      botSay(`Perfect, I've put a tentative hold on a ${chosen} for you. Could I grab a name and phone number to lock in the booking?`);
       return;
     }
     if (state.stage === 'booking_confirm'){
       state.booking.contact = text;
       state.stage = null;
-      botSay(`Wonderful, you're all set! This is a demo, so no real booking was made, but in a live system I'd now send a confirmation email with your reservation for the ${state.booking.room}. Is there anything else you'd like to know?`);
+      botSay(`That's everything I need — you're all set! Since this is just a demo, nothing's actually been booked, but on the real system I'd send a confirmation to your phone now for the ${state.booking.room}, rate plus GST. Anything else you'd like to ask about?`);
       return;
     }
 
     // Price question
-    if (/\b(price|rate|cost|how much)\b/.test(lower)){
-      botSay(`Our current rates are: ${roomsSummary()}. Rates include breakfast and resort Wi-Fi. Would you like to check availability for specific dates?`);
+    if (/\b(price|rate|cost|how much|tariff)\b/.test(lower)){
+      botSay(`Current rates: ${roomsSummary()} — plus taxes, breakfast and Wi-Fi included. Want me to check what's open for your dates?`);
       return;
     }
 
@@ -399,20 +541,20 @@
     }
 
     // Greeting
-    if (/\b(hi|hello|hey|good morning|good afternoon|good evening)\b/.test(lower) && lower.length < 40){
+    if (/\b(hi|hello|hey|good morning|good afternoon|good evening|namaste)\b/.test(lower) && lower.length < 40){
       const name = state.guestName ? `, ${state.guestName}` : "";
-      botSay(`Hello${name}! Welcome to ${HOTEL}. I'm ${AGENT_NAME}, your virtual receptionist. I can help with bookings, room info, amenities, or anything else about your stay — what can I do for you?`);
+      botSay(`Hi there${name}! You've reached ${HOTEL}, I'm ${AGENT_NAME} at the front desk. What can I help you with — a booking, room info, or anything else about your stay?`);
       return;
     }
 
     // Thanks
     if (/\b(thanks|thank you)\b/.test(lower)){
-      botSay("You're very welcome! Is there anything else I can help you with?");
+      botSay("Anytime! Anything else I can help you with?");
       return;
     }
 
     // Fallback
-    botSay("I want to make sure I get that right for you — could you rephrase that, or ask about booking a room, our amenities, check-in times, or dining options? I'm also happy to connect you to a live team member.");
+    botSay("Hmm, I want to make sure I get that right for you — could you say that another way? I can help with bookings, rates, amenities, dining, or check-in/out times, or get you a real person if that's easier.");
   }
 
   // ---------- Input wiring ----------
@@ -436,9 +578,11 @@
   const QUICK = [
     "I'd like to book a room",
     "What time is check-in?",
+    "What are your rates?",
     "Do you have a pool and spa?",
     "What's the Wi-Fi password?",
-    "What dining options do you have?",
+    "Do you do vegetarian or Jain food?",
+    "Can you arrange an airport pickup?",
     "I have a problem with my room",
     "What's your cancellation policy?"
   ];
@@ -455,7 +599,7 @@
   let recognition = null;
   if (SR){
     recognition = new SR();
-    recognition.lang = 'en-US';
+    recognition.lang = 'en-IN';
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
 
@@ -482,7 +626,7 @@
 
   // ---------- Boot ----------
   setStatus('idle', 'Ready');
-  botSay(`Hello, thank you for calling ${HOTEL}! I'm ${AGENT_NAME}, your AI front-desk assistant. How can I help you today — booking a room, checking amenities, or something else?`);
+  botSay(`Hi, thanks for calling ${HOTEL}! I'm ${AGENT_NAME} at the front desk. How can I help — booking a room, checking rates, or something else?`);
 })();
 </script>
 </body>
