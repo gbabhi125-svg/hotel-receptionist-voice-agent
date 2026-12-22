@@ -1,13 +1,15 @@
-// Serverless function (Vercel) that turns bot text into real speech using Deepgram's
-// Flux TTS, instead of relying on whatever voice the visitor's browser/OS ships.
-// The API key stays server-side only (set as the DEEPGRAM_API_KEY env var on the
-// Vercel project) and is never sent to the browser.
+// Serverless function (Vercel, Edge runtime) that turns bot text into real speech using
+// Deepgram's Flux TTS, instead of relying on whatever voice the visitor's browser ships.
+// The API key stays server-side only (set as the DEEPGRAM_API_KEY env var on the Vercel
+// project) and is never sent to the browser.
+//
+// This runs on the Edge runtime and passes Deepgram's audio straight through as it arrives.
+// Buffering the whole clip first (await resp.arrayBuffer()) meant nothing played until the
+// entire answer had been synthesised and downloaded, which is what made long answers take
+// ten seconds to start. Streaming lets playback begin on the first chunks.
 
-// Flux TTS voice per language. Deepgram doesn't yet have a Flux voice for every one of
-// our 10 languages: Malayalam and Punjabi have no Flux voice at all, and Kannada's only
-// native (script-reading) voice is male, since there's no Kannada female voice yet.
-// Where there's no entry, the server tells the client to fall back to the browser's
-// own voice rather than guessing with a voice that won't actually read the language.
+export const config = { runtime: 'edge' };
+
 const VOICE_MAP = {
   'en-IN': 'flux-sienna-en',
   'hi-IN': 'flux-anjali-hi',
@@ -17,60 +19,67 @@ const VOICE_MAP = {
   'mr-IN': 'flux-pooja-mr',
   'bn-IN': 'flux-afsana-bn',
   'gu-IN': 'flux-bhavna-gu'
-  // 'ml-IN' and 'pa-IN' intentionally omitted: no Deepgram Flux voice exists for them yet.
+  // 'ml-IN' and 'pa-IN' intentionally omitted: Deepgram has no Malayalam or Punjabi voice.
 };
 
-module.exports = async (req, res) => {
-  if (req.method !== 'POST') {
-    res.status(405).json({ error: 'Use POST' });
-    return;
+const json = (status, body) => new Response(JSON.stringify(body), {
+  status,
+  headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }
+});
+
+export default async function handler(req){
+  let text = '';
+  let lang = 'en-IN';
+
+  // GET is the one the browser's audio element uses, so the MP3 can stream natively.
+  if (req.method === 'GET'){
+    const url = new URL(req.url);
+    text = url.searchParams.get('text') || '';
+    lang = url.searchParams.get('lang') || 'en-IN';
+  } else if (req.method === 'POST'){
+    const body = await req.json().catch(() => ({}));
+    text = body.text || '';
+    lang = body.lang || 'en-IN';
+  } else {
+    return json(405, { error: 'Use GET or POST' });
   }
 
   const apiKey = process.env.DEEPGRAM_API_KEY;
-  if (!apiKey) {
-    res.status(501).json({ error: 'DEEPGRAM_API_KEY is not configured on this deployment yet.' });
-    return;
-  }
+  if (!apiKey) return json(501, { error: 'DEEPGRAM_API_KEY is not configured on this deployment yet.' });
 
-  let body = req.body;
-  if (!body || typeof body === 'string') {
-    try { body = JSON.parse(body || '{}'); } catch { body = {}; }
-  }
-  const text = (body.text || '').toString().slice(0, 1900);
-  const lang = body.lang || 'en-IN';
-  if (!text.trim()) {
-    res.status(400).json({ error: 'Missing text' });
-    return;
-  }
+  text = String(text).slice(0, 1900);   // Deepgram accepts up to 2,000 characters per request
+  if (!text.trim()) return json(400, { error: 'Missing text' });
 
-  const voiceModel = VOICE_MAP[lang];
-  if (!voiceModel) {
-    // No Deepgram voice for this language yet, tell the client to use its own browser voice.
-    res.status(204).end();
-    return;
-  }
+  const voice = VOICE_MAP[lang];
+  if (!voice) return new Response(null, { status: 204 });   // no cloud voice for this language
 
+  let upstream;
   try {
-    const resp = await fetch(
-      `https://api.deepgram.com/v2/speak?model=${encodeURIComponent(voiceModel)}&encoding=mp3`,
+    upstream = await fetch(
+      `https://api.deepgram.com/v2/speak?model=${encodeURIComponent(voice)}&encoding=mp3&bit_rate=32000`,
       {
         method: 'POST',
-        headers: {
-          Authorization: `Token ${apiKey}`,
-          'Content-Type': 'application/json'
-        },
+        headers: { Authorization: `Token ${apiKey}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ text })
       }
     );
-    if (!resp.ok) {
-      const errText = await resp.text().catch(() => '');
-      throw new Error(`Deepgram TTS ${resp.status}: ${errText}`);
-    }
-    const audioBuffer = Buffer.from(await resp.arrayBuffer());
-    res.setHeader('Content-Type', 'audio/mpeg');
-    res.setHeader('Cache-Control', 'no-store');
-    res.status(200).send(audioBuffer);
-  } catch (err) {
-    res.status(502).json({ error: 'TTS synthesis failed', detail: String(err.message || err) });
+  } catch (err){
+    console.error('Deepgram TTS request threw', String(err && err.message || err));
+    return json(502, { error: 'TTS synthesis failed' });
   }
-};
+
+  if (!upstream.ok || !upstream.body){
+    const detail = await upstream.text().catch(() => '');
+    console.error('Deepgram TTS failed', upstream.status, detail.slice(0, 300));
+    return json(502, { error: 'TTS synthesis failed', status: upstream.status });
+  }
+
+  return new Response(upstream.body, {
+    status: 200,
+    headers: {
+      'Content-Type': 'audio/mpeg',
+      'Cache-Control': 'no-store',
+      'X-Voice-Model': voice
+    }
+  });
+}

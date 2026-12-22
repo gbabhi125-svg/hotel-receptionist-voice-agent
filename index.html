@@ -631,27 +631,25 @@
   }
 
   let currentAudio = null;
-  let currentAudioUrl = null;
-  let pendingTtsAbort = null;
   // Every speak() call takes a ticket. If a newer call comes in while an older one is still
-  // waiting on the network, the older one is stale and must not play, otherwise you get the
-  // previous answer talking over the new one.
+  // loading, the older one is stale and must not play, otherwise you get the previous answer
+  // talking over the new one.
   let speechTicket = 0;
-  // Remembers, per language, whether the cloud voice actually works, so we don't pay a
-  // network round trip on every single reply just to fail again, and so the voice stays the
-  // same from one answer to the next instead of flipping between cloud and browser.
+  // Remembers, per language, whether the cloud voice actually works, so we don't pay for a
+  // round trip that is going to fail again, and so the voice stays the same from one answer
+  // to the next instead of flipping between cloud and browser.
   const cloudVoiceStatus = {};
 
   // Hard stop on everything that could be making noise, both channels.
   function stopSpeaking(){
     speechTicket++;
-    if (pendingTtsAbort){ pendingTtsAbort.abort(); pendingTtsAbort = null; }
     if (currentAudio){
-      currentAudio.pause();
-      currentAudio.onplay = currentAudio.onended = currentAudio.onerror = null;
+      currentAudio.onplaying = currentAudio.onended = currentAudio.onerror = null;
+      try { currentAudio.pause(); } catch (e) {}
+      currentAudio.removeAttribute('src');   // stops the download too, not just the sound
+      try { currentAudio.load(); } catch (e) {}
       currentAudio = null;
     }
-    if (currentAudioUrl){ URL.revokeObjectURL(currentAudioUrl); currentAudioUrl = null; }
     if (window.speechSynthesis) window.speechSynthesis.cancel();
   }
 
@@ -670,70 +668,70 @@
     window.speechSynthesis.speak(u);
   }
 
-  // Tries the real cloud voice (Deepgram Flux, via our own /api/tts endpoint) first, since it
-  // sounds far better and more consistent than anything the browser ships. Falls back to the
-  // browser's own voice when the cloud call isn't available for this language.
+  // Languages Deepgram actually has a voice for. Checked here so Malayalam and Punjabi never
+  // pay for a pointless round trip before falling back.
+  const CLOUD_LANGS = new Set(['en-IN','hi-IN','kn-IN','ta-IN','te-IN','mr-IN','bn-IN','gu-IN']);
+  const cloudFailures = {};
+
+  // Plays the real cloud voice (Deepgram Flux, via our own /api/tts endpoint), which sounds far
+  // better than anything the browser ships. The audio element is pointed straight at the
+  // endpoint so the browser streams the MP3 and starts talking on the first chunks, rather than
+  // us downloading the whole clip first and leaving the guest listening to silence meanwhile.
   async function speak(text){
     stopSpeaking();
     if (muted) return;
     const ticket = speechTicket;
 
-    // Known to have no cloud voice (Malayalam and Punjabi), go straight to the browser voice.
-    if (cloudVoiceStatus[LANG] === 'unavailable'){
+    if (!CLOUD_LANGS.has(LANG) || cloudVoiceStatus[LANG] === 'unavailable'){
       speakWithBrowserVoice(text, ticket);
       return;
     }
 
-    const abort = new AbortController();
-    pendingTtsAbort = abort;
-    setStatus('idle', 'Thinking…');   // the cloud voice takes a moment, don't look frozen
-    try {
-      const resp = await fetch('/api/tts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, lang: LANG }),
-        signal: abort.signal
-      });
-      if (ticket !== speechTicket) return;          // a newer reply took over while we waited
-      // 204 means this language has no cloud voice. Note that 204 passes resp.ok, so it has to
-      // be checked explicitly or we'd try to play an empty body and get silence.
-      if (resp.status === 204){
-        cloudVoiceStatus[LANG] = 'unavailable';
-        speakWithBrowserVoice(text, ticket);
-        return;
-      }
-      if (!resp.ok) throw new Error('cloud TTS unavailable');
-      const blob = await resp.blob();
-      if (ticket !== speechTicket) return;
-      if (!blob.size) throw new Error('empty audio');
+    const audio = new Audio();
+    audio.preload = 'auto';
+    currentAudio = audio;
 
+    let settled = false;
+    const fallBackToBrowser = () => {
+      if (settled || ticket !== speechTicket) return;
+      settled = true;
+      clearTimeout(timer);
+      try { audio.pause(); } catch (e) {}
+      audio.onplaying = audio.onended = audio.onerror = null;
+      if (currentAudio === audio) currentAudio = null;
+      // Two strikes and we stop trying the cloud for this language this session, so one bad
+      // moment doesn't make every later answer slow as well.
+      cloudFailures[LANG] = (cloudFailures[LANG] || 0) + 1;
+      if (cloudFailures[LANG] >= 2) cloudVoiceStatus[LANG] = 'unavailable';
+      speakWithBrowserVoice(text, ticket);
+    };
+
+    // Never leave the guest waiting on the network. If the cloud voice hasn't begun speaking
+    // within a few seconds, answer with the browser voice instead.
+    const timer = setTimeout(fallBackToBrowser, 3500);
+
+    audio.onplaying = () => {
+      if (ticket !== speechTicket) return;
+      settled = true;
+      clearTimeout(timer);
       cloudVoiceStatus[LANG] = 'ok';
-      const url = URL.createObjectURL(blob);
-      const audio = new Audio(url);
-      currentAudio = audio;
-      currentAudioUrl = url;
-      audio.onplay = () => { if (ticket === speechTicket) setStatus('speaking', 'Speaking…'); };
-      audio.onended = () => {
-        if (ticket !== speechTicket) return;
-        setStatus('idle', 'Ready');
-        URL.revokeObjectURL(url);
-        if (currentAudioUrl === url) currentAudioUrl = null;
-        currentAudio = null;
-      };
-      audio.onerror = () => {
-        if (ticket !== speechTicket) return;
-        URL.revokeObjectURL(url);
-        if (currentAudioUrl === url) currentAudioUrl = null;
-        currentAudio = null;
-        speakWithBrowserVoice(text, ticket);   // don't go silent on a bad clip
-      };
+      cloudFailures[LANG] = 0;
+      setStatus('speaking', 'Speaking…');
+    };
+    audio.onended = () => {
+      clearTimeout(timer);
+      if (currentAudio === audio) currentAudio = null;
+      if (ticket === speechTicket) setStatus('idle', 'Ready');
+    };
+    audio.onerror = fallBackToBrowser;   // covers 204, 502 and any bad clip
+
+    setStatus('idle', 'Thinking…');
+    audio.src = '/api/tts?lang=' + encodeURIComponent(LANG) + '&text=' + encodeURIComponent(text);
+    try {
       await audio.play();
     } catch (e){
-      if (e && e.name === 'AbortError') return;    // we cancelled it on purpose, stay quiet
-      if (ticket !== speechTicket) return;
-      speakWithBrowserVoice(text, ticket);
-    } finally {
-      if (pendingTtsAbort === abort) pendingTtsAbort = null;
+      if (e && e.name === 'AbortError') return;   // we stopped it on purpose
+      fallBackToBrowser();
     }
   }
 
