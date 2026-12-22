@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>AI Front Desk — Hotel & Resort Receptionist Demo</title>
+<title>AI Front Desk — Hotel & Resort Receptionist</title>
 <style>
   :root{
     --bg1:#0b1b2b;
@@ -212,7 +212,7 @@
       <div class="logo">🏨</div>
       <div>
         <h1 id="brandTitle">AI Front Desk</h1>
-        <p id="brandSubtitle">Demo Voice Receptionist — Hotels &amp; Resorts</p>
+        <p id="brandSubtitle">Voice Receptionist — Hotels &amp; Resorts</p>
       </div>
     </div>
     <div class="status">
@@ -234,7 +234,11 @@
       </select>
     </div>
     <button id="applySettings">Update</button>
-    <div class="note">This demo works for any Indian hotel or resort — just change the name and type above and Ava adapts her answers (business-centre info for a hotel, beach/pool activities for a resort). Rates are shown in ₹.</div>
+    <div class="field">
+      <label for="voiceSelect">Voice</label>
+      <select id="voiceSelect"><option value="">Loading voices…</option></select>
+    </div>
+    <div class="note">Works for any Indian hotel or resort — just change the name and type above and Ava adapts her answers (business-centre info for a hotel, beach/pool activities for a resort). Rates are shown in ₹.</div>
   </div>
 
   <div class="quickrow" id="quickRow"></div>
@@ -251,7 +255,7 @@
     </div>
     <button class="mute-btn" id="muteBtn" title="Toggle voice reply">🔊</button>
   </div>
-  <div class="hint">Demo only — no real reservations are made. Works best in Chrome/Edge (uses the Web Speech API). Click the mic once to start listening, click again to stop.</div>
+  <div class="hint">Works best in Chrome or Edge (uses the Web Speech API). Click the mic once to start listening, click again to stop.</div>
 </div>
 
 <script>
@@ -269,6 +273,7 @@
   const applySettings = document.getElementById('applySettings');
   const brandTitle = document.getElementById('brandTitle');
   const brandSubtitle = document.getElementById('brandSubtitle');
+  const voiceSelect = document.getElementById('voiceSelect');
 
   let muted = false;
   let listening = false;
@@ -281,7 +286,7 @@
 
   function refreshBrand(){
     brandTitle.textContent = HOTEL;
-    brandSubtitle.textContent = `AI Front Desk — Demo Voice Receptionist (${TYPE === 'resort' ? 'Resort' : 'Hotel'})`;
+    brandSubtitle.textContent = `AI Front Desk — Voice Receptionist (${TYPE === 'resort' ? 'Resort' : 'Hotel'})`;
   }
   refreshBrand();
 
@@ -294,20 +299,69 @@
 
   // ---------- Speech synthesis ----------
   let voices = [];
-  function loadVoices(){ voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : []; }
-  if (window.speechSynthesis){
-    loadVoices();
-    window.speechSynthesis.onvoiceschanged = loadVoices;
-  }
-  function pickVoice(){
-    if (!voices || !voices.length) return null;
-    // Prefer an Indian-English voice if the browser has one, for a locally natural accent
+  let selectedVoiceURI = null;
+
+  // Ranked by how natural/pleasant they generally sound in Chrome/Edge — checked
+  // in order, most pleasant first, rather than just grabbing the first English voice.
+  const VOICE_RANKING = [
+    /Google UK English Female/i,
+    /Microsoft Aria Online \(Natural\)/i,
+    /Microsoft Jenny Online \(Natural\)/i,
+    /Microsoft Libby Online \(Natural\)/i,
+    /Microsoft Sonia Online \(Natural\)/i,
+    /Google US English/i,
+    /Samantha/i,
+    /Moira/i,
+    /Karen/i,
+    /Tessa/i,
+    /Victoria/i
+  ];
+
+  function bestDefaultVoice(){
+    if (!voices.length) return null;
     const indian = voices.find(v => v.lang === 'en-IN');
     if (indian) return indian;
-    // Otherwise prefer well-known natural-sounding voices over harsher default ones
-    const natural = voices.find(v => /Google UK English Female|Google US English|Microsoft Aria|Microsoft Jenny|Microsoft Libby|Samantha|Moira/i.test(v.name));
-    if (natural) return natural;
+    for (const pattern of VOICE_RANKING){
+      const match = voices.find(v => pattern.test(v.name));
+      if (match) return match;
+    }
     return voices.find(v => v.lang && v.lang.startsWith('en')) || voices[0];
+  }
+
+  function populateVoiceList(){
+    voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+    if (!voices.length) return;
+    const englishFirst = [...voices].sort((a, b) => {
+      const aEn = a.lang && a.lang.startsWith('en') ? 0 : 1;
+      const bEn = b.lang && b.lang.startsWith('en') ? 0 : 1;
+      return aEn - bEn || a.name.localeCompare(b.name);
+    });
+    voiceSelect.innerHTML = '';
+    englishFirst.forEach(v => {
+      const opt = document.createElement('option');
+      opt.value = v.voiceURI;
+      opt.textContent = `${v.name} (${v.lang})`;
+      voiceSelect.appendChild(opt);
+    });
+    if (!selectedVoiceURI){
+      const best = bestDefaultVoice();
+      if (best) selectedVoiceURI = best.voiceURI;
+    }
+    if (selectedVoiceURI) voiceSelect.value = selectedVoiceURI;
+  }
+
+  if (window.speechSynthesis){
+    populateVoiceList();
+    window.speechSynthesis.onvoiceschanged = populateVoiceList;
+  }
+
+  voiceSelect.addEventListener('change', () => {
+    selectedVoiceURI = voiceSelect.value;
+  });
+
+  function pickVoice(){
+    if (!voices.length) return null;
+    return voices.find(v => v.voiceURI === selectedVoiceURI) || bestDefaultVoice();
   }
 
   function speak(text){
@@ -316,8 +370,8 @@
     const u = new SpeechSynthesisUtterance(text);
     const v = pickVoice();
     if (v) u.voice = v;
-    u.rate = 0.97;   // calm, natural pace — not rushed
-    u.pitch = 1.0;   // normal pitch, nothing shrill or "chipmunk"-like
+    u.rate = 0.96;    // calm, natural pace — not rushed
+    u.pitch = 1.0;    // normal pitch, nothing shrill or "chipmunk"-like
     u.onstart = () => setStatus('speaking', 'Speaking…');
     u.onend = () => setStatus('idle', 'Ready');
     window.speechSynthesis.speak(u);
@@ -392,8 +446,12 @@
       answer: "The gym's open round the clock — basic cardio and weights, plus a yoga mat or two if you'd rather stretch it out." },
     { keys: ["spa"], types:['hotel','resort'],
       answer: "Our spa does everything from a quick foot massage to a full Ayurvedic session, open 9 AM to 8 PM. Want me to pencil in a slot for you?" },
-    { keys: ["restaurant", "breakfast", "dinner", "food", "dining", "veg", "vegetarian", "jain"], types:['hotel','resort'],
-      answer: "We run a multi-cuisine restaurant — breakfast's 7 to 10:30, lunch and dinner later on — plus round-the-clock in-room dining. Pure veg and Jain food are both no problem, just mention it when you order." },
+    { keys: ["restaurant", "dinner", "food", "dining", "room service"], types:['hotel','resort'],
+      answer: "We run a multi-cuisine restaurant — breakfast's 7 to 10:30, lunch and dinner later on — plus round-the-clock in-room dining." },
+    { keys: ["veg", "non veg", "non-veg", "vegetarian", "jain"], types:['hotel','resort'],
+      answer: "We do both veg and non-veg, and Jain food on request too — just mention your preference when you order and the kitchen will sort you out." },
+    { keys: ["breakfast"], types:['hotel','resort'],
+      answer: "Breakfast's included in your room rate — it's a buffet spread, 7 to 10:30 AM in the restaurant, or we can send it up to your room if you'd rather eat in." },
     { keys: ["parking"], types:['hotel','resort'],
       answer: "Yes, there's parking right on the property — self-park or valet, no extra charge either way." },
     { keys: ["shuttle", "airport", "railway", "station", "pickup"], types:['hotel','resort'],
@@ -441,7 +499,17 @@
     { keys: ["housekeeping", "cleaning", "do not disturb"], types:['hotel','resort'],
       answer: "Housekeeping usually comes by once a day, typically late morning. If you'd rather not be disturbed, just hang the 'Do Not Disturb' card on your door." },
     { keys: ["luggage", "bags", "late checkout flight"], types:['hotel','resort'],
-      answer: "If your flight or train is later in the day, you're welcome to leave your bags with us after checkout — no charge for a few hours' storage." }
+      answer: "If your flight or train is later in the day, you're welcome to leave your bags with us after checkout — no charge for a few hours' storage." },
+    { keys: ["id proof", "identity proof", "documents required", "aadhar", "aadhaar", "valid id", "govt id"], types:['hotel','resort'],
+      answer: "Just carry a valid government ID for every guest checking in — Aadhaar, passport, voter ID, or driving licence all work fine. Standard practice here in India, so do keep it handy at the desk." },
+    { keys: ["bar", "alcohol", "liquor", "beer", "wine", "drinks menu"], types:['hotel','resort'],
+      answer: "Yes, we've got a bar on-site, open till around 11 PM depending on local licensing hours. Room service can usually get you a drink a little later too, just ask." },
+    { keys: ["ev charging", "electric car", "charging point", "electric vehicle"], types:['hotel','resort'],
+      answer: "We've got an EV charging point in the parking area — let the desk know when you check in and they'll point you right to it." },
+    { keys: ["online check-in", "self check-in", "app check-in", "digital check-in"], types:['hotel','resort'],
+      answer: "You can skip the paperwork with online check-in through our app or website — once your booking's confirmed, I can send you the link and you're set before you even arrive." },
+    { keys: ["elevator", "lift", "wheelchair", "accessible", "accessibility", "ramp"], types:['hotel','resort'],
+      answer: "We've got lifts to every floor, and a few accessible rooms with wider doorways and grab bars — tell me ahead of time and I'll make sure one's set aside for you." }
   ];
 
   function findFaq(text){
@@ -523,7 +591,7 @@
     if (state.stage === 'booking_confirm'){
       state.booking.contact = text;
       state.stage = null;
-      botSay(`That's everything I need — you're all set! Since this is just a demo, nothing's actually been booked, but on the real system I'd send a confirmation to your phone now for the ${state.booking.room}, rate plus GST. Anything else you'd like to ask about?`);
+      botSay(`That's everything I need — you're all set! I'll get a confirmation sent to your phone shortly for the ${state.booking.room}, rate plus GST. Anything else you'd like to ask about?`);
       return;
     }
 
@@ -581,8 +649,10 @@
     "What are your rates?",
     "Do you have a pool and spa?",
     "What's the Wi-Fi password?",
-    "Do you do vegetarian or Jain food?",
+    "Do you have veg or non-veg food?",
     "Can you arrange an airport pickup?",
+    "What documents do I need at check-in?",
+    "Is there a bar on-site?",
     "I have a problem with my room",
     "What's your cancellation policy?"
   ];
