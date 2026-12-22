@@ -1,40 +1,41 @@
 # Hotel Receptionist Voice Agent
 
-A browser based voice receptionist ("Ava") for Indian hotels and resorts. Speak or type a question and she answers out loud, takes a booking, or logs a complaint.
+A voice receptionist ("Ava") for Indian hotels and resorts. Tap once to call the front desk and talk normally, in English, Hindi or a mix of both. She answers in the language you use, takes a booking, deals with room problems, and stops talking when you cut in.
 
 **[Live demo](https://hotel-receptionist-voice-agent.vercel.app)**
 
 ## What it does
 
-- **Voice in and out.** Speech recognition uses the browser's Web Speech API. Replies are spoken with Deepgram Flux neural voices, falling back to the browser's own voice when a cloud voice is not available.
-- **Front desk flows.** Multi step room booking, complaints with a room number, and handoff to a person.
-- **Common questions.** Rates, check in and check out, dining, pool, spa, Wi-Fi, parking, airport pickup, pets, ID documents, cancellation, accessibility and more.
-- **Hotel or resort.** Changing the property type swaps the rooms, prices in rupees and the relevant answers.
-- **Ten languages in the menu.** English plus nine Indian languages for the main prompts and booking replies.
+- **Hands-free calls.** One connection stays open for the whole call. Turn detection, interruptions and hanging up on "bye" need no button presses.
+- **English, Hindi and Hinglish in one call.** Listening handles switching mid-sentence, and one Indian voice speaks all three.
+- **A language model runs the conversation.** It remembers the call, bargains politely without inventing discounts, and reads a booking back before confirming it.
+- **Typing works too,** during a call or without one.
+- **Six more Indian languages** for calls: Kannada, Tamil, Telugu, Marathi, Bengali and Gujarati. Malayalam and Punjabi use tap-to-talk with the browser's voice.
 
 ## How it works
 
 | Part | Where |
 |---|---|
-| Interface, intent matching, booking and complaint state machine | `index.html` |
-| Streaming text to speech proxy (Vercel Edge function) | `api/tts.js` |
+| Interface, microphone capture, audio playback, 3D voice orb | `index.html` |
+| Live call relay (WebSocket, page to server to Deepgram Voice Agent) | `api/call.mjs`, `api/_call.mjs` |
+| Who Ava is and what she knows | `api/_receptionist.mjs` |
+| Typed replies, speech for them, and tap-to-talk transcription | `api/chat.mjs`, `api/tts.js`, `api/stt.mjs` |
 
-The Deepgram key stays on the server. The Edge function streams audio straight through, so playback starts before the full reply has been synthesised.
+The Deepgram key stays on the server. A call that drops or passes five minutes reconnects with its history.
 
 ## Running it
 
 ```bash
-npm i -g vercel
-vercel dev
+npm install
+npx vercel dev
 ```
 
-Set `DEEPGRAM_API_KEY` in the environment for the neural voices. Without it the page still works and uses the browser voice. Chrome or Edge is recommended for the microphone.
+Set `DEEPGRAM_API_KEY` in the environment. The page needs microphone permission for calls.
 
 ## Current limits
 
-- Intent matching is rule based, not a language model, and its keywords are English. Detailed FAQ answers are also in English.
-- Deepgram has no Malayalam or Punjabi voice, so those two use the browser voice.
-- Property data and bookings are sample data. Nothing is sent to a real booking system.
+- Rooms, prices and bookings are sample data. Nothing is sent to a real booking system.
+- Names and numbers can be misheard, which is why bookings are read back first.
 
 ## Author
 
