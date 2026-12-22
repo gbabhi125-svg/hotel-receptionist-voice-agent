@@ -2,7 +2,7 @@ import { WebSocket } from 'ws';
 export const maxDuration = 120;
 const CALLS = {
   hi: ["नमस्ते, room का rate क्या है?", "थोड़ा कम कीजिए ना, तीन रात रुकना है।", "ठीक है, twenty-fourth से चाहिए, दो लोग हैं, Deluxe Room.", "मेरा नाम राहुल है, number है नौ आठ सात छह पाँच शून्य एक दो तीन चार.", "हाँ जी, book कर दीजिए।", "ठीक है, धन्यवाद, bye."],
-  en: ["Hi, what are your room rates?", "Oh, that is a little expensive. Can you reduce it?", "Another hotel is giving me three thousand only.", "Accha, breakfast kitne baje milta hai?", "Okay, and do you have parking?", "Okay thanks, bye."]
+  en: ["Hi, what are your room rates?", "Oh, that is a little expensive. Can you reduce it?", "Another hotel is giving me three thousand only.", "Accha, breakfast kitne baje milta hai?", "Okay, and do you have parking?", "Is the pool open now?", "Okay thanks, bye."]
 };
 export async function GET(req){
   const u = new URL(req.url).searchParams, host = 'hotel-receptionist-voice-agent.vercel.app', out = [], t0 = Date.now();
