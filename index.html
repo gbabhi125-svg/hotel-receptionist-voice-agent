@@ -675,8 +675,10 @@
     return voices.find(v => v.voiceURI === selectedVoiceURI) || bestDefaultVoice();
   }
 
-  function speak(text){
-    if (muted || !window.speechSynthesis) return;
+  let currentAudio = null;
+
+  function speakWithBrowserVoice(text){
+    if (!window.speechSynthesis) return;
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     const v = pickVoice();
@@ -686,6 +688,36 @@
     u.onstart = () => setStatus('speaking', 'Speaking…');
     u.onend = () => setStatus('idle', 'Ready');
     window.speechSynthesis.speak(u);
+  }
+
+  // Tries the real cloud voice (Google Cloud TTS, via our own /api/tts endpoint) first,
+  // since it sounds far better and more consistent than anything the browser ships.
+  // Falls back to the browser's built-in voice if the cloud call isn't available
+  // (e.g. the API key hasn't been configured on this deployment yet, or the request fails).
+  async function speak(text){
+    if (muted) return;
+    if (currentAudio){ currentAudio.pause(); currentAudio = null; }
+    try {
+      const resp = await fetch('/api/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, lang: LANG })
+      });
+      if (!resp.ok) throw new Error('cloud TTS unavailable');
+      const blob = await resp.blob();
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      currentAudio = audio;
+      audio.onplay = () => setStatus('speaking', 'Speaking…');
+      audio.onended = () => { setStatus('idle', 'Ready'); URL.revokeObjectURL(url); };
+      audio.onerror = () => { setStatus('idle', 'Ready'); URL.revokeObjectURL(url); };
+      await audio.play();
+      return;
+    } catch (e){
+      // Cloud voice not available right now, fall back to the browser's own voice so the
+      // agent still speaks rather than going silent.
+      speakWithBrowserVoice(text);
+    }
   }
 
   function setStatus(mode, label){
