@@ -76,6 +76,7 @@
   .brand h1{font-size:17px;margin:0;letter-spacing:.3px;}
   .brand p{margin:2px 0 0;font-size:12.5px;color:var(--muted);}
   .status{
+    max-width:45%; overflow:hidden; text-overflow:ellipsis;
     display:flex;align-items:center;gap:8px;
     font-size:12.5px;color:var(--muted);
     padding:6px 12px;border-radius:999px;
@@ -241,6 +242,12 @@
     cursor:pointer;
   }
   .mute-btn.off{opacity:.45;}
+  .talk{position:relative; overflow:hidden; display:block; margin:12px 28px 0; width:calc(100% - 56px); padding:18px; border-radius:16px; border:1px solid rgba(255,255,255,0.3); background:linear-gradient(135deg, #2fa66a, #1f7d4e); color:#fff; font:inherit; font-size:18px; cursor:pointer;}
+  .talk.on{background:linear-gradient(135deg,#d64f4f,#a93030);}
+  .talk:disabled{opacity:.7;}
+  .talk span{position:absolute; left:0; top:0; bottom:0; width:0; background:rgba(255,255,255,0.25); transition:width .08s linear;}
+  .talk b{position:relative;}
+  html.phone .talk{margin:12px 16px 0; width:calc(100% - 32px);}
   .empty{margin:auto; color:var(--muted); font-size:14px; text-align:center;}
   .text-input, .text-input input{min-width:0;}
   .mic, .mute-btn{flex-shrink:0;}
@@ -335,25 +342,22 @@
 
   <div class="quickrow" id="quickRow"></div>
 
-  <div class="chat" id="chat"><div class="empty">Tap the phone below to call the front desk.</div></div>
+  <div class="chat" id="chat"></div>
 
+  <button type="button" class="talk" id="talkBtn"><span id="talkLevel"></span><b id="talkText">🎤 Start talking</b></button>
   <div class="controls">
-    <div class="mic-wrap">
-      <button class="mic" id="micBtn" title="Call the front desk" aria-label="Call the front desk">📞</button>
-    </div>
     <div class="text-input">
       <input id="textInput" type="text" placeholder="Or type here…" autocomplete="off">
       <button class="send" id="sendBtn">Send</button>
     </div>
     <button class="mute-btn" id="muteBtn" title="Toggle voice reply">🔊</button>
   </div>
-  <div class="hint">Tap the phone to call, then just talk. Tap again to hang up.</div>
+  <div class="hint" id="talkHint">Tap Start talking, say what you need, then tap End talking.</div>
 </div>
 
 <script>
 (function(){
   const chat = document.getElementById('chat');
-  const micBtn = document.getElementById('micBtn');
   const textInput = document.getElementById('textInput');
   const sendBtn = document.getElementById('sendBtn');
   const statusDot = document.getElementById('statusDot');
@@ -382,7 +386,6 @@
   });
 
   let muted = false;
-  let listening = false;
 
   const AGENT_NAME = "Ava";
   let HOTEL = hotelNameInput.value.trim() || "our hotel";
@@ -702,9 +705,8 @@
   // loading, the older one is stale and must not play, otherwise you get the previous answer
   // talking over the new one.
   let speechTicket = 0;
-  let inCall = false;
+  let callOver = false;      // Ava has said goodbye; the next words start a fresh call
   const history = [];     // the call so far, sent to the AI model each turn
-  let hangUpAfterReply = false;
 
   // Hard stop on everything that could be making noise, both channels.
   function stopSpeaking(){
@@ -776,14 +778,15 @@
         if (ticket !== speechTicket) return;
         setStatus('speaking', 'Speaking…');
         finish('ok');
+        watchForEnd(ticket);
       };
-      player.onended = () => { if (ticket === speechTicket){ currentAudio = null; afterSpeech(ticket); } };
+      player.onended = () => speechDone(ticket, 'ended');
       player.onerror = () => {
         if (ticket !== speechTicket) return finish('stale');
-        if (settled){ currentAudio = null; afterSpeech(ticket); }   // dropped mid-sentence
+        if (settled) speechDone(ticket, 'dropped');
         else finish('error');
       };
-      setStatus('idle', inCall ? 'On call' : 'One moment…');
+      setStatus('idle', 'One moment…');
       player.src = '/api/tts?lang=' + encodeURIComponent(LANG) + '&text=' + encodeURIComponent(toSpeech(text)) + (n ? '&retry=1' : '');
       player.play().catch((e) => finish(e && e.name === 'NotAllowedError' ? 'blocked' : 'error'));
     });
@@ -794,15 +797,38 @@
     if (ticket !== speechTicket || result === 'ok') return;
     stopSpeaking();
     afterSpeech(speechTicket);
-    if (!inCall) setStatus('idle', 'Voice unavailable, reply is in the chat');
+    setStatus('idle', 'Voice unavailable, reply is in the chat');
   }
 
-  // Runs when Ava finishes a turn: on a call, it's the guest's turn, so open the mic.
+  // Some phones never report that a streamed clip has ended, which would leave the mic shut for
+  // good. So the clock is watched too: if it stops moving, she has finished.
+  let endWatch = 0;
+  function watchForEnd(ticket){
+    clearInterval(endWatch);
+    let last = -1, still = 0;
+    endWatch = setInterval(() => {
+      if (ticket !== speechTicket){ clearInterval(endWatch); return; }
+      if (player.currentTime !== last){ last = player.currentTime; still = 0; return; }
+      still++;
+      if (player.ended || still >= 6) speechDone(ticket, 'watch');
+    }, 200);
+  }
+  function speechDone(ticket, how){
+    clearInterval(endWatch);
+    if (ticket !== speechTicket || !currentAudio) return;
+    currentAudio = null;
+    report('ava-finished', how);
+    afterSpeech(ticket);
+  }
+
+  // Step-by-step call health for the server log (never what was said), so a phone that
+  // misbehaves can be diagnosed.
+  function report(step, detail){
+    try { navigator.sendBeacon('/api/stt?step=' + encodeURIComponent(step) + '&detail=' + encodeURIComponent(String(detail || '').slice(0, 160))); } catch (e) {}
+  }
+
   function afterSpeech(ticket){
-    if (ticket !== speechTicket) return;
-    if (inCall && hangUpAfterReply){ endCall(); return; }
-    if (inCall) listen();
-    else setStatus('idle', 'Ready');
+    if (ticket === speechTicket) setStatus('idle', 'Ready');
   }
 
   function setStatus(mode, label){
@@ -1093,16 +1119,17 @@
   function handleUserText(raw){
     const text = raw.trim();
     if (!text) return;
-    stopListening();
+    endTalking(false);
     stopSpeaking();   // a new question cuts the previous answer off straight away
+    if (callOver) freshCall();
     addMessage('user', text);
     history.push({ role: 'user', content: text });
     const ticket = speechTicket;
-    setStatus('idle', inCall ? 'On call' : 'One moment…');
+    setStatus('idle', 'One moment…');
     askAva().then(res => {
       if (ticket !== speechTicket) return;      // the guest said something else meanwhile
       if (!res) return ruleReply(text);
-      hangUpAfterReply = inCall && res.end;
+      callOver = !!res.end;
       botSay(res.reply);
     });
   }
@@ -1141,7 +1168,7 @@
     if (/\b(bye|goodbye|that'?s all|thank you,? bye|hang up|end call)\b/.test(lower)){
       const name = state.guestName ? `, ${state.guestName}` : "";
       state.stage = null;
-      hangUpAfterReply = inCall;
+      callOver = true;
       botSay(t('bye', { hotel: HOTEL, name }));
       return;
     }
@@ -1337,7 +1364,7 @@
 
     // Thanks
     if (/^(no|nope|nothing|no thanks|no thank you|nothing else)[.!]?$/.test(lower) && LANG === 'en-IN'){
-      hangUpAfterReply = inCall;
+      callOver = true;
       botSay(t('bye', { hotel: HOTEL, name: state.guestName ? `, ${state.guestName}` : '' }));
       return;
     }
@@ -1364,7 +1391,7 @@
     muted = !muted;
     muteBtn.textContent = muted ? '🔇' : '🔊';
     muteBtn.classList.toggle('off', muted);
-    if (muted) { const talking = !!currentAudio; stopSpeaking(); if (talking || !inCall) afterSpeech(speechTicket); }
+    if (muted) { const talking = !!currentAudio; stopSpeaking(); if (talking) afterSpeech(speechTicket); }
   });
 
   // Quick suggestion chips
@@ -1389,158 +1416,133 @@
     quickRow.appendChild(chip);
   });
 
-  // ---------- The call ----------
-  // Tap once to ring the front desk. After that it runs like a phone call: Ava speaks, the mic
-  // opens by itself, the guest speaks, and so on until either side hangs up.
-  let mic = null;            // the open microphone for this call
-  let turn = null;           // the recording in progress
-  let micProblem = '';
-  let silentTurns = 0;
+  // ---------- Talking ----------
+  // One button: tap to start talking, tap again to end. The microphone is only open in between.
+  // The guest decides when they're done, so nothing depends on guessing when speech stopped.
+  const talkBtn = document.getElementById('talkBtn');
+  const talkText = document.getElementById('talkText');
+  const talkLevel = document.getElementById('talkLevel');
+  const talkHint = document.getElementById('talkHint');
+  const HINT = talkHint.textContent;
+  let turn = null;           // { stream, rec, ctx, timer } while the guest is talking
+  let opening = false;
 
-  // Asked for on the tap that starts the call, so the browser shows its permission box then.
-  // Echo cancellation is off because it makes phones drop to thin call-quality sound, and we
-  // never listen while Ava is speaking anyway.
-  async function openMic(){
-    if (!navigator.mediaDevices || !window.MediaRecorder) throw new Error('unsupported');
-    const Ctx = window.AudioContext || window.webkitAudioContext;
-    const ctx = new Ctx();
-    ctx.resume();
+  function showTalk(){
+    talkBtn.classList.toggle('on', !!turn);
+    talkBtn.disabled = opening;
+    talkText.textContent = opening ? 'Opening the microphone…' : turn ? '⏹ End talking' : '🎤 Start talking';
+    if (!turn) talkLevel.style.width = '0';
+  }
+
+  async function startTalking(){
+    if (opening || turn) return;
+    stopSpeaking();                       // tapping while Ava talks cuts in, as you would in person
+    setStatus('idle', 'Ready');
+    talkHint.textContent = HINT;
+    opening = true;
+    showTalk();
+    let stream = null;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: true, autoGainControl: true } });
-      const analyser = ctx.createAnalyser();
+      if (!navigator.mediaDevices || !window.MediaRecorder) throw new Error('unsupported');
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(t => MediaRecorder.isTypeSupported(t));
+      const rec = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 32000 } : undefined);
+      const chunks = [];
+      const me = { stream, rec, ctx: null, timer: 0, limit: 0, began: Date.now(), send: false, peak: 0 };
+      rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      rec.onstop = () => {
+        stream.getTracks().forEach(t => t.stop());
+        if (me.send) sendTurn(new Blob(chunks, { type: rec.mimeType || type || 'audio/webm' }), me);
+      };
+      rec.start(500);
+      turn = me;
+      me.limit = setTimeout(() => endTalking(true), 60000);
+      showLevel(me);
+      const track = stream.getAudioTracks()[0];
+      report('talk-start', `${track.label} muted=${track.muted} ${rec.mimeType}`);
+      setStatus('listening', 'Listening…');
+    } catch (e) {
+      if (stream) stream.getTracks().forEach(t => t.stop());
+      report('mic-failed', `${e.name} ${e.message} | ${navigator.userAgent}`);
+      talkHint.textContent = e.name === 'NotAllowedError'
+        ? 'The microphone is blocked. Tap the icon beside the web address, open Permissions, allow Microphone, then try again.'
+        : e.name === 'NotFoundError' ? 'No microphone found. You can type instead.'
+        : 'The microphone is busy or unavailable. Close other apps using it and try again, or type instead.';
+    }
+    opening = false;
+    showTalk();
+  }
+
+  // Moving level inside the button, so the guest can see they're being heard. Display only.
+  function showLevel(me){
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      me.ctx = new Ctx();
+      me.ctx.resume();
+      const analyser = me.ctx.createAnalyser();
       analyser.fftSize = 1024;
-      ctx.createMediaStreamSource(stream).connect(analyser);
-      return { stream, ctx, analyser, floor: 0.004 };
-    } catch (e) { ctx.close(); throw e; }
+      me.ctx.createMediaStreamSource(me.stream).connect(analyser);
+      const samples = new Uint8Array(analyser.fftSize);
+      me.timer = setInterval(() => {
+        analyser.getByteTimeDomainData(samples);
+        let sum = 0;
+        for (const v of samples) sum += (v - 128) * (v - 128);
+        const level = Math.sqrt(sum / samples.length) / 128;
+        me.peak = Math.max(me.peak, level);
+        talkLevel.style.width = Math.min(100, level * 600) + '%';
+      }, 80);
+    } catch (e) { /* the recording doesn't need it */ }
   }
 
-  function closeMic(){
-    stopListening();
-    if (!mic) return;
-    mic.stream.getTracks().forEach(t => t.stop());
-    mic.ctx.close().catch(() => {});
-    mic = null;
-  }
-
-  function stopListening(){
-    listening = false;
+  function endTalking(send){
     if (!turn) return;
-    const old = turn;
+    const me = turn;
     turn = null;
-    clearInterval(old.timer);
-    old.cancelled = true;
-    if (old.rec.state !== 'inactive') old.rec.stop();
+    clearInterval(me.timer);
+    clearTimeout(me.limit);
+    if (me.ctx) me.ctx.close().catch(() => {});
+    me.send = send;
+    if (send) setStatus('idle', 'One moment…');
+    showTalk();
+    if (me.rec.state !== 'inactive') me.rec.stop();
   }
 
-  // Records one guest turn: starts straight away so the first word isn't clipped, and ends
-  // about a second after they stop talking.
-  function listen(){
-    if (!inCall || listening || currentAudio) return;
-    if (!mic){ setStatus('idle', micProblem || 'Allow the mic to talk'); return; }
-    listening = true;
-    mic.ctx.resume();
-    const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(t => MediaRecorder.isTypeSupported(t));
-    const rec = new MediaRecorder(mic.stream, type ? { mimeType: type, audioBitsPerSecond: 32000 } : undefined);
-    const chunks = [];
-    const me = turn = { rec, timer: 0, cancelled: false };
-    const samples = new Float32Array(mic.analyser.fftSize);
-    const began = Date.now();
-    let loud = 0, spoke = false, lastVoice = began, peak = 0;
-
-    rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
-    rec.onstop = () => { if (!me.cancelled) heard(new Blob(chunks, { type: rec.mimeType || type || 'audio/webm' })); };
-    rec.start();
-    setStatus('listening', 'Listening…');
-
-    me.timer = setInterval(() => {
-      mic.analyser.getFloatTimeDomainData(samples);
-      let sum = 0;
-      for (const v of samples) sum += v * v;
-      const level = Math.sqrt(sum / samples.length);
-      peak = Math.max(peak, level);
-      // Room noise: follows quiet quickly, creeps up slowly so speech doesn't count as noise.
-      mic.floor = level < mic.floor ? mic.floor * 0.8 + level * 0.2 : mic.floor * 1.004;
-      const now = Date.now();
-      if (level > Math.max(0.008, mic.floor * 2.5)){
-        loud++;
-        lastVoice = now;
-        if (loud >= 3 && !spoke){ spoke = true; setStatus('listening', 'I can hear you…'); }
-      } else if (!spoke) loud = 0;
-
-      const done = spoke ? (now - lastVoice > 1000 || now - began > 20000) : now - began > 9000;
-      if (!done) return;
-      clearInterval(me.timer);
-      listening = false;
-      turn = null;
-      if (!spoke && peak < 0.003){ me.cancelled = true; rec.stop(); nothingHeard(); return; }
-      rec.stop();            // quiet voices are still sent; Deepgram decides if there are words
-    }, 50);
-  }
-
-  async function heard(blob){
-    if (!inCall) return;
+  async function sendTurn(blob, me){
     const ticket = speechTicket;
-    setStatus('idle', 'One moment…');
+    report('talk-end', `ms=${Date.now() - me.began} bytes=${blob.size} peak=${me.peak.toFixed(3)}`);
     let text = null;
     try {
       const r = await fetch('/api/stt?lang=' + encodeURIComponent(LANG), { method: 'POST', headers: { 'Content-Type': blob.type || 'audio/webm' }, body: blob });
       if (r.ok) text = (await r.json()).text;
     } catch (e) { /* handled below */ }
-    if (!inCall || ticket !== speechTicket) return;
-    if (text === null){ botSay(LANG === 'en-IN' ? "Sorry, the line's a bit weak. Could you say that again?" : t('fallback')); return; }
-    if (!text){ nothingHeard(); return; }
-    silentTurns = 0;
-    handleUserText(text);
+    if (ticket !== speechTicket || turn || opening) return;      // they've already moved on
+    if (text){ handleUserText(text); return; }
+    setStatus('idle', 'Ready');
+    talkHint.textContent = text === null
+      ? "That didn't go through. Check your internet and try again."
+      : "I couldn't hear any words. Hold the phone closer, speak, then tap End talking.";
   }
 
-  function nothingHeard(){
-    if (!inCall) return;
-    silentTurns++;
-    if (silentTurns === 2 && LANG === 'en-IN'){ botSay('Hello, are you still there? I can\'t hear you.'); return; }
-    if (silentTurns >= 5){ endCall(); return; }
-    listen();
-  }
+  talkBtn.addEventListener('click', () => { turn ? endTalking(true) : startTalking(); });
 
-  function startCall(){
-    inCall = true;
-    hangUpAfterReply = false;
-    micProblem = '';
-    silentTurns = 0;
+  function freshCall(){
+    callOver = false;
+    chat.innerHTML = '';
+    history.length = 0;
     state.guestName = null;
     state.stage = null;
     state.booking = {};
     state.complaintRoom = null;
-    chat.innerHTML = '';
-    history.length = 0;
-    micBtn.classList.add('active');
-    micBtn.title = 'Hang up';
-    micBtn.setAttribute('aria-label', 'Hang up');
-    openMic().then(m => {
-      if (!inCall){ m.stream.getTracks().forEach(t => t.stop()); m.ctx.close(); return; }
-      mic = m;
-      if (!currentAudio) listen();
-    }).catch(e => {
-      micProblem = e.name === 'NotAllowedError' ? 'Mic is blocked, allow it or type' : e.name === 'NotFoundError' ? 'No mic found, type instead' : "Mic isn't available, type instead";
-      if (inCall && !currentAudio) setStatus('idle', micProblem);
-    });
-    botSay(t('greet', { hotel: HOTEL }));
+    greetInChat();
   }
-
-  function endCall(){
-    inCall = false;
-    hangUpAfterReply = false;
-    closeMic();
-    stopSpeaking();
-    micBtn.classList.remove('active');
-    micBtn.title = 'Call the front desk';
-    micBtn.setAttribute('aria-label', 'Call the front desk');
-    setStatus('idle', 'Call ended');
+  function greetInChat(){
+    const hello = t('greet', { hotel: HOTEL });
+    addMessage('bot', hello);
   }
-
-  micBtn.addEventListener('click', () => { inCall ? endCall() : startCall(); });
 
   // ---------- Boot ----------
   setStatus('idle', 'Ready');
+  greetInChat();
 })();
 </script>
 </body>

@@ -26,6 +26,11 @@ export async function transcribe(audio, type, lang){
 export async function POST(req){
   const origin = req.headers.get('origin');
   if (!origin || new URL(origin).host !== req.headers.get('host')) return json(403, { error: 'Not allowed' });
+  const params = new URL(req.url).searchParams;
+  if (params.get('step')){
+    console.log('Call step:', params.get('step').slice(0, 30), (params.get('detail') || '').replace(/[\r\n]/g, ' ').slice(0, 160));
+    return new Response(null, { status: 204 });
+  }
   if (!process.env.DEEPGRAM_API_KEY) return json(501, { error: 'DEEPGRAM_API_KEY is not configured.' });
 
   const audio = await req.arrayBuffer();
@@ -33,7 +38,7 @@ export async function POST(req){
   const type = (req.headers.get('content-type') || 'audio/webm').split(';')[0];
   const started = Date.now();
   try {
-    const text = await transcribe(audio, type, new URL(req.url).searchParams.get('lang'));
+    const text = await transcribe(audio, type, params.get('lang'));
     console.log('Heard', audio.byteLength, 'bytes', type, text ? 'words' : 'nothing', Date.now() - started, 'ms');
     return json(200, { text });
   } catch (err){
