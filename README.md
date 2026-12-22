@@ -7,7 +7,7 @@ A voice receptionist ("Ava") for Indian hotels and resorts. Tap once to call the
 ## What it does
 
 - **Hands-free calls.** One connection stays open for the whole call. Turn detection, interruptions and hanging up on "bye" need no button presses.
-- **English, Hindi and Hinglish in one call.** Listening handles switching mid-sentence, and one Indian voice speaks all three.
+- **English, Hindi and Hinglish in one call.** Listening handles switching mid-sentence, and one Indian voice (Cartesia Sonic 3.6, run through Deepgram) speaks all three. The transcript stays in English letters.
 - **A language model runs the conversation.** It remembers the call, bargains politely without inventing discounts, and reads a booking back before confirming it.
 - **Typing works too,** during a call or without one.
 - **Six more Indian languages** for calls: Kannada, Tamil, Telugu, Marathi, Bengali and Gujarati. Malayalam and Punjabi use tap-to-talk with the browser's voice.
@@ -16,10 +16,11 @@ A voice receptionist ("Ava") for Indian hotels and resorts. Tap once to call the
 
 | Part | Where |
 |---|---|
-| Interface, microphone capture, audio playback, 3D voice orb | `index.html` |
+| Interface, microphone capture, audio playback | `index.html` |
 | Live call relay (WebSocket, page to server to Deepgram Voice Agent) | `api/call.mjs`, `api/_call.mjs` |
 | Who Ava is and what she knows | `api/_receptionist.mjs` |
-| Typed replies, speech for them, and tap-to-talk transcription | `api/chat.mjs`, `api/tts.js`, `api/stt.mjs` |
+| Typed replies and their speech | `api/chat.mjs`, `api/say.mjs`, `api/tts.js` |
+| Tap-to-talk transcription | `api/stt.mjs` |
 
 The Deepgram key stays on the server. A call that drops or passes five minutes reconnects with its history.
 
