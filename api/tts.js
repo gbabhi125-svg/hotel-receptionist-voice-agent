@@ -54,10 +54,12 @@ export default async function handler(req){
   if (!voice) return new Response(null, { status: 204 });   // no cloud voice for this language
 
   // expressivity nudges the delivery away from a flat, read-aloud register toward something
-  // closer to how a person actually talks at a front desk: warmer on greetings and apologies,
-  // still even-keeled on plain facts like rates or Wi-Fi. 0.6 is a light touch, not a dramatic
-  // reading. Early Access languages and some voices don't support every param combination, so
-  // this is attempted first and silently retried plain if Deepgram rejects it.
+  // closer to how a person actually talks at a front desk. It only accepts whole numbers from
+  // -2 (calm) to 2 (animated) — a decimal like 0.6 is rejected outright with
+  // EXPRESSIVITY_INCREMENT_INVALID, which is what silently happened before and meant this
+  // setting was never actually applied. 1 is a noticeable but not over-the-top lift. Some
+  // voices/languages still don't support it, so it's attempted first and retried plain if
+  // Deepgram rejects it.
   async function callDeepgram(extraParams){
     const qs = new URLSearchParams({ model: voice, encoding: 'mp3', bit_rate: '48000', ...extraParams });
     return fetch(`https://api.deepgram.com/v2/speak?${qs}`, {
@@ -69,7 +71,7 @@ export default async function handler(req){
 
   let upstream;
   try {
-    upstream = await callDeepgram({ expressivity: '0.6' });
+    upstream = await callDeepgram({ expressivity: '1' });
     if (!upstream.ok){
       // Likely an unsupported param for this voice/language, not a real outage. Try again
       // without the extras rather than falling all the way back to the browser voice.
