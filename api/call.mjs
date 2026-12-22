@@ -7,6 +7,10 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { callSettings } from './_call.mjs';
 import { speakProvider } from './_voices.js';
 
+// The guest is done: a goodbye or thanks anywhere, or just "no" to "anything else?".
+const DONE = /\b(bye|goodbye|good ?night|thanks|thank you|that'?s (all|it)|nothing else|hang up|dhanyavaad|shukriya|alvida)\b|बाय|धन्यवाद|शुक्रिया|अलविदा|थैंक|बस इतना/i;
+const NO = /^(no|nope|nahi|nahin|नहीं|जी नहीं|नहीं जी|बस)[\s.,!।]*$/i;
+
 export const maxDuration = 300;
 const LIMIT_MS = 285000;          // the page reconnects with the history if a call runs longer
 
@@ -21,7 +25,7 @@ const wss = new WebSocketServer({
 });
 
 wss.on('connection', (guest) => {
-  let agent = null, ready = false;
+  let agent = null, ready = false, lastHeard = '';
   const began = Date.now();
   const say = (m) => { if (guest.readyState === 1) guest.send(JSON.stringify(m)); };
   const close = (why) => {
@@ -50,7 +54,7 @@ wss.on('connection', (guest) => {
     const messages = (Array.isArray(start.messages) ? start.messages : [])
       .filter(h => h && (h.role === 'user' || h.role === 'assistant') && typeof h.content === 'string' && h.content.trim())
       .slice(-30).map(h => ({ role: h.role, content: h.content.slice(0, 600) }));
-    const settings = callSettings({ model: start.model, hotel: start.hotel, type: start.property, lang: start.lang, voice: start.voice, greeting: String(start.greeting || '').slice(0, 300) || undefined, messages });
+    const settings = callSettings({ hotel: start.hotel, type: start.property, lang: start.lang, voice: start.voice, greeting: String(start.greeting || '').slice(0, 300) || undefined, messages });
     agent = new WebSocket('wss://agent.deepgram.com/v1/agent/converse', { headers: { Authorization: `Token ${process.env.DEEPGRAM_API_KEY}` } });
     agent.on('message', (data, binary) => {
       if (guest.readyState !== 1) return;
@@ -60,9 +64,16 @@ wss.on('connection', (guest) => {
       try { m = JSON.parse(text); } catch (e) { return; }
       if (m.type === 'Welcome') agent.send(JSON.stringify(settings));
       else if (m.type === 'SettingsApplied'){ ready = true; say({ type: 'Ready' }); }
-      else if (m.type === 'FunctionCallRequest'){ if ((m.functions || []).some(f => f.name === 'end_call')) say({ type: 'HangUp' }); }
+      else if (m.type === 'FunctionCallRequest'){
+        for (const f of m.functions || []){
+          if (f.name !== 'end_call') continue;
+          if (DONE.test(lastHeard) || NO.test(lastHeard.trim())) say({ type: 'HangUp' });
+          else agent.send(JSON.stringify({ type: 'FunctionCallResponse', id: f.id, name: f.name, content: "Not hung up. The guest hasn't said goodbye yet, so ask if they need anything else." }));
+        }
+      }
       else if (m.type === 'Error' || m.type === 'Warning'){ console.error('Call', m.type, m.code, m.description); if (m.type === 'Error'){ say({ type: 'Failed', reason: m.code }); close('error'); } }
-      else if (['ConversationText', 'UserStartedSpeaking', 'AgentThinking', 'AgentAudioDone', 'InjectionRefused'].includes(m.type)) guest.send(text);
+      if (m.type === 'ConversationText' && m.role === 'user') lastHeard = String(m.content || '');
+      if (['ConversationText', 'UserStartedSpeaking', 'AgentThinking', 'AgentAudioDone', 'InjectionRefused'].includes(m.type)) guest.send(text);
     });
     agent.on('close', () => close('agent closed'));
     agent.on('error', (e) => { console.error('Call connection failed', e.message); say({ type: 'Failed', reason: 'connect' }); close('agent error'); });
