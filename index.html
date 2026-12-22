@@ -1438,6 +1438,15 @@
   const talkHint = document.getElementById('talkHint');
   const micHelp = document.getElementById('micHelp');
   const HINT = talkHint.textContent;
+  let helpTimer = 0;
+  // Shows the steps, then gets out of the way of the chat. Opened by hand, it stays until tapped.
+  function showMicHelp(ms){
+    clearTimeout(helpTimer);
+    micHelp.hidden = false;
+    if (ms) helpTimer = setTimeout(() => { micHelp.hidden = true; chat.scrollTop = chat.scrollHeight; }, ms);
+  }
+  micHelp.addEventListener('click', () => { clearTimeout(helpTimer); micHelp.hidden = true; });
+  talkHint.addEventListener('click', () => { if (talkHint.textContent.startsWith('Microphone is blocked')) showMicHelp(0); });
   let turn = null;           // { stream, rec, ctx, timer } while the guest is talking
   let opening = false;
 
@@ -1453,6 +1462,7 @@
     stopSpeaking();                       // tapping while Ava talks cuts in, as you would in person
     setStatus('idle', 'Ready');
     talkHint.textContent = HINT;
+    clearTimeout(helpTimer);
     micHelp.hidden = true;
     opening = true;
     showTalk();
@@ -1479,8 +1489,8 @@
     } catch (e) {
       if (stream) stream.getTracks().forEach(t => t.stop());
       report('mic-failed', `${e.name} ${e.message} | ${navigator.userAgent}`);
-      micHelp.hidden = e.name !== 'NotAllowedError';
-      talkHint.textContent = e.name === 'NotAllowedError' ? 'You can also type, or use the mic on your keyboard.'
+      if (e.name === 'NotAllowedError') showMicHelp(3000);
+      talkHint.textContent = e.name === 'NotAllowedError' ? 'Microphone is blocked. Tap here to see the steps again.'
         : e.name === 'NotFoundError' ? 'No microphone found. You can type instead.'
         : 'The microphone is busy or unavailable. Close other apps using it and try again, or type instead.';
     }
