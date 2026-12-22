@@ -687,60 +687,65 @@
       return;
     }
 
-    const audio = new Audio();
-    audio.preload = 'auto';
-    currentAudio = audio;
+    // One answer flipping to the flat browser voice because of a single slow or dropped
+    // request, while every other answer uses the cloud voice, is exactly what sounds broken,
+    // a guest hears the voice change mid-conversation for no reason they can see. So a single
+    // bad attempt gets one quick, silent retry on a fresh request before we give up on the
+    // cloud voice for that reply; only if both attempts fail does it fall back and count
+    // toward benching the cloud voice for the rest of the session.
+    const attempt = (isRetry) => new Promise((resolve) => {
+      const audio = new Audio();
+      audio.preload = 'auto';
+      currentAudio = audio;
+      let settled = false;
 
-    let settled = false;
-    const fallBackToBrowser = (reason) => {
-      if (settled || ticket !== speechTicket) return;
-      settled = true;
-      clearTimeout(timer);
-      try { audio.pause(); } catch (e) {}
-      audio.onplaying = audio.onended = audio.onerror = null;
-      if (currentAudio === audio) currentAudio = null;
-      // Only a genuine, repeated failure (the request itself erroring, not merely running
-      // slow once) ever benches the cloud voice for the rest of the session. A timeout used
-      // to count the same as a hard error, so two answers that were simply slow to start
-      // (very normal right after the page loads, while the function is cold) would silently
-      // and permanently lock the agent into the flat browser voice with no way back,
-      // regardless of anything fixed server-side. That's no longer the case: a timeout just
-      // falls back for that one reply and tries the cloud voice again next time.
-      if (reason === 'error'){
-        cloudFailures[LANG] = (cloudFailures[LANG] || 0) + 1;
-        if (cloudFailures[LANG] >= 4) cloudVoiceStatus[LANG] = 'unavailable';
-      }
-      speakWithBrowserVoice(text, ticket);
-    };
+      const fail = (reason) => {
+        if (settled || ticket !== speechTicket) { resolve(false); return; }
+        settled = true;
+        clearTimeout(timer);
+        try { audio.pause(); } catch (e) {}
+        audio.onplaying = audio.onended = audio.onerror = null;
+        if (currentAudio === audio) currentAudio = null;
+        if (isRetry && reason === 'error'){
+          cloudFailures[LANG] = (cloudFailures[LANG] || 0) + 1;
+          if (cloudFailures[LANG] >= 4) cloudVoiceStatus[LANG] = 'unavailable';
+        }
+        resolve(false);
+      };
 
-    // Never leave the guest waiting on the network for too long. Generous enough to cover a
-    // cold serverless function plus a slow connection, short enough that a genuinely broken
-    // call still gets a voice within a few seconds.
-    const timer = setTimeout(() => fallBackToBrowser('timeout'), 6000);
+      // Once a language is known to work, give it more room, most delays by then are just an
+      // ordinary slow moment, not a cold start, and are worth waiting out rather than
+      // switching voices over.
+      const timeoutMs = isRetry ? 4500 : (cloudVoiceStatus[LANG] === 'ok' ? 8000 : 6000);
+      const timer = setTimeout(() => fail('timeout'), timeoutMs);
 
-    audio.onplaying = () => {
-      if (ticket !== speechTicket) return;
-      settled = true;
-      clearTimeout(timer);
-      cloudVoiceStatus[LANG] = 'ok';
-      cloudFailures[LANG] = 0;
-      setStatus('speaking', 'Speaking…');
-    };
-    audio.onended = () => {
-      clearTimeout(timer);
-      if (currentAudio === audio) currentAudio = null;
-      if (ticket === speechTicket) setStatus('idle', 'Ready');
-    };
-    audio.onerror = () => fallBackToBrowser('error');   // covers 204, 502 and any bad clip
+      audio.onplaying = () => {
+        if (ticket !== speechTicket) { resolve(false); return; }
+        settled = true;
+        clearTimeout(timer);
+        cloudVoiceStatus[LANG] = 'ok';
+        cloudFailures[LANG] = 0;
+        setStatus('speaking', 'Speaking…');
+        resolve(true);
+      };
+      audio.onended = () => {
+        clearTimeout(timer);
+        if (currentAudio === audio) currentAudio = null;
+        if (ticket === speechTicket) setStatus('idle', 'Ready');
+      };
+      audio.onerror = () => fail('error');   // covers 204, 502 and any bad clip
 
-    setStatus('idle', 'Thinking…');
-    audio.src = '/api/tts?lang=' + encodeURIComponent(LANG) + '&text=' + encodeURIComponent(text);
-    try {
-      await audio.play();
-    } catch (e){
-      if (e && e.name === 'AbortError') return;   // we stopped it on purpose
-      fallBackToBrowser();
-    }
+      setStatus('idle', 'Thinking…');
+      audio.src = '/api/tts?lang=' + encodeURIComponent(LANG) + '&text=' + encodeURIComponent(text)
+        + (isRetry ? '&retry=1' : '');   // cache-bust so a flaky edge isn't served twice
+      audio.play().catch(() => fail('error'));
+    });
+
+    const firstTry = await attempt(false);
+    if (firstTry || ticket !== speechTicket) return;
+    const retryOk = await attempt(true);
+    if (retryOk || ticket !== speechTicket) return;
+    speakWithBrowserVoice(text, ticket);
   }
 
   function setStatus(mode, label){
