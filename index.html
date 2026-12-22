@@ -111,6 +111,7 @@
   .settings.collapsed{ display:none; }
   .settings label{font-size:11.5px;color:var(--muted); display:block; margin-bottom:4px;}
   .settings .field{display:flex; flex-direction:column;}
+  .settings .field[hidden]{display:none;}
   .settings input[type="text"], .settings select{
     padding:9px 12px;
     border-radius:12px;
@@ -306,7 +307,7 @@
 
   <div class="settings-toggle" id="settingsToggle">
     <span class="arrow">▶</span>
-    <span id="settingsToggleLabel">Demo settings (property name, language)</span>
+    <span id="settingsToggleLabel">Demo settings (property name, language, voice)</span>
   </div>
 
   <div class="settings collapsed" id="settingsPanel">
@@ -324,7 +325,7 @@
     <div class="field">
       <label for="langSelect">Language</label>
       <select id="langSelect">
-        <option value="en-IN">English</option>
+        <option value="en-IN">English + Hindi</option>
         <option value="hi-IN">Hindi</option>
         <option value="kn-IN">Kannada</option>
         <option value="ta-IN">Tamil</option>
@@ -336,8 +337,17 @@
         <option value="pa-IN">Punjabi</option>
       </select>
     </div>
-    <button id="applySettings">Update</button>
     <div class="field">
+      <label for="avaVoice">Ava's voice</label>
+      <select id="avaVoice">
+        <option value="pallavi">Pallavi</option>
+        <option value="shreya">Shreya</option>
+        <option value="ritu">Ritu</option>
+        <option value="anjali">Anjali</option>
+      </select>
+    </div>
+    <button id="applySettings">Update</button>
+    <div class="field" hidden>
       <label for="voiceSelect">Backup voice (Malayalam, Punjabi)</label>
       <select id="voiceSelect"><option value="">Loading voices…</option></select>
     </div>
@@ -357,7 +367,7 @@
     </ol>
     <span>No Microphone option there? Open phone Settings, Apps, Chrome, Permissions, Microphone, and choose Allow.</span>
   </div>
-  <button type="button" class="talk" id="talkBtn"><span id="talkLevel"></span><b id="talkText">🎤 Start talking</b></button>
+  <button type="button" class="talk" id="talkBtn"><span id="talkLevel"></span><b id="talkText">📞 Call the front desk</b></button>
   <div class="controls">
     <div class="text-input">
       <input id="textInput" type="text" placeholder="Or type here…" autocomplete="off">
@@ -365,7 +375,7 @@
     </div>
     <button class="mute-btn" id="muteBtn" title="Toggle voice reply">🔊</button>
   </div>
-  <div class="hint" id="talkHint">Tap Start talking, say what you need, then tap End talking.</div>
+  <div class="hint" id="talkHint">Tap once and just talk, in English or Hindi. No need to tap again.</div>
 </div>
 
 <script>
@@ -384,6 +394,7 @@
   const brandSubtitle = document.getElementById('brandSubtitle');
   const voiceSelect = document.getElementById('voiceSelect');
   const langSelect = document.getElementById('langSelect');
+  const avaVoice = document.getElementById('avaVoice');
   const settingsToggle = document.getElementById('settingsToggle');
   const settingsPanel = document.getElementById('settingsPanel');
   const settingsToggleLabel = document.getElementById('settingsToggleLabel');
@@ -395,7 +406,7 @@
     settingsToggle.classList.toggle('open', nowOpen);
     settingsToggleLabel.textContent = nowOpen
       ? 'Hide demo settings'
-      : 'Demo settings (property name, language)';
+      : 'Demo settings (property name, language, voice)';
   });
 
   let muted = false;
@@ -417,6 +428,8 @@
   // ---------- Translations for the core conversation (FAQ answers stay in English) ----------
   const TRANSLATIONS = {
     'en-IN': {
+      callGreet: "नमस्ते, {hotel}, this is Ava. How can I help you?",
+      callBack: "Hi, yes, go ahead.",
       greet: "Good day, thanks for calling {hotel}. This is Ava at the front desk, how can I help?",
       greetReply: "Hello{name}! This is Ava at {hotel}. What can I do for you?",
       thanks: "You're welcome! Anything else?",
@@ -701,9 +714,14 @@
   });
 
   langSelect.addEventListener('change', () => {
+    if (call) endCall();
+    endTalking(false);
     stopSpeaking();                 // don't leave the old language mid-sentence
     setStatus('idle', 'Ready');
     LANG = langSelect.value;
+    freshCall();
+    showTalk();
+    talkHint.textContent = canCall() ? HINT : 'Tap to start talking, tap again when you finish.';
     selectedVoiceURI = null;
     populateVoiceList();
   });
@@ -812,7 +830,7 @@
   // Answers prepared in advance, by spoken text.
   const ready = new Map();
   function playReady(text, ticket){
-    const buf = ready.get(LANG + text);
+    const buf = ready.get(LANG + avaVoice.value + text);
     if (!buf || !actx || actx.state !== 'running') return false;
     currentAudio = live;
     const at = actx.currentTime + 0.02;
@@ -852,7 +870,7 @@
       if (!begun){ begun = true; clearTimeout(slow); started(ticket, 'live'); }
     };
     try {
-      const r = await fetch('/api/tts?fmt=pcm&lang=' + encodeURIComponent(LANG) + '&text=' + encodeURIComponent(toSpeech(text)), { signal: abort.signal });
+      const r = await fetch('/api/tts?fmt=pcm&voice=' + avaVoice.value + '&lang=' + encodeURIComponent(LANG) + '&text=' + encodeURIComponent(toSpeech(text)), { signal: abort.signal });
       if (!r.ok || !r.body) throw new Error('status ' + r.status);
       const reader = r.body.getReader();
       for (;;){
@@ -912,7 +930,7 @@
         else finish('error');
       };
       setStatus('idle', 'One moment…');
-      player.src = '/api/tts?lang=' + encodeURIComponent(LANG) + '&text=' + encodeURIComponent(toSpeech(text)) + (n ? '&retry=1' : '');
+      player.src = '/api/tts?voice=' + avaVoice.value + '&lang=' + encodeURIComponent(LANG) + '&text=' + encodeURIComponent(toSpeech(text)) + (n ? '&retry=1' : '');
       player.play().catch((e) => finish(e && e.name === 'NotAllowedError' ? 'blocked' : 'error'));
     });
 
@@ -986,6 +1004,7 @@
 
   // ---------- Settings ----------
   applySettings.addEventListener('click', () => {
+    if (call) endCall();
     HOTEL = hotelNameInput.value.trim() || "our hotel";
     TYPE = propertyType.value;
     prepareAnswers();
@@ -1245,6 +1264,7 @@
   function handleUserText(raw){
     const text = raw.trim();
     if (!text) return;
+    if (call && call.ready){ call.say(text); return; }
     endTalking(false);
     stopSpeaking();   // a new question cuts the previous answer off straight away
     if (callOver) freshCall();
@@ -1292,13 +1312,14 @@
   // Fetched one at a time after the page has settled; about 250 KB in all, then cached.
   async function prepareAnswers(){
     if (LANG !== 'en-IN' || !window.OfflineAudioContext) return;
-    const decoder = new OfflineAudioContext(1, 1, 24000);
+    const decoder = new OfflineAudioContext(1, 1, 24000), voice = avaVoice.value;
     for (const q of Object.keys(QUICK_ANSWERS)){
       const text = QUICK_ANSWERS[q]();
-      if (ready.has('en-IN' + text)) continue;
+      if (voice !== avaVoice.value) return;       // changed meanwhile
+      if (ready.has('en-IN' + voice + text)) continue;
       try {
-        const r = await fetch('/api/tts?keep=1&lang=en-IN&text=' + encodeURIComponent(toSpeech(text)));
-        if (r.status === 200) ready.set('en-IN' + text, await decoder.decodeAudioData(await r.arrayBuffer()));
+        const r = await fetch('/api/tts?keep=1&voice=' + voice + '&lang=en-IN&text=' + encodeURIComponent(toSpeech(text)));
+        if (r.status === 200) ready.set('en-IN' + voice + text, await decoder.decodeAudioData(await r.arrayBuffer()));
       } catch (e) { return; }
     }
   }
@@ -1560,6 +1581,7 @@
     muted = !muted;
     muteBtn.textContent = muted ? '🔇' : '🔊';
     muteBtn.classList.toggle('off', muted);
+    if (call && call.out) call.out.gain.value = muted ? 0 : 1;
     if (muted) { const talking = !!currentAudio; stopSpeaking(); if (talking) afterSpeech(speechTicket); }
   });
 
@@ -1607,9 +1629,10 @@
   let opening = false;
 
   function showTalk(){
+    if (call) return;
     talkBtn.classList.toggle('on', !!turn);
     talkBtn.disabled = opening;
-    talkText.textContent = opening ? 'Opening the microphone…' : turn ? '⏹ End talking' : '🎤 Start talking';
+    talkText.textContent = opening ? 'Opening the microphone…' : turn ? '⏹ End talking' : canCall() ? '📞 Call the front desk' : '🎤 Start talking';
     if (!turn) talkLevel.style.width = '0';
   }
 
@@ -1704,7 +1727,232 @@
       : "I couldn't hear any words. Hold the phone closer, speak, then tap End talking.";
   }
 
-  talkBtn.addEventListener('click', () => { turn ? endTalking(true) : startTalking(); });
+  // ---------- The live call ----------
+  // One tap opens the line and it stays open: the guest talks whenever they like, Ava answers
+  // when they pause, and stops when they cut in. Another tap, or saying bye, ends it.
+  // Malayalam and Punjabi have no voice for this, so they keep the tap-to-talk button.
+  let call = null;
+  function canCall(){ return CLOUD_LANGS.has(LANG) && !!window.AudioWorkletNode && !!window.WebSocket; }
+
+  const MIC_CODE = `registerProcessor('mic', class extends AudioWorkletProcessor {
+    constructor(){ super(); this.step = sampleRate / 16000; this.pos = 0; this.sum = 0; this.n = 0; this.out = new Int16Array(800); this.i = 0; this.pow = 0; }
+    process(inputs){
+      const ch = inputs[0][0];
+      if (ch) for (let k = 0; k < ch.length; k++){
+        this.sum += ch[k]; this.n++; this.pos++;
+        if (this.pos >= this.step){
+          this.pos -= this.step;
+          const v = Math.max(-1, Math.min(1, this.sum / this.n));
+          this.sum = 0; this.n = 0; this.pow += v * v;
+          this.out[this.i++] = v * 32767;
+          if (this.i === 800){ this.port.postMessage({ pcm: this.out, level: Math.sqrt(this.pow / 800) }); this.out = new Int16Array(800); this.i = 0; this.pow = 0; }
+        }
+      }
+      return true;
+    }
+  });`;
+
+  async function startCall(){
+    endTalking(false);
+    stopSpeaking();
+    unlockAudio();
+    clearTimeout(helpTimer);
+    micHelp.hidden = true;
+    const me = call = { ready: false, over: false, hangUp: false, playEnd: 0, sources: [], bubble: null, tries: 0, quietSince: Date.now(), began: Date.now(), heard: 0 };
+    const live = () => call === me && !me.over;
+    talkBtn.classList.add('on');
+    talkText.textContent = 'Connecting…';
+    setStatus('idle', 'Connecting…');
+    talkHint.textContent = 'Allow the microphone if your phone asks.';
+
+    me.end = (why, note) => {
+      if (me.over) return;
+      me.over = true;
+      clearInterval(me.clock);
+      me.hush();
+      if (me.ws) try { me.ws.close(); } catch (e) {}
+      if (me.node) me.node.port.onmessage = null;
+      if (me.source) me.source.disconnect();
+      if (me.stream) me.stream.getTracks().forEach(t => t.stop());
+      if (call === me) call = null;
+      report('call-end', `${why} after ${Math.round((Date.now() - me.began) / 1000)}s, guest turns ${me.heard}`);
+      setStatus('idle', 'Call ended');
+      talkHint.textContent = note || HINT;
+      showTalk();
+    };
+    me.hush = () => { me.sources.forEach(n => { try { n.stop(); } catch (e) {} }); me.sources = []; me.playEnd = 0; };
+    me.say = (text) => {
+      me.hush();
+      me.quietSince = Date.now();
+      me.pending = text; me.tries = 0;
+      me.ws.send(JSON.stringify({ type: 'Say', text }));
+    };
+
+    // Microphone first, inside the tap, so the browser asks for permission right away.
+    try {
+      if (!navigator.mediaDevices) throw new Error('unsupported');
+      me.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      if (!live()){ me.stream.getTracks().forEach(t => t.stop()); return; }
+      await actx.resume();
+      if (!startCall.loaded){
+        const url = URL.createObjectURL(new Blob([MIC_CODE], { type: 'application/javascript' }));
+        await actx.audioWorklet.addModule(url);
+        startCall.loaded = true;
+      }
+      if (!live()){ me.stream.getTracks().forEach(t => t.stop()); return; }
+      me.out = actx.createGain();
+      me.out.gain.value = muted ? 0 : 1;
+      me.out.connect(actx.destination);
+      me.source = actx.createMediaStreamSource(me.stream);
+      me.node = new AudioWorkletNode(actx, 'mic', { numberOfOutputs: 0 });
+      me.source.connect(me.node);
+      const track = me.stream.getAudioTracks()[0];
+      report('call-mic', `${track.label} muted=${track.muted} rate=${actx.sampleRate} ${actx.state}`);
+      track.onended = () => me.end('mic lost', 'The microphone was disconnected. Tap to call again.');
+    } catch (e) {
+      report('mic-failed', `${e.name} ${e.message} | ${navigator.userAgent}`);
+      if (!live()) return;
+      const blocked = e.name === 'NotAllowedError';
+      me.end('no mic', blocked ? 'Microphone is blocked. Tap here to see the steps again.' : e.name === 'NotFoundError' ? 'No microphone found. You can type instead.' : 'The microphone is busy or unavailable. Close other apps using it, or type instead.');
+      if (blocked) showMicHelp(3000);
+      return;
+    }
+
+    const quiet = new Int16Array(800);
+    me.node.port.onmessage = ({ data }) => {
+      if (!me.ready || me.ws.readyState !== 1) return;
+      const talking = me.playEnd > actx.currentTime;
+      // While Ava talks, faint sound is most likely her own voice from the speaker, so only a
+      // proper voice gets through to interrupt her.
+      me.ws.send((talking && data.level < 0.02 ? quiet : data.pcm).buffer);
+      if (!talking) talkLevel.style.width = Math.min(100, data.level * 500) + '%';
+    };
+
+    me.clock = setInterval(() => {
+      if (!me.ready) return;
+      const talking = me.playEnd > actx.currentTime;
+      if (talking){ me.quietSince = Date.now(); talkLevel.style.width = '0'; }
+      const label = talking ? 'Speaking…' : me.thinking ? 'Thinking…' : 'Listening…';
+      if (statusText.textContent !== label) setStatus(talking ? 'speaking' : me.thinking ? 'idle' : 'listening', label);
+      const hint = talking ? 'Ava is speaking. You can cut in any time.' : 'Your turn, just talk. English या हिंदी.';
+      if (talkHint.textContent !== hint) talkHint.textContent = hint;
+      if (me.hangUp && !talking && me.audioDone && Date.now() - me.hangUp > 400) me.end('bye');
+      else if (me.hangUp && !talking && Date.now() - me.hangUp > 6000) me.end('bye');
+      else if (Date.now() - me.quietSince > 60000) me.end('silence', 'Call ended because nobody was talking. Tap to call again.');
+    }, 150);
+
+    if (callOver || !history.some(m => m.role === 'user')){
+      callOver = false;
+      chat.innerHTML = '';
+      history.length = 0;
+    }
+    connect(false);
+
+    function connect(again){
+      const fresh = !history.length;
+      // A question cut off by a dropped line gets asked again for the guest.
+      const unanswered = again && !fresh && history[history.length - 1].role === 'user' ? history[history.length - 1].content : '';
+      const ws = me.ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/call');
+      ws.binaryType = 'arraybuffer';
+      me.ready = false;
+      let renewed = false;
+      const slow = setTimeout(() => { if (live() && !me.ready) me.end('slow connect', "Couldn't connect. Check your internet and tap again."); }, 12000);
+      ws.onopen = () => ws.send(JSON.stringify({
+        type: 'Start', hotel: HOTEL, property: TYPE, lang: LANG, voice: avaVoice.value, messages: (unanswered ? history.slice(0, -1) : history).slice(-30),
+        greeting: again ? '' : fresh ? t('callGreet', { hotel: HOTEL }) : t('callBack')
+      }));
+      ws.onmessage = ({ data }) => {
+        if (!live() || me.ws !== ws) return;
+        if (typeof data !== 'string'){ hear(data); return; }
+        const m = JSON.parse(data);
+        if (m.type === 'Ready'){
+          clearTimeout(slow);
+          me.ready = true;
+          me.quietSince = Date.now();
+          talkText.textContent = '⏹ End call';
+          report('call-ready', `${Date.now() - me.began}ms`);
+          if (unanswered){ me.already = unanswered; me.say(unanswered); }
+        } else if (m.type === 'UserStartedSpeaking'){
+          me.hush();
+          me.quietSince = Date.now();
+          me.hangUp = 0;
+        } else if (m.type === 'ConversationText') showWords(m);
+        else if (m.type === 'AgentAudioDone') me.audioDone = true;
+        else if (m.type === 'HangUp') me.hangUp = Date.now();
+        else if (m.type === 'InjectionRefused'){
+          if (me.pending && me.tries++ < 6) setTimeout(() => { if (live() && me.pending) ws.send(JSON.stringify({ type: 'Say', text: me.pending })); }, 500);
+        } else if (m.type === 'Renew') renewed = true;
+        else if (m.type === 'Failed'){ clearTimeout(slow); report('call-failed', m.reason); me.end('failed', "The call didn't go through. Please tap to try again."); }
+      };
+      ws.onclose = () => {
+        clearTimeout(slow);
+        if (!live() || me.ws !== ws) return;
+        if (renewed || (me.ready && me.drops !== 1)){ if (!renewed) me.drops = 1; report('call-reconnect', renewed ? 'renew' : 'dropped'); connect(true); return; }
+        me.end('dropped', 'The line dropped. Please tap to call again.');
+      };
+    }
+
+    function hear(data){
+      const pcm = new Int16Array(data, 0, data.byteLength >> 1);
+      if (!pcm.length) return;
+      const buf = actx.createBuffer(1, pcm.length, 24000), out = buf.getChannelData(0);
+      for (let i = 0; i < pcm.length; i++) out[i] = pcm[i] / 32768;
+      if (me.playEnd < actx.currentTime + 0.02) me.playEnd = actx.currentTime + 0.12;      // small cushion for mobile data
+      const n = actx.createBufferSource();
+      n.buffer = buf;
+      n.connect(me.out);
+      n.start(me.playEnd);
+      n.onended = () => { me.sources = me.sources.filter(x => x !== n); };
+      me.sources.push(n);
+      me.playEnd += buf.duration;
+      me.thinking = false;
+      me.audioDone = false;
+    }
+
+    // Ava's words arrive a sentence at a time and belong in one bubble.
+    function showWords(m){
+      const text = (m.content || '').trim();
+      if (!text) return;
+      if (m.role === 'user'){
+        me.pending = null;
+        if (me.already){ const same = me.already === text; me.already = ''; if (same){ me.thinking = true; me.audioDone = false; return; } }
+        me.heard++;
+        me.bubble = null;
+        me.thinking = true;
+        me.audioDone = false;
+        me.saidBye = /\b(bye|goodbye|good night)\b|बाय|अलविदा/i.test(text);
+        addMessage('user', text);
+        history.push({ role: 'user', content: text });
+        return;
+      }
+      me.thinking = false;
+      if (me.bubble){
+        me.bubble.textContent += ' ' + text;
+        history[history.length - 1].content += ' ' + text;
+        chat.scrollTop = chat.scrollHeight;
+      } else {
+        addMessage('bot', text);
+        me.bubble = chat.lastElementChild.lastElementChild;
+        history.push({ role: 'assistant', content: text });
+      }
+      if (me.saidBye && !me.hangUp) me.hangUp = Date.now();       // in case the model forgets to hang up
+    }
+  }
+
+  function endCall(){ if (call){ callOver = true; call.end('guest hung up'); } }
+  window.addEventListener('pagehide', () => { if (call) call.end('page closed'); });
+
+  talkBtn.addEventListener('click', () => {
+    if (call) endCall();
+    else if (turn) endTalking(true);
+    else if (canCall()) startCall();
+    else startTalking();
+  });
+  avaVoice.addEventListener('change', () => {
+    if (call) endCall();
+    prepareAnswers();
+    if (!muted){ unlockAudio(); askedAt.t = Date.now(); speak('नमस्ते, मैं Ava हूँ। How can I help you today?'); }
+  });
 
   function freshCall(){
     callOver = false;
@@ -1717,7 +1965,7 @@
     greetInChat();
   }
   function greetInChat(){
-    const hello = t('greet', { hotel: HOTEL });
+    const hello = t(canCall() && LANG === 'en-IN' ? 'callGreet' : 'greet', { hotel: HOTEL });
     addMessage('bot', hello);
   }
 
