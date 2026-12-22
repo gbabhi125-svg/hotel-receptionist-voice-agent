@@ -1,21 +1,37 @@
-export const maxDuration = 60;
-const A = { Authorization: 'Token ' + process.env.DEEPGRAM_API_KEY };
-const T = {
-  en: "Sure, the Deluxe Room is four thousand five hundred rupees a night, and breakfast is included. Which dates are you looking at?",
-  mix: "हाँ जी, Deluxe Room चार हज़ार पाँच सौ रुपये per night है, और breakfast included है। आपको किस date के लिए booking चाहिए?",
-  hi: "जी नमस्ते, चेक-इन दोपहर बारह बजे से है। आप कितने बजे पहुँचेंगे?"
+import { WebSocket } from 'ws';
+export const maxDuration = 120;
+const CALLS = {
+  hi: ["नमस्ते, room का rate क्या है?", "थोड़ा कम कीजिए ना, तीन रात रुकना है।", "ठीक है, twenty-fourth से चाहिए, दो लोग हैं, Deluxe Room.", "मेरा नाम राहुल है, number है नौ आठ सात छह पाँच शून्य एक दो तीन चार.", "हाँ जी, book कर दीजिए।", "ठीक है, धन्यवाद, bye."],
+  en: ["Hi, do you have a swimming pool?", "And what is the price for the cheapest room?", "Another hotel is giving me three thousand only.", "Accha, breakfast kitne baje milta hai?", "Okay thanks, bye."]
 };
-async function one(model, k){
-  const r = await fetch('https://api.deepgram.com/v2/speak?' + new URLSearchParams({ model, encoding: 'mp3', bit_rate: '48000' }), { method: 'POST', headers: { ...A, 'Content-Type': 'application/json' }, body: JSON.stringify({ text: T[k] }) });
-  if (!r.ok) return `${model} ${k} TTS ${r.status} ${(await r.text()).slice(0, 150)}`;
-  const audio = await r.arrayBuffer();
-  const s = await fetch('https://api.deepgram.com/v1/listen?' + new URLSearchParams({ model: 'nova-3', language: k === 'en' ? 'en-IN' : k === 'hi' ? 'hi' : 'multi' }), { method: 'POST', headers: { ...A, 'Content-Type': 'audio/mpeg' }, body: audio });
-  const d = await s.json(); const a = d.results?.channels[0].alternatives[0];
-  return `${model} ${k} ${(audio.byteLength / 6000).toFixed(1)}s conf=${a?.confidence?.toFixed(3)} | ${a?.transcript}`;
-}
-export async function GET(){
-  const jobs = [];
-  for (const v of ['anjali', 'divya', 'shreya', 'pallavi', 'ritu', 'jyoti']) for (const k of Object.keys(T)) jobs.push(one(`flux-${v}-hi`, k));
-  for (const v of ['priya', 'meena']) for (const k of ['en', 'mix']) jobs.push(one(`flux-${v}-en`, k));
-  return new Response((await Promise.all(jobs)).join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+export async function GET(req){
+  const u = new URL(req.url).searchParams, host = 'hotel-receptionist-voice-agent.vercel.app', out = [], t0 = Date.now();
+  const log = (x) => out.push(((Date.now() - t0) / 1000).toFixed(1) + '  ' + x);
+  const lines = [];
+  for (const text of CALLS[u.get('c') || 'hi']){
+    const r = await fetch('https://api.deepgram.com/v2/speak?' + new URLSearchParams({ model: 'flux-nikhil-hi', encoding: 'linear16', container: 'none', sample_rate: '16000' }), { method: 'POST', headers: { Authorization: 'Token ' + process.env.DEEPGRAM_API_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+    if (!r.ok) return new Response('guest voice ' + r.status + await r.text());
+    lines.push(Buffer.from(await r.arrayBuffer()));
+  }
+  log('guest lines ready');
+  const ws = new WebSocket('wss://' + host + '/api/call', { origin: 'https://' + host });
+  let sending = null, spoken = 0, playUntil = 0, turn = 0, ready = false, done = false; const silence = Buffer.alloc(1600);
+  await new Promise((res) => {
+    const stop = setTimeout(() => { log('timeout'); ws.close(); res(); }, 95000);
+    const pump = setInterval(() => {
+      if (!ready || ws.readyState !== 1) return;
+      if (sending){ ws.send(sending.subarray(0, 1600)); sending = sending.subarray(1600); if (!sending.length){ sending = null; spoken = Date.now(); } }
+      else { ws.send(silence); if (turn < lines.length && done && Date.now() > playUntil + 200){ done = false; sending = lines[turn++]; } }
+    }, 50);
+    ws.on('open', () => ws.send(JSON.stringify({ type: 'Start', hotel: 'Grand Horizon Hotel', lang: 'en-IN', greeting: 'नमस्ते, Grand Horizon Hotel, this is Ava. How can I help you?', model: u.get('m') })));
+    ws.on('close', (c, r) => { log('closed ' + c + ' ' + r); clearTimeout(stop); clearInterval(pump); res(); }); ws.on('error', e => log('error ' + e.message));
+    ws.on('message', (d, b) => {
+      if (b){ if (spoken){ log('   (answered in ' + (Date.now() - spoken) + ' ms)'); spoken = 0; } playUntil = Math.max(playUntil, Date.now()) + d.length / 48; return; }
+      const m = JSON.parse(d.toString());
+      if (m.type === 'Ready') ready = true; if (m.type === 'AgentAudioDone') done = true;
+      if (m.type === 'ConversationText') log((m.role === 'user' ? 'GUEST: ' : 'AVA:   ') + m.content); else if (!['UserStartedSpeaking', 'AgentAudioDone', 'AgentThinking'].includes(m.type)) log(m.type + ' ' + (m.reason || ''));
+      if (m.type === 'HangUp') setTimeout(() => ws.close(), 300);
+    });
+  });
+  return new Response(out.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
 }

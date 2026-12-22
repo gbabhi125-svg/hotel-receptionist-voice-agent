@@ -10,17 +10,7 @@
 
 export const config = { runtime: 'edge' };
 
-const VOICE_MAP = {
-  'en-IN': 'flux-sienna-en',
-  'hi-IN': 'flux-anjali-hi',
-  'kn-IN': 'flux-manjunath-kn', // only native Kannada-script voice Deepgram currently has; male
-  'ta-IN': 'flux-kavya-ta',
-  'te-IN': 'flux-sravani-te',
-  'mr-IN': 'flux-pooja-mr',
-  'bn-IN': 'flux-afsana-bn',
-  'gu-IN': 'flux-bhavna-gu'
-  // 'ml-IN' and 'pa-IN' intentionally omitted: Deepgram has no Malayalam or Punjabi voice.
-};
+import { voiceFor } from './_voices.js';
 
 const json = (status, body) => new Response(JSON.stringify(body), {
   status,
@@ -30,6 +20,7 @@ const json = (status, body) => new Response(JSON.stringify(body), {
 export default async function handler(req){
   let text = '';
   let lang = 'en-IN';
+  let name = '';        // which of Ava's voices
   let raw = false;      // plain audio samples, which the page can play from the very first piece
   let keep = false;     // fixed answers (the quick questions) may be cached and reused
 
@@ -38,6 +29,7 @@ export default async function handler(req){
     const url = new URL(req.url);
     text = url.searchParams.get('text') || '';
     lang = url.searchParams.get('lang') || 'en-IN';
+    name = url.searchParams.get('voice') || '';
     raw = url.searchParams.get('fmt') === 'pcm';
     keep = url.searchParams.get('keep') === '1';
   } else if (req.method === 'POST'){
@@ -54,18 +46,11 @@ export default async function handler(req){
   text = String(text).slice(0, 1900);   // Deepgram accepts up to 2,000 characters per request
   if (!text.trim()) return json(400, { error: 'Missing text' });
 
-  const voice = VOICE_MAP[lang];
+  const voice = voiceFor(lang, name);
   if (!voice) return new Response(null, { status: 204 });   // no cloud voice for this language
 
-  // expressivity nudges the delivery away from a flat, read-aloud register toward something
-  // closer to how a person actually talks at a front desk. It only accepts whole numbers from
-  // -2 (calm) to 2 (animated) — a decimal like 0.6 is rejected outright with
-  // EXPRESSIVITY_INCREMENT_INVALID, which is what silently happened before and meant this
-  // setting was never actually applied. 1 is a noticeable but not over-the-top lift. Some
-  // voices/languages still don't support it, so it's attempted first and retried plain if
-  // Deepgram rejects it.
-  async function callDeepgram(extraParams){
-    const qs = new URLSearchParams({ model: voice, ...(raw ? { encoding: 'linear16', container: 'none', sample_rate: '24000' } : { encoding: 'mp3', bit_rate: '48000' }), ...extraParams });
+  async function callDeepgram(){
+    const qs = new URLSearchParams({ model: voice, ...(raw ? { encoding: 'linear16', container: 'none', sample_rate: '24000' } : { encoding: 'mp3', bit_rate: '48000' }) });
     const send = () => fetch(`https://api.deepgram.com/v2/speak?${qs}`, {
       method: 'POST',
       headers: { Authorization: `Token ${apiKey}`, 'Content-Type': 'application/json' },
@@ -77,14 +62,7 @@ export default async function handler(req){
 
   let upstream;
   try {
-    upstream = await callDeepgram({ expressivity: '1' });
-    if (!upstream.ok){
-      // Likely an unsupported param for this voice/language, not a real outage. Try again
-      // without the extras rather than falling all the way back to the browser voice.
-      const detail = await upstream.text().catch(() => '');
-      console.warn('Deepgram TTS rejected expressivity, retrying plain', upstream.status, detail.slice(0, 200));
-      upstream = await callDeepgram({});
-    }
+    upstream = await callDeepgram();
   } catch (err){
     console.error('Deepgram TTS request threw', String(err && err.message || err));
     return json(502, { error: 'TTS synthesis failed' });

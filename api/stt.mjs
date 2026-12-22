@@ -10,7 +10,7 @@ const json = (status, body) => new Response(JSON.stringify(body), {
 });
 
 export async function transcribe(audio, type, lang){
-  const qs = new URLSearchParams({ model: 'nova-3', language: LANGS[lang] || 'en-IN', smart_format: 'true' });
+  const qs = new URLSearchParams({ model: 'nova-3', language: !lang || lang === 'en-IN' || lang === 'hi-IN' ? 'multi' : LANGS[lang] || 'multi', smart_format: 'true' });
   const r = await fetch('https://api.deepgram.com/v1/listen?' + qs, {
     method: 'POST',
     headers: { Authorization: `Token ${process.env.DEEPGRAM_API_KEY}`, 'Content-Type': type },

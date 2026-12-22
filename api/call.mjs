@@ -4,7 +4,8 @@
 
 import http from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
-import { callSettings, voiceFor } from './_call.mjs';
+import { callSettings } from './_call.mjs';
+import { voiceFor } from './_voices.js';
 
 export const maxDuration = 300;
 const LIMIT_MS = 285000;          // the page reconnects with the history if a call runs longer
