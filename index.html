@@ -692,23 +692,31 @@
     currentAudio = audio;
 
     let settled = false;
-    const fallBackToBrowser = () => {
+    const fallBackToBrowser = (reason) => {
       if (settled || ticket !== speechTicket) return;
       settled = true;
       clearTimeout(timer);
       try { audio.pause(); } catch (e) {}
       audio.onplaying = audio.onended = audio.onerror = null;
       if (currentAudio === audio) currentAudio = null;
-      // Two strikes and we stop trying the cloud for this language this session, so one bad
-      // moment doesn't make every later answer slow as well.
-      cloudFailures[LANG] = (cloudFailures[LANG] || 0) + 1;
-      if (cloudFailures[LANG] >= 2) cloudVoiceStatus[LANG] = 'unavailable';
+      // Only a genuine, repeated failure (the request itself erroring, not merely running
+      // slow once) ever benches the cloud voice for the rest of the session. A timeout used
+      // to count the same as a hard error, so two answers that were simply slow to start
+      // (very normal right after the page loads, while the function is cold) would silently
+      // and permanently lock the agent into the flat browser voice with no way back,
+      // regardless of anything fixed server-side. That's no longer the case: a timeout just
+      // falls back for that one reply and tries the cloud voice again next time.
+      if (reason === 'error'){
+        cloudFailures[LANG] = (cloudFailures[LANG] || 0) + 1;
+        if (cloudFailures[LANG] >= 4) cloudVoiceStatus[LANG] = 'unavailable';
+      }
       speakWithBrowserVoice(text, ticket);
     };
 
-    // Never leave the guest waiting on the network. If the cloud voice hasn't begun speaking
-    // within a few seconds, answer with the browser voice instead.
-    const timer = setTimeout(fallBackToBrowser, 3500);
+    // Never leave the guest waiting on the network for too long. Generous enough to cover a
+    // cold serverless function plus a slow connection, short enough that a genuinely broken
+    // call still gets a voice within a few seconds.
+    const timer = setTimeout(() => fallBackToBrowser('timeout'), 6000);
 
     audio.onplaying = () => {
       if (ticket !== speechTicket) return;
@@ -723,7 +731,7 @@
       if (currentAudio === audio) currentAudio = null;
       if (ticket === speechTicket) setStatus('idle', 'Ready');
     };
-    audio.onerror = fallBackToBrowser;   // covers 204, 502 and any bad clip
+    audio.onerror = () => fallBackToBrowser('error');   // covers 204, 502 and any bad clip
 
     setStatus('idle', 'Thinking…');
     audio.src = '/api/tts?lang=' + encodeURIComponent(LANG) + '&text=' + encodeURIComponent(text);
