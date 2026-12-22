@@ -25,6 +25,10 @@ flowchart LR
   C --- F[Speaks<br/>Cartesia Sonic 3.6]
 ```
 
+- **Listening:** Deepgram Flux multilingual, which also decides when the guest has finished speaking
+- **Thinking:** Gemini 3.5 Flash-Lite
+- **Speaking:** Cartesia Sonic 3.6
+
 All three models run through Deepgram, so one key covers them. The key stays on the server. A call that drops or reaches the time limit reconnects with its history.
 
 | Part | Where |
