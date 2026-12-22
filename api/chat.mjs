@@ -126,7 +126,7 @@ function askModel(key, provider, prompt, history, said, timeoutMs){
       } else if (m.type === 'ConversationText' && m.role === 'assistant'){
         parts.push(m.content);
         clearTimeout(quiet);
-        quiet = setTimeout(finish, 1500);        // the model ignored the function; take its text
+        quiet = setTimeout(finish, 300);        // the model ignored the function; take its text
       } else if (m.type === 'AgentAudioDone'){
         finish();
       } else if (m.type === 'Error' || m.type === 'InjectionRefused'){

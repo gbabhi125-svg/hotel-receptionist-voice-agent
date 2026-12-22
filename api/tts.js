@@ -30,12 +30,16 @@ const json = (status, body) => new Response(JSON.stringify(body), {
 export default async function handler(req){
   let text = '';
   let lang = 'en-IN';
+  let raw = false;      // plain audio samples, which the page can play from the very first piece
+  let keep = false;     // fixed answers (the quick questions) may be cached and reused
 
   // GET is the one the browser's audio element uses, so the MP3 can stream natively.
   if (req.method === 'GET'){
     const url = new URL(req.url);
     text = url.searchParams.get('text') || '';
     lang = url.searchParams.get('lang') || 'en-IN';
+    raw = url.searchParams.get('fmt') === 'pcm';
+    keep = url.searchParams.get('keep') === '1';
   } else if (req.method === 'POST'){
     const body = await req.json().catch(() => ({}));
     text = body.text || '';
@@ -61,7 +65,7 @@ export default async function handler(req){
   // voices/languages still don't support it, so it's attempted first and retried plain if
   // Deepgram rejects it.
   async function callDeepgram(extraParams){
-    const qs = new URLSearchParams({ model: voice, encoding: 'mp3', bit_rate: '48000', ...extraParams });
+    const qs = new URLSearchParams({ model: voice, ...(raw ? { encoding: 'linear16', container: 'none', sample_rate: '24000' } : { encoding: 'mp3', bit_rate: '48000' }), ...extraParams });
     const send = () => fetch(`https://api.deepgram.com/v2/speak?${qs}`, {
       method: 'POST',
       headers: { Authorization: `Token ${apiKey}`, 'Content-Type': 'application/json' },
@@ -95,8 +99,8 @@ export default async function handler(req){
   return new Response(upstream.body, {
     status: 200,
     headers: {
-      'Content-Type': 'audio/mpeg',
-      'Cache-Control': 'no-store',
+      'Content-Type': raw ? 'application/octet-stream' : 'audio/mpeg',
+      'Cache-Control': keep ? 'public, max-age=86400, s-maxage=2592000' : 'no-store',
       'X-Voice-Model': voice
     }
   });

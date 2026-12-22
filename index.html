@@ -768,6 +768,113 @@
       .replace(/Wi-Fi/g, 'wifi');
   }
 
+  // ---- Fast playback ----
+  // The normal audio player waits for seconds of a clip before starting. Here each piece is
+  // played as it arrives, so she starts talking almost as soon as the voice service does.
+  let actx = null;
+  const askedAt = { t: 0 };
+  function unlockAudio(){
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state !== 'running') actx.resume();
+    } catch (e) { /* the normal player is used instead */ }
+  }
+  document.addEventListener('pointerdown', unlockAudio, true);
+  document.addEventListener('click', unlockAudio, true);
+  document.addEventListener('keydown', unlockAudio, true);
+
+  const live = {
+    sources: [], abort: null, timer: 0,
+    pause(){
+      clearTimeout(this.timer);
+      if (this.abort) this.abort.abort();
+      this.abort = null;
+      this.sources.forEach(n => { try { n.stop(); } catch (e) {} });
+      this.sources = [];
+    },
+    removeAttribute(){}, load(){}
+  };
+  function playBuffer(buf, at){
+    const n = actx.createBufferSource();
+    n.buffer = buf;
+    n.connect(actx.destination);
+    n.start(at);
+    live.sources.push(n);
+  }
+  function started(ticket, how){
+    setStatus('speaking', 'Speaking…');
+    report('voice-start', `${how} ${Date.now() - askedAt.t}ms after asking`);
+  }
+  function doneAt(ticket, at){
+    live.timer = setTimeout(() => speechDone(ticket, 'live'), Math.max(0, (at - actx.currentTime) * 1000) + 60);
+  }
+
+  // Answers prepared in advance, by spoken text.
+  const ready = new Map();
+  function playReady(text, ticket){
+    const buf = ready.get(LANG + text);
+    if (!buf || !actx || actx.state !== 'running') return false;
+    currentAudio = live;
+    const at = actx.currentTime + 0.02;
+    playBuffer(buf, at);
+    started(ticket, 'ready');
+    doneAt(ticket, at + buf.duration);
+    return true;
+  }
+
+  // True once she has started; false means nothing was played and the normal player should try.
+  async function playLive(text, ticket){
+    if (!actx || !window.ReadableStream) return false;
+    if (actx.state !== 'running') await Promise.race([actx.resume(), new Promise(r => setTimeout(r, 300))]);
+    if (ticket !== speechTicket) return true;
+    if (actx.state !== 'running') return false;
+    currentAudio = live;
+    const abort = live.abort = new AbortController();
+    const slow = setTimeout(() => abort.abort(), 8000);
+    const RATE = 24000, PIECE = RATE * 2 * 0.1, HEAD = RATE * 2 * 0.3;     // bytes: 0.1s pieces, 0.3s head start
+    let next = 0, begun = false, waiting = [], size = 0;
+    const flush = () => {
+      const bytes = new Uint8Array(size);
+      let o = 0;
+      for (const c of waiting){ bytes.set(c, o); o += c.length; }
+      const even = size - (size % 2);
+      waiting = size % 2 ? [bytes.slice(even)] : [];
+      size = size % 2;
+      if (!even) return;
+      const pcm = new Int16Array(bytes.buffer, 0, even / 2);
+      const buf = actx.createBuffer(1, pcm.length, RATE);
+      const out = buf.getChannelData(0);
+      for (let i = 0; i < pcm.length; i++) out[i] = pcm[i] / 32768;
+      // If the connection fell behind, leave a small gap and carry on.
+      if (next < actx.currentTime + 0.01) next = actx.currentTime + (begun ? 0.15 : 0.03);
+      playBuffer(buf, next);
+      next += buf.duration;
+      if (!begun){ begun = true; clearTimeout(slow); started(ticket, 'live'); }
+    };
+    try {
+      const r = await fetch('/api/tts?fmt=pcm&lang=' + encodeURIComponent(LANG) + '&text=' + encodeURIComponent(toSpeech(text)), { signal: abort.signal });
+      if (!r.ok || !r.body) throw new Error('status ' + r.status);
+      const reader = r.body.getReader();
+      for (;;){
+        const { done, value } = await reader.read();
+        if (ticket !== speechTicket) return true;
+        if (value){ waiting.push(value); size += value.length; }
+        if (size >= (begun ? PIECE : HEAD) || (done && size > 1)) flush();
+        if (done) break;
+      }
+      if (!begun) throw new Error('no audio');
+      doneAt(ticket, next);
+      return true;
+    } catch (e) {
+      clearTimeout(slow);
+      if (ticket !== speechTicket) return true;
+      report('live-voice-failed', e.name + ' ' + e.message);
+      if (begun){ doneAt(ticket, next); return true; }
+      currentAudio = null;
+      return false;
+    }
+  }
+
   // Ava has one voice. If the cloud voice is slow we wait and try once more; if it still fails,
   // the reply stays on screen. It never swaps to the phone's built-in robot voice, except in
   // Malayalam and Punjabi, which have no cloud voice at all.
@@ -776,6 +883,11 @@
     const ticket = speechTicket;
     if (muted){ afterSpeech(ticket); return; }
     if (!CLOUD_LANGS.has(LANG)){ speakWithBrowserVoice(text, ticket); return; }
+
+    if (playReady(text, ticket)) return;
+    setStatus('idle', 'One moment…');
+    if (await playLive(text, ticket)) return;
+    if (ticket !== speechTicket) return;
 
     const attempt = (n) => new Promise((resolve) => {
       let settled = false;
@@ -876,6 +988,7 @@
   applySettings.addEventListener('click', () => {
     HOTEL = hotelNameInput.value.trim() || "our hotel";
     TYPE = propertyType.value;
+    prepareAnswers();
     refreshBrand();
     botSay(t('settingsApplied', { hotel: HOTEL }));
   });
@@ -1135,8 +1248,11 @@
     endTalking(false);
     stopSpeaking();   // a new question cuts the previous answer off straight away
     if (callOver) freshCall();
+    askedAt.t = Date.now();
     addMessage('user', text);
     history.push({ role: 'user', content: text });
+    const quick = quickAnswer(text);
+    if (quick){ botSay(quick); return; }
     const ticket = speechTicket;
     setStatus('idle', 'One moment…');
     askAva().then(res => {
@@ -1145,6 +1261,46 @@
       callOver = !!res.end;
       botSay(res.reply);
     });
+  }
+
+  // The quick questions have fixed answers, spoken from clips prepared when the page opens.
+  // Used once each per call; asked again, or once a booking or complaint is under way, the AI
+  // answers with the whole conversation in mind.
+  const QUICK_ANSWERS = {
+    "I'd like to book a room": () => "Sure, I can do that for you. What dates are you looking at, and how many guests?",
+    "What time is check-in?": () => "Check-in is from 12 noon, and check-out is at 11 in the morning. What time do you expect to arrive?",
+    "What are your rates?": () => {
+      const [a, b, c] = rooms().map(r => `the ${r.type} is ${r.rate.toLocaleString('en-IN')} rupees`);
+      return `${a[0].toUpperCase()}${a.slice(1)} a night, ${b}, and ${c}. That's plus tax, with breakfast included.`;
+    },
+    "Do you have a pool and spa?": () => "Yes, we have both. The pool is open from 7 in the morning till 9 at night, and the spa from 9 in the morning till 8 in the evening.",
+    "What's the Wi-Fi password?": () => "Wi-Fi is free for all our guests, and the password is on the welcome card in your room. If you can't find it, just call us.",
+    "Do you have veg or non-veg food?": () => "We serve both, and our kitchen can do Jain food too if you ask.",
+    "Can you arrange an airport pickup?": () => "Yes, we can. What's your flight number, and when do you land?",
+    "What documents do I need at check-in?": () => "Just a government ID for each guest. Aadhaar, passport, voter ID or driving licence, any of those is fine.",
+    "Is there a bar on-site?": () => "Yes, we have a bar, and it's open till about 11 at night.",
+    "I have a problem with my room": () => "Oh no, I'm sorry about that. Which room are you in, and what's the problem?",
+    "What's your cancellation policy?": () => "You can cancel free of charge up to 48 hours before check-in. After that, we charge one night."
+  };
+  function quickAnswer(text){
+    if (LANG !== 'en-IN' || !QUICK_ANSWERS[text]) return null;
+    const said = history.filter(m => m.role === 'user').map(m => m.content);
+    if (said.filter(x => x === text).length > 1) return null;
+    if (/book a room|problem with my room/.test(text) && said.length > 1) return null;
+    return QUICK_ANSWERS[text]();
+  }
+  // Fetched one at a time after the page has settled; about 250 KB in all, then cached.
+  async function prepareAnswers(){
+    if (LANG !== 'en-IN' || !window.OfflineAudioContext) return;
+    const decoder = new OfflineAudioContext(1, 1, 24000);
+    for (const q of Object.keys(QUICK_ANSWERS)){
+      const text = QUICK_ANSWERS[q]();
+      if (ready.has('en-IN' + text)) continue;
+      try {
+        const r = await fetch('/api/tts?keep=1&lang=en-IN&text=' + encodeURIComponent(toSpeech(text)));
+        if (r.status === 200) ready.set('en-IN' + text, await decoder.decodeAudioData(await r.arrayBuffer()));
+      } catch (e) { return; }
+    }
   }
 
   // The AI model holds the conversation. Null means it couldn't be reached.
@@ -1568,6 +1724,7 @@
   // ---------- Boot ----------
   setStatus('idle', 'Ready');
   greetInChat();
+  setTimeout(prepareAnswers, 300);
 })();
 </script>
 </body>
