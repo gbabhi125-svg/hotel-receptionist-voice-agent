@@ -241,24 +241,6 @@
     cursor:pointer;
   }
   .mute-btn.off{opacity:.45;}
-
-  .sample-call-row{
-    display:flex; align-items:center; gap:12px; flex-wrap:wrap;
-    padding:0 28px 14px;
-  }
-  .sample-call-btn{
-    padding:9px 16px;
-    border-radius:12px;
-    border:1px solid rgba(108,198,217,0.45);
-    background:rgba(108,198,217,0.14);
-    color:var(--text);
-    font-weight:600;
-    font-size:13px;
-    cursor:pointer;
-  }
-  .sample-call-btn:hover{background:rgba(108,198,217,0.22);}
-  .sample-call-btn:disabled{opacity:.5; cursor:default;}
-  .sample-call-hint{font-size:11.5px; color:var(--muted);}
 </style>
 </head>
 <body>
@@ -318,10 +300,6 @@
   </div>
 
   <div class="quickrow" id="quickRow"></div>
-  <div class="sample-call-row">
-    <button id="watchDemoBtn" class="sample-call-btn">▶ Watch a sample call</button>
-    <span class="sample-call-hint">See a full guest call play out on its own, booking, a side question, then a follow-up, no typing needed.</span>
-  </div>
 
   <div class="chat" id="chat"></div>
 
@@ -1194,68 +1172,6 @@
     chip.addEventListener('click', () => handleUserText(q));
     quickRow.appendChild(chip);
   });
-
-  // ---------- Sample call playback ----------
-  // Plays out a realistic guest call on its own: a booking, a side question asked mid-flow
-  // (showing the agent can handle being interrupted), a room choice, contact details, then a
-  // completely separate follow-up question afterward, so someone reviewing the demo can see
-  // a full, natural conversation without having to type anything themselves.
-  const SAMPLE_CALL = [
-    "hi, I'd like to book a room for this weekend",
-    "2 adults, Saturday and Sunday night",
-    "oh wait, quick question first, do you have a pool",
-    "deluxe room please",
-    "Priya Sharma, 9876501234",
-    "what time is check-out",
-    "thanks so much, that's all for now, bye",
-  ];
-
-  const watchDemoBtn = document.getElementById('watchDemoBtn');
-  let demoRunning = false;
-
-  function setDemoControlsDisabled(disabled){
-    watchDemoBtn.disabled = disabled;
-    micBtn.disabled = disabled || !recognitionAvailable();
-    textInput.disabled = disabled;
-    sendBtn.disabled = disabled;
-    quickRow.querySelectorAll('.chip').forEach(c => { c.style.pointerEvents = disabled ? 'none' : ''; c.style.opacity = disabled ? '0.5' : ''; });
-  }
-
-  // Set once speech recognition is wired up below; until then, treat it as unavailable so we
-  // don't re-enable a mic button that was never meant to be clickable.
-  function recognitionAvailable(){ return !!(window.SpeechRecognition || window.webkitSpeechRecognition); }
-
-  function playSampleCall(){
-    if (demoRunning) return;
-    demoRunning = true;
-    setDemoControlsDisabled(true);
-    watchDemoBtn.textContent = '▶ Playing…';
-
-    // Start from a clean slate so the sample always plays the same way, regardless of
-    // whatever was typed into the demo before this was clicked.
-    chat.innerHTML = '';
-    state.guestName = null;
-    state.stage = null;
-    state.booking = {};
-    state.complaintRoom = null;
-    botSay(t('greet', { hotel: HOTEL }));
-
-    let i = 0;
-    const step = () => {
-      if (i >= SAMPLE_CALL.length){
-        demoRunning = false;
-        setDemoControlsDisabled(false);
-        watchDemoBtn.textContent = '▶ Watch a sample call';
-        return;
-      }
-      handleUserText(SAMPLE_CALL[i]);
-      i++;
-      setTimeout(step, 3200);
-    };
-    setTimeout(step, 1400);   // let the opening greeting land first
-  }
-
-  watchDemoBtn.addEventListener('click', playSampleCall);
 
   // ---------- Speech recognition ----------
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
