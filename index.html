@@ -617,6 +617,8 @@
   });
 
   langSelect.addEventListener('change', () => {
+    stopSpeaking();                 // don't leave the old language mid-sentence
+    setStatus('idle', 'Ready');
     LANG = langSelect.value;
     if (recognition) recognition.lang = LANG;
     selectedVoiceURI = null;
@@ -629,47 +631,109 @@
   }
 
   let currentAudio = null;
+  let currentAudioUrl = null;
+  let pendingTtsAbort = null;
+  // Every speak() call takes a ticket. If a newer call comes in while an older one is still
+  // waiting on the network, the older one is stale and must not play, otherwise you get the
+  // previous answer talking over the new one.
+  let speechTicket = 0;
+  // Remembers, per language, whether the cloud voice actually works, so we don't pay a
+  // network round trip on every single reply just to fail again, and so the voice stays the
+  // same from one answer to the next instead of flipping between cloud and browser.
+  const cloudVoiceStatus = {};
 
-  function speakWithBrowserVoice(text){
-    if (!window.speechSynthesis) return;
+  // Hard stop on everything that could be making noise, both channels.
+  function stopSpeaking(){
+    speechTicket++;
+    if (pendingTtsAbort){ pendingTtsAbort.abort(); pendingTtsAbort = null; }
+    if (currentAudio){
+      currentAudio.pause();
+      currentAudio.onplay = currentAudio.onended = currentAudio.onerror = null;
+      currentAudio = null;
+    }
+    if (currentAudioUrl){ URL.revokeObjectURL(currentAudioUrl); currentAudioUrl = null; }
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+  }
+
+  function speakWithBrowserVoice(text, ticket){
+    if (!window.speechSynthesis) { setStatus('idle', 'Ready'); return; }
+    if (ticket !== speechTicket) return;
     window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text);
     const v = pickVoice();
     if (v) u.voice = v;
+    u.lang = LANG;
     u.rate = 0.96;    // calm, natural pace, not rushed
     u.pitch = 1.0;    // normal pitch, nothing shrill or "chipmunk"-like
-    u.onstart = () => setStatus('speaking', 'Speaking…');
-    u.onend = () => setStatus('idle', 'Ready');
+    u.onstart = () => { if (ticket === speechTicket) setStatus('speaking', 'Speaking…'); };
+    u.onend = () => { if (ticket === speechTicket) setStatus('idle', 'Ready'); };
     window.speechSynthesis.speak(u);
   }
 
-  // Tries the real cloud voice (Google Cloud TTS, via our own /api/tts endpoint) first,
-  // since it sounds far better and more consistent than anything the browser ships.
-  // Falls back to the browser's built-in voice if the cloud call isn't available
-  // (e.g. the API key hasn't been configured on this deployment yet, or the request fails).
+  // Tries the real cloud voice (Deepgram Flux, via our own /api/tts endpoint) first, since it
+  // sounds far better and more consistent than anything the browser ships. Falls back to the
+  // browser's own voice when the cloud call isn't available for this language.
   async function speak(text){
+    stopSpeaking();
     if (muted) return;
-    if (currentAudio){ currentAudio.pause(); currentAudio = null; }
+    const ticket = speechTicket;
+
+    // Known to have no cloud voice (Malayalam and Punjabi), go straight to the browser voice.
+    if (cloudVoiceStatus[LANG] === 'unavailable'){
+      speakWithBrowserVoice(text, ticket);
+      return;
+    }
+
+    const abort = new AbortController();
+    pendingTtsAbort = abort;
+    setStatus('idle', 'Thinking…');   // the cloud voice takes a moment, don't look frozen
     try {
       const resp = await fetch('/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, lang: LANG })
+        body: JSON.stringify({ text, lang: LANG }),
+        signal: abort.signal
       });
+      if (ticket !== speechTicket) return;          // a newer reply took over while we waited
+      // 204 means this language has no cloud voice. Note that 204 passes resp.ok, so it has to
+      // be checked explicitly or we'd try to play an empty body and get silence.
+      if (resp.status === 204){
+        cloudVoiceStatus[LANG] = 'unavailable';
+        speakWithBrowserVoice(text, ticket);
+        return;
+      }
       if (!resp.ok) throw new Error('cloud TTS unavailable');
       const blob = await resp.blob();
+      if (ticket !== speechTicket) return;
+      if (!blob.size) throw new Error('empty audio');
+
+      cloudVoiceStatus[LANG] = 'ok';
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
       currentAudio = audio;
-      audio.onplay = () => setStatus('speaking', 'Speaking…');
-      audio.onended = () => { setStatus('idle', 'Ready'); URL.revokeObjectURL(url); };
-      audio.onerror = () => { setStatus('idle', 'Ready'); URL.revokeObjectURL(url); };
+      currentAudioUrl = url;
+      audio.onplay = () => { if (ticket === speechTicket) setStatus('speaking', 'Speaking…'); };
+      audio.onended = () => {
+        if (ticket !== speechTicket) return;
+        setStatus('idle', 'Ready');
+        URL.revokeObjectURL(url);
+        if (currentAudioUrl === url) currentAudioUrl = null;
+        currentAudio = null;
+      };
+      audio.onerror = () => {
+        if (ticket !== speechTicket) return;
+        URL.revokeObjectURL(url);
+        if (currentAudioUrl === url) currentAudioUrl = null;
+        currentAudio = null;
+        speakWithBrowserVoice(text, ticket);   // don't go silent on a bad clip
+      };
       await audio.play();
-      return;
     } catch (e){
-      // Cloud voice not available right now, fall back to the browser's own voice so the
-      // agent still speaks rather than going silent.
-      speakWithBrowserVoice(text);
+      if (e && e.name === 'AbortError') return;    // we cancelled it on purpose, stay quiet
+      if (ticket !== speechTicket) return;
+      speakWithBrowserVoice(text, ticket);
+    } finally {
+      if (pendingTtsAbort === abort) pendingTtsAbort = null;
     }
   }
 
@@ -821,6 +885,7 @@
   function handleUserText(raw){
     const text = raw.trim();
     if (!text) return;
+    stopSpeaking();   // a new question cuts the previous answer off straight away
     addMessage('user', text);
     const lower = text.toLowerCase();
 
@@ -935,7 +1000,7 @@
     muted = !muted;
     muteBtn.textContent = muted ? '🔇' : '🔊';
     muteBtn.classList.toggle('off', muted);
-    if (muted && window.speechSynthesis) window.speechSynthesis.cancel();
+    if (muted) { stopSpeaking(); setStatus('idle', 'Ready'); }
   });
 
   // Quick suggestion chips
@@ -969,11 +1034,31 @@
     recognition.interimResults = false;
     recognition.maxAlternatives = 1;
 
+    // Chrome can fire onresult more than once for the same utterance, which would submit the
+    // question twice and start two answers talking over each other.
+    let lastTranscript = '';
+    let lastTranscriptAt = 0;
+
+    const clearListening = () => {
+      listening = false;
+      micBtn.classList.remove('active');
+      // Don't stomp on "Speaking…" if the agent already started answering.
+      const busy = (currentAudio && !currentAudio.paused) || (window.speechSynthesis && window.speechSynthesis.speaking);
+      if (!busy) setStatus('idle', 'Ready');
+    };
+
     recognition.onstart = () => { listening = true; micBtn.classList.add('active'); setStatus('listening', 'Listening…'); };
-    recognition.onend = () => { listening = false; micBtn.classList.remove('active'); setStatus('idle', 'Ready'); };
-    recognition.onerror = () => { listening = false; micBtn.classList.remove('active'); setStatus('idle', 'Ready'); };
+    recognition.onend = clearListening;
+    recognition.onerror = clearListening;
     recognition.onresult = (event) => {
-      const transcript = event.results[0][0].transcript;
+      const res = event.results[event.results.length - 1];
+      if (!res || !res.isFinal) return;
+      const transcript = (res[0].transcript || '').trim();
+      if (!transcript) return;
+      const now = Date.now();
+      if (transcript === lastTranscript && now - lastTranscriptAt < 2000) return;  // duplicate fire
+      lastTranscript = transcript;
+      lastTranscriptAt = now;
       handleUserText(transcript);
     };
 
@@ -981,7 +1066,9 @@
       if (listening){
         recognition.stop();
       } else {
-        if (window.speechSynthesis) window.speechSynthesis.cancel();
+        // Stop the agent talking before listening, otherwise the mic picks up its own voice.
+        stopSpeaking();
+        setStatus('idle', 'Ready');
         try { recognition.start(); } catch(e) { /* already started */ }
       }
     });
