@@ -734,7 +734,7 @@
   function toSpeech(text){
     if (LANG !== 'en-IN') return text;
     return text
-      .replace(/₹\s?([\d,]+)/g, (m, n) => n.replace(/,/g, '') + ' rupees')
+      .replace(/₹\s?(\d[\d,]*\d)/g, (m, n) => n.replace(/,/g, '') + ' rupees')
       .replace(/\/night/g, ' a night')
       .replace(/ & /g, ' and ')
       .replace(/Wi-Fi/g, 'wifi');
