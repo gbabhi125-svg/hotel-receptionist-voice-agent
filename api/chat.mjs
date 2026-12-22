@@ -69,6 +69,7 @@ function askModel(key, provider, prompt, history, said, timeoutMs){
     const ws = new WebSocket('wss://agent.deepgram.com/v1/agent/converse', ['token', key]);
     ws.binaryType = 'arraybuffer';
     const parts = [];
+    const t0 = Date.now(), trace = [];
     let quiet = null, over = false;
     const finish = (err) => {
       if (over) return;
@@ -76,6 +77,7 @@ function askModel(key, provider, prompt, history, said, timeoutMs){
       clearTimeout(limit); clearTimeout(quiet);
       try { ws.close(); } catch (e) {}
       const text = parts.join(' ').trim();
+      console.log('trace', trace.join(' '), 'end@' + (Date.now() - t0));
       text ? resolve(text) : reject(err || new Error('empty reply'));
     };
     const limit = setTimeout(() => finish(new Error('timeout')), timeoutMs);
@@ -84,6 +86,7 @@ function askModel(key, provider, prompt, history, said, timeoutMs){
     ws.onmessage = (e) => {
       if (typeof e.data !== 'string') return;
       const m = JSON.parse(e.data);
+      trace.push(m.type + (m.role ? ':' + m.role : '') + '@' + (Date.now() - t0));
       if (m.type === 'Welcome'){
         ws.send(JSON.stringify({
           type: 'Settings',
