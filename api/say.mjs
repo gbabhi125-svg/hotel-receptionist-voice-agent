@@ -4,12 +4,13 @@
 
 import { WebSocket } from 'ws';
 import { speakProvider, isBilingual } from './_voices.js';
+import { englishNumbers } from './_words.js';
 
 export const maxDuration = 60;
 
 export async function GET(req){
   const q = new URL(req.url).searchParams;
-  const text = (q.get('text') || '').slice(0, 900).trim();
+  const text = englishNumbers((q.get('text') || '').slice(0, 900).trim());
   const lang = q.get('lang') || 'en-IN';
   if (!text) return new Response('Missing text', { status: 400 });
   if (!isBilingual(lang)) return new Response(null, { status: 204 });
