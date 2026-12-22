@@ -790,14 +790,14 @@
 
   // ---------- FAQ: keys to match, which property types it applies to, and a humanised answer ----------
   const FAQ = [
-    { keys: ["check-in", "checkin", "check in time", "arrival time"], types:['hotel','resort'],
+    { keys: ["check-in", "checkin", "check in", "arrival time"], types:['hotel','resort'],
       answer: () => t('checkIn') },
-    { keys: ["check-out", "checkout", "check out time"], types:['hotel','resort'],
+    { keys: ["check-out", "checkout", "check out"], types:['hotel','resort'],
       answer: () => t('checkOut') },
     { keys: ["wifi", "wi-fi", "internet"], types:['hotel','resort'],
       answer: () => t('wifi') },
     { keys: ["pool", "swimming"], types:['hotel','resort'],
-      answer: TYPE === 'resort'
+      answer: () => TYPE === 'resort'
         ? "We've got a pool open from 7 AM to 9 PM, and most of our rooms have their own private plunge pool too if you'd rather not share."
         : "There's a pool on-site, open 7 AM to 9 PM, nothing fancy, but a nice way to cool off after a day of meetings or sightseeing." },
     { keys: ["gym", "fitness"], types:['hotel','resort'],
@@ -858,7 +858,7 @@
       answer: "Housekeeping usually comes by once a day, typically late morning. If you'd rather not be disturbed, just hang the 'Do Not Disturb' card on your door." },
     { keys: ["luggage", "bags", "late checkout flight"], types:['hotel','resort'],
       answer: "If your flight or train is later in the day, you're welcome to leave your bags with us after checkout, no charge for a few hours' storage." },
-    { keys: ["id proof", "identity proof", "documents required", "aadhar", "aadhaar", "valid id", "govt id"], types:['hotel','resort'],
+    { keys: ["id proof", "identity proof", "documents", "document", "aadhar", "aadhaar", "valid id", "govt id"], types:['hotel','resort'],
       answer: "Just carry a valid government ID for every guest checking in, Aadhaar, passport, voter ID, or driving licence all work fine. Standard practice here in India, so do keep it handy at the desk." },
     { keys: ["bar", "alcohol", "liquor", "beer", "wine", "drinks menu"], types:['hotel','resort'],
       answer: "Yes, we've got a bar on-site, open till around 11 PM depending on local licensing hours. Room service can usually get you a drink a little later too, just ask." },
@@ -871,12 +871,18 @@
   ];
 
   function findFaq(text){
-    const t = text.toLowerCase();
+    // Whole words only (so "location" never matches "cat"), and the longest matching key wins
+    // (so "documents at check-in" is about documents, not check-in time).
+    const query = text.toLowerCase();
+    let best = null, bestLen = 0;
     for (const item of FAQ){
       if (!item.types.includes(TYPE)) continue;
-      if (item.keys.some(k => t.includes(k))) return typeof item.answer === 'function' ? item.answer() : item.answer;
+      for (const k of item.keys){
+        if (k.length > bestLen && new RegExp('\\b' + k + 's?\\b').test(query)){ best = item; bestLen = k.length; }
+      }
     }
-    return null;
+    if (!best) return null;
+    return typeof best.answer === 'function' ? best.answer() : best.answer;
   }
 
   // ---------- Intent handling ----------
@@ -910,7 +916,7 @@
     }
 
     // Complaint handling
-    if (/\b(complain|problem|issue|not working|broken|dirty|noise|unhappy|disappointed)\b/.test(lower)){
+    if (/\b(complain|complaints?|problems?|issues?|not working|broken|dirty|noise|unhappy|disappointed)\b/.test(lower)){
       botSay(t('complaintAsk'));
       state.stage = 'complaint';
       return;
@@ -955,7 +961,7 @@
     }
 
     // Price question
-    if (/\b(price|rate|cost|how much|tariff)\b/.test(lower)){
+    if (/\b(prices?|pricing|rates?|costs?|how much|tariffs?)\b/.test(lower)){
       botSay(t('price', { rooms: roomsSummary() }));
       return;
     }
