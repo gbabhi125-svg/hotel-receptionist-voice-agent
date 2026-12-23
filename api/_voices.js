@@ -17,9 +17,10 @@ export const VOICES = { 'kn-IN': 'flux-manjunath-kn', 'ta-IN': 'flux-kavya-ta', 
 
 export const isBilingual = (lang) => lang === 'en-IN' || lang === 'hi-IN';
 
-// The "speak" part of a Voice Agent session, or null if the language has no voice. English is spoken
-// in English mode: in Hindi mode "we do have rooms" can come out sounding like "we don't have rooms".
-export function speakProvider(lang, name, hindi = lang === 'hi-IN'){
-  if (isBilingual(lang)) return { type: 'cartesia', model_id: AVA_MODEL, voice: { mode: 'id', id: AVA_VOICES[name] || AVA_VOICES.narrator }, language: hindi ? 'hi' : 'en' };
+// The "speak" part of a Voice Agent session, or null if the language has no voice. In Hindi mode she
+// has a full Indian accent in English too, so that is the normal way. The "light" accent speaks
+// English in English mode and only uses Hindi mode for Hindi.
+export function speakProvider(lang, name, { accent = 'full', hindi = lang === 'hi-IN' } = {}){
+  if (isBilingual(lang)) return { type: 'cartesia', model_id: AVA_MODEL, voice: { mode: 'id', id: AVA_VOICES[name] || AVA_VOICES.preeti }, language: accent !== 'light' || hindi ? 'hi' : 'en' };
   return VOICES[lang] ? { type: 'deepgram', version: 'v2', model: VOICES[lang] } : null;
 }
