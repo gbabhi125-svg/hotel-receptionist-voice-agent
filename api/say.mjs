@@ -35,7 +35,7 @@ export async function GET(req){
           greeting: text,
           listen: { provider: { type: 'deepgram', model: 'nova-3', version: 'v1' } },
           think: { provider: { type: 'google', model: 'gemini-3.5-flash-lite' }, prompt: 'Stay silent.' },
-          speak: { provider: speakProvider(lang, q.get('voice'), isHindi(text)) }
+          speak: { provider: speakProvider(lang, q.get('voice'), { accent: q.get('accent'), hindi: isHindi(text) }) }
         }
       }));
       else if (m.type === 'AgentAudioDone') finish(true);

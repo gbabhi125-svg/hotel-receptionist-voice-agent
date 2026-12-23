@@ -55,7 +55,7 @@ wss.on('connection', (guest) => {
     const messages = (Array.isArray(start.messages) ? start.messages : [])
       .filter(h => h && (h.role === 'user' || h.role === 'assistant') && typeof h.content === 'string' && h.content.trim())
       .slice(-30).map(h => ({ role: h.role, content: h.content.slice(0, 600) }));
-    const settings = callSettings({ hotel: start.hotel, type: start.property, lang: start.lang, voice: start.voice, greeting: String(start.greeting || '').slice(0, 300) || undefined, messages });
+    const settings = callSettings({ hotel: start.hotel, type: start.property, lang: start.lang, voice: start.voice, accent: start.accent, greeting: String(start.greeting || '').slice(0, 300) || undefined, messages });
     hindi = start.lang === 'hi-IN';
     agent = new WebSocket('wss://agent.deepgram.com/v1/agent/converse', { headers: { Authorization: `Token ${process.env.DEEPGRAM_API_KEY}` } });
     agent.on('message', (data, binary) => {
@@ -77,9 +77,9 @@ wss.on('connection', (guest) => {
       if (m.type === 'ConversationText' && m.role === 'user'){
         lastHeard = String(m.content || '');
         // Same voice, but Hindi and English each spoken properly. This lands before her reply is ready.
-        if (isBilingual(start.lang) && hasHindi(lastHeard) !== hindi){
+        if (start.accent === 'light' && isBilingual(start.lang) && hasHindi(lastHeard) !== hindi){
           hindi = !hindi;
-          agent.send(JSON.stringify({ type: 'UpdateSpeak', speak: { provider: speakProvider(start.lang, start.voice, hindi) } }));
+          agent.send(JSON.stringify({ type: 'UpdateSpeak', speak: { provider: speakProvider(start.lang, start.voice, { accent: 'light', hindi }) } }));
         }
       }
       if (['ConversationText', 'UserStartedSpeaking', 'AgentThinking', 'AgentAudioDone', 'InjectionRefused'].includes(m.type)) guest.send(text);

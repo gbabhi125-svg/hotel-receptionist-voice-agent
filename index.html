@@ -162,8 +162,8 @@
     <div class="field">
       <label for="avaVoice">Ava's voice</label>
       <select id="avaVoice">
-        <option value="narrator">Narrator</option>
         <option value="preeti">Preeti</option>
+        <option value="narrator">Narrator</option>
         <option value="shailika">Shailika</option>
         <option value="arushi">Arushi</option>
         <option value="siya">Siya</option>
@@ -702,7 +702,7 @@
       if (!begun){ begun = true; clearTimeout(slow); started(ticket, 'live'); }
     };
     try {
-      const r = await fetch((bilingual() ? '/api/say?v=4&voice=' + avaVoice.value + (fixed ? '&keep=1' : '') : '/api/tts?fmt=pcm') + '&lang=' + encodeURIComponent(LANG) + '&text=' + encodeURIComponent(toSpeech(text)), { signal: abort.signal });
+      const r = await fetch((bilingual() ? '/api/say?v=5&voice=' + avaVoice.value + (fixed ? '&keep=1' : '') : '/api/tts?fmt=pcm') + '&lang=' + encodeURIComponent(LANG) + '&text=' + encodeURIComponent(toSpeech(text)), { signal: abort.signal });
       if (!r.ok || !r.body) throw new Error('status ' + r.status);
       const reader = r.body.getReader();
       for (;;){
@@ -1611,31 +1611,23 @@
   // cancel her voice out, so the guest arrives faint. This learns how much of her own voice still
   // leaks back, and treats anything above that as the guest: a clear voice makes her lower her volume, and everything they say goes through, including the moment before it was noticed. She
   // stops completely as soon as the service hears speech.
-  function makeEar({ send, duck, learning = false }){
-    const quiet = new Int16Array(800), sure = learning ? 0.01 : 0.02, fade = learning ? 0.4 : 1;      // the page's own cancelling leaves less behind
-    let leak = 0.06, learned = 0, noise = 0.001, run = 0, clear = 0, seen = 0, good = 0, openUntil = 0, before = [], low = false, loud = 0, after = [];
+  function makeEar({ send, duck }){
+    const quiet = new Int16Array(800);
+    let leak = 0.06, learned = 0, noise = 0.001, run = 0, clear = 0, openUntil = 0, before = [], low = false, loud = 0, after = [];
     const setLow = (on) => { if (low !== on){ low = on; after = []; duck(on); } };
     const ear = {
       open: false, since: 0, note: '',
       rest(){ run = 0; clear = 0; before = []; setLow(false); },
       // level: how loud the microphone is. mine: how loud Ava has been in the last half second, 0 if silent.
-      // raw: the same moment before the page cancelled her voice, on phones where it does that.
-      hear(pcm, level, mine, talking, now, raw = 0){
+      hear(pcm, level, mine, talking, now){
         if (!talking){
           noise = Math.min(0.006, Math.max(0.0003, noise * (level > noise ? 1.02 : 0.9)));
           ear.open = false; openUntil = 0; ear.rest(); send(pcm); return;
         }
-        if (learning && mine > 0.02){
-          // The canceller needs a few seconds of her voice to know the room. Until it is clearly
-          // working, what's left of her could pass for a guest, so nothing gets through.
-          seen++;
-          good = level < raw * 0.15 || raw < 0.01 ? good + 1 : Math.max(0, good - 4);
-          if (good >= 25 || seen >= 140) learning = false;
-        }
-        const bar = learning ? 1 : Math.min(0.08, Math.max(0.006, noise * 3, mine * leak * 2)), voice = level > bar;
+        const bar = Math.min(0.08, Math.max(0.006, noise * 3, mine * leak * 2)), voice = level > bar;
         // Faint sound is passed on for the service to judge. Only a clear voice lowers hers.
-        clear = level > Math.max(sure, bar * 1.5) ? Math.min(6, clear + 1) : Math.max(0, clear - fade);
-        if (mine > 0.02 && !low && now > openUntil && !learning){
+        clear = level > Math.max(0.02, bar * 1.5) ? Math.min(6, clear + 1) : Math.max(0, clear - 1);
+        if (mine > 0.02 && !low && now > openUntil){
           const seen = level / mine, quick = learned++ < 25;
           leak = Math.min(0.2, Math.max(0.002, leak * (seen > leak ? (quick ? 1.15 : 1.05) : (quick ? 0.93 : 0.99))));
         }
@@ -1654,7 +1646,7 @@
           after.push(level);
           if (after.length === 6 && (after[2] + after[3] + after[4] + after[5]) / 4 < loud * 0.4){ leak = Math.min(0.2, leak * 1.4); run = 0; clear = 0; setLow(false); }
           else if (now > openUntil) setLow(false);
-        } else if (clear >= (fade < 1 ? 3 : 4)){ loud = level; setLow(true); }
+        } else if (clear >= 4){ loud = level; setLow(true); }
         ear.open = now < openUntil;
         if (ear.open) send(pcm);
         else { before.push(pcm); if (before.length > 3) before.shift(); send(quiet); }
@@ -1663,54 +1655,13 @@
     return ear;
   }
 
-  // On Android, asking the browser to cancel echo switches the whole phone to call audio, and Ava
-  // comes out thin and quiet. There the page takes the microphone raw, which keeps the phone in its
-  // normal, full sound, and cancels the echo itself. Everywhere else the browser does it well.
-  const ANDROID = /Android/i.test(navigator.userAgent) || ((navigator.userAgentData || {}).platform === 'Android')
-    || (/X11; Linux/.test(navigator.userAgent) && navigator.maxTouchPoints > 0);      // Chrome's "Desktop site"
-  let echo = null;
-  function loadEcho(){
-    return echo = echo || (async () => {
-      const code = await fetch('/echo/webrtc-audio-processing.wasm');
-      if (!code.ok) throw new Error('echo ' + code.status);
-      const module = await WebAssembly.compile(await code.arrayBuffer());
-      const ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 48000, latencyHint: 'balanced' });
-      if (ctx.sampleRate !== 48000) throw new Error('rate ' + ctx.sampleRate);
-      await ctx.audioWorklet.addModule('/echo/worklet.js');
-      return { ctx, module };
-    })().catch(e => { report('echo-failed', e.name + ' ' + e.message); return null; });
-  }
-  if (ANDROID && window.AudioWorkletNode && window.WebAssembly) setTimeout(loadEcho, 1500);
-
-  // 24 kHz to 48 kHz without dulling her: the original samples stay, the ones between are worked out
-  // from the 32 around them. Remembers the last piece so the joins are seamless.
-  function makeDoubler(){
-    const N = 32, w = new Float32Array(N);
-    for (let i = 0; i < N; i++){ const x = i - N / 2 + 0.5; w[i] = Math.sin(Math.PI * x) / (Math.PI * x) * (0.5 + 0.5 * Math.cos(2 * Math.PI * x / (N + 1))); }
-    const sum = w.reduce((a, b) => a + b, 0);
-    let past = new Float32Array(N);
-    return (pcm) => {
-      const all = new Float32Array(N + pcm.length), out = new Float32Array(pcm.length * 2);
-      all.set(past);
-      for (let i = 0; i < pcm.length; i++) all[N + i] = pcm[i] / 32768;
-      for (let i = 0; i < pcm.length; i++){
-        out[2 * i] = all[i + N / 2];
-        let v = 0;
-        for (let k = 0; k < N; k++) v += w[k] * all[i + 1 + k];
-        out[2 * i + 1] = v / sum;
-      }
-      past = all.slice(-N);
-      return out;
-    };
-  }
-
   async function startCall(){
     endTalking(false);
     stopSpeaking();
     unlockAudio();
     clearTimeout(helpTimer);
     micHelp.hidden = true;
-    const me = call = { ready: false, over: false, hangUp: false, playEnd: 0, sources: [], levels: [], gaps: 0, ctx: vctx, rate: VOICE_RATE, bubble: null, tries: 0, quietSince: Date.now(), began: Date.now(), heard: 0 };
+    const me = call = { ready: false, over: false, hangUp: false, playEnd: 0, sources: [], levels: [], gaps: 0, bubble: null, tries: 0, quietSince: Date.now(), began: Date.now(), heard: 0 };
     const live = () => call === me && !me.over;
     talkBtn.classList.add('on');
     talkText.textContent = 'Connecting…';
@@ -1725,9 +1676,6 @@
       if (me.ws) try { me.ws.close(); } catch (e) {}
       if (me.node) me.node.port.onmessage = null;
       if (me.source) me.source.disconnect();
-      if (me.out) me.out.disconnect();
-      if (me.node) me.node.disconnect();
-      if (me.hd) me.ctx.suspend();
       if (me.stream) me.stream.getTracks().forEach(t => t.stop());
       if (call === me) call = null;
       report('call-end', `${why} after ${Math.round((Date.now() - me.began) / 1000)}s, guest turns ${me.heard}, gaps in her voice ${me.gaps}`);
@@ -1735,7 +1683,7 @@
       talkHint.textContent = note || HINT;
       showTalk();
     };
-    me.hush = () => { me.sources.forEach(n => { try { n.stop(); } catch (e) {} }); me.sources = []; me.levels = []; me.playEnd = 0; if (me.double) me.double = makeDoubler(); };
+    me.hush = () => { me.sources.forEach(n => { try { n.stop(); } catch (e) {} }); me.sources = []; me.levels = []; me.playEnd = 0; };
     me.say = (text) => {
       me.hush();
       me.quietSince = Date.now();
@@ -1746,45 +1694,27 @@
     // Microphone first, inside the tap, so the browser asks for permission right away.
     try {
       if (!navigator.mediaDevices) throw new Error('unsupported');
-      if (ANDROID) me.hd = await Promise.race([loadEcho(), new Promise(r => setTimeout(r, 2500, null))]);
-      const help = !me.hd;
-      me.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: help, noiseSuppression: help, autoGainControl: help } });
-      if (me.hd){ me.ctx = me.hd.ctx; me.rate = 48000; me.double = makeDoubler(); }
+      me.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       if (!live()){ me.stream.getTracks().forEach(t => t.stop()); return; }
-      await Promise.all([actx.resume(), me.ctx.resume()]);
-      if (!me.hd && !startCall.loaded){
+      await Promise.all([actx.resume(), vctx.resume()]);
+      if (!startCall.loaded){
         const url = URL.createObjectURL(new Blob([MIC_CODE], { type: 'application/javascript' }));
         await actx.audioWorklet.addModule(url);
         startCall.loaded = true;
       }
       if (!live()){ me.stream.getTracks().forEach(t => t.stop()); return; }
-      me.out = me.ctx.createGain();
+      me.out = vctx.createGain();
       me.out.gain.value = muted ? 0 : LOUD;
-      me.out.connect(me.ctx.destination);
-      if (me.hd){
-        me.source = me.ctx.createMediaStreamSource(me.stream);
-        me.node = new AudioWorkletNode(me.ctx, 'clean-mic', { numberOfInputs: 2, numberOfOutputs: 0, channelCount: 1, channelCountMode: 'explicit', processorOptions: { module: me.hd.module } });
-        me.source.connect(me.node, 0, 0);
-        me.out.connect(me.node, 0, 1);
-      } else {
-        me.source = actx.createMediaStreamSource(me.stream);
-        me.node = new AudioWorkletNode(actx, 'mic', { numberOfOutputs: 0 });
-        me.source.connect(me.node);
-      }
+      me.out.connect(vctx.destination);
+      me.source = actx.createMediaStreamSource(me.stream);
+      me.node = new AudioWorkletNode(actx, 'mic', { numberOfOutputs: 0 });
+      me.source.connect(me.node);
       const track = me.stream.getAudioTracks()[0];
-      report('call-mic', `${track.label} muted=${track.muted} rate=${actx.sampleRate} ${actx.state} ${ANDROID ? 'android' : 'other'} ${me.hd ? 'full sound' : 'browser echo'}`);
+      report('call-mic', `${track.label} muted=${track.muted} rate=${actx.sampleRate} ${actx.state}`);
       track.onended = () => me.end('mic lost', 'The microphone was disconnected. Tap to call again.');
     } catch (e) {
       report('mic-failed', `${e.name} ${e.message} | ${navigator.userAgent}`);
       if (!live()) return;
-      if (me.hd && e.name !== 'NotAllowedError' && e.name !== 'NotFoundError'){
-        // This phone can't do the full-sound call, so do it the ordinary way.
-        if (me.stream) me.stream.getTracks().forEach(t => t.stop());
-        me.over = true;
-        echo = Promise.resolve(null);
-        startCall();
-        return;
-      }
       const blocked = e.name === 'NotAllowedError';
       me.end('no mic', blocked ? 'Microphone is blocked. Tap here to see the steps again.' : e.name === 'NotFoundError' ? 'No microphone found. You can type instead.' : 'The microphone is busy or unavailable. Close other apps using it, or type instead.');
       if (blocked) showMicHelp(3000);
@@ -1792,14 +1722,13 @@
     }
 
     const ear = makeEar({
-      learning: !!me.hd,
       send: (pcm) => me.ws.send(pcm.buffer),
-      duck: (low) => me.out.gain.setTargetAtTime(muted ? 0 : low ? LOUD * 0.25 : LOUD, me.ctx.currentTime, 0.03)
+      duck: (low) => me.out.gain.setTargetAtTime(muted ? 0 : low ? LOUD * 0.25 : LOUD, vctx.currentTime, 0.03)
     });
     me.ear = ear;
     // How loud Ava has been over the last half second, from the sound already queued up.
     me.loudness = () => {
-      const t = me.ctx.currentTime;
+      const t = vctx.currentTime;
       while (me.levels.length && me.levels[0].at < t - 0.6) me.levels.shift();
       let top = 0;
       for (const l of me.levels){ if (l.at > t + 0.05) break; if (l.rms > top) top = l.rms; }
@@ -1807,14 +1736,14 @@
     };
     me.node.port.onmessage = ({ data }) => {
       if (!me.ready || me.ws.readyState !== 1) return;
-      const talking = me.playEnd > me.ctx.currentTime;
-      ear.hear(data.pcm, data.level, talking ? me.loudness() : 0, talking, Date.now(), data.before);
+      const talking = me.playEnd > vctx.currentTime;
+      ear.hear(data.pcm, data.level, talking ? me.loudness() : 0, talking, Date.now());
       talkLevel.style.transform = `scaleX(${talking && !ear.open ? 0 : Math.min(1, data.level * 6)})`;
     };
 
     me.clock = setInterval(() => {
       if (!me.ready) return;
-      const talking = me.playEnd > me.ctx.currentTime;
+      const talking = me.playEnd > vctx.currentTime;
       if (talking) me.quietSince = Date.now();
       const label = talking ? 'Speaking…' : me.thinking ? 'Thinking…' : 'Listening…';
       if (statusText.textContent !== label) setStatus(talking ? 'speaking' : me.thinking ? 'idle' : 'listening', label);
@@ -1857,7 +1786,7 @@
           report('call-ready', `${Date.now() - me.began}ms`);
           if (unanswered){ me.already = unanswered; me.say(unanswered); }
         } else if (m.type === 'UserStartedSpeaking'){
-          if (me.playEnd > me.ctx.currentTime) report('cut-in', `stopped ${Date.now() - me.ear.since}ms after the guest spoke, ${me.ear.note}`);
+          if (me.playEnd > vctx.currentTime) report('cut-in', `stopped ${Date.now() - me.ear.since}ms after the guest spoke, ${me.ear.note}`);
           me.hush();
           me.ear.rest();
           me.quietSince = Date.now();
@@ -1881,27 +1810,25 @@
     function hear(data){
       const pcm = new Int16Array(data, 0, data.byteLength >> 1);
       if (!pcm.length) return;
-      const sound = me.double ? me.double(pcm) : Float32Array.from(pcm, v => v / 32768);
-      const buf = me.ctx.createBuffer(1, sound.length, me.rate), out = buf.getChannelData(0), step = me.rate / 20;
-      out.set(sound);
-      const now = me.ctx.currentTime, exact = (t) => Math.ceil(t * me.rate) / me.rate;
-      if (me.playEnd < now + 0.02){
-        if (me.playEnd && !me.audioDone && now - me.playEnd < 0.6) me.gaps++;
-        me.playEnd = exact(now + 0.16);      // small cushion for mobile data
+      const buf = vctx.createBuffer(1, pcm.length, VOICE_RATE), out = buf.getChannelData(0);
+      for (let i = 0; i < pcm.length; i++) out[i] = pcm[i] / 32768;
+      if (me.playEnd < vctx.currentTime + 0.02){
+        if (me.playEnd && !me.audioDone && vctx.currentTime - me.playEnd < 0.6) me.gaps++;
+        me.playEnd = onSample(vctx.currentTime + 0.16);      // small cushion for mobile data
       }
-      for (let i = 0; i < out.length; i += step){
+      for (let i = 0; i < out.length; i += 1200){
         let pow = 0;
-        const end = Math.min(out.length, i + step);
+        const end = Math.min(out.length, i + 1200);
         for (let k = i; k < end; k++) pow += out[k] * out[k];
-        me.levels.push({ at: me.playEnd + i / me.rate, rms: Math.sqrt(pow / (end - i)) });
+        me.levels.push({ at: me.playEnd + i / 24000, rms: Math.sqrt(pow / (end - i)) });
       }
-      const n = me.ctx.createBufferSource();
+      const n = vctx.createBufferSource();
       n.buffer = buf;
       n.connect(me.out);
       n.start(me.playEnd);
       n.onended = () => { me.sources = me.sources.filter(x => x !== n); };
       me.sources.push(n);
-      me.playEnd = Math.round((me.playEnd + buf.duration) * me.rate) / me.rate;
+      me.playEnd = Math.round((me.playEnd + buf.duration) * VOICE_RATE) / VOICE_RATE;
       me.thinking = false;
       me.audioDone = false;
     }
