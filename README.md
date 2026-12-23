@@ -12,7 +12,7 @@ Ava is a voice receptionist for Indian hotels and resorts. Tap once to call the 
 - **You can talk over her.** A browser turns the microphone down while its speaker is playing, so an interruption arrives faint. The page learns how much of her own voice leaks back and treats anything above that as the guest, so she stops and listens.
 - **Front desk rules.** She politely refuses to cut the rate, reads a booking back before confirming it, and says she'll check when she doesn't know something.
 - **Knows the time.** What's open right now is worked out in code and handed to her, because a language model can't tell the time.
-- **Her voice arrives untouched.** It plays through its own 24 kHz output, the rate it is made at, so the browser doesn't stretch and dull it.
+- **Her voice arrives untouched.** It plays at the rate it is made at, so the browser doesn't stretch and dull it. On Android, using the browser's echo cancelling switches the whole phone to call audio, so there the page takes the raw microphone and cancels the echo itself with WebRTC's AEC3 in WebAssembly. The phone stays in full media sound during a call.
 - **Typing works too,** during a call or without one.
 - **Six more languages for calls:** Kannada, Tamil, Telugu, Marathi, Bengali and Gujarati. Malayalam and Punjabi use tap-to-talk with the browser's voice.
 
@@ -36,6 +36,7 @@ All three models run through Deepgram, so one key covers them. The key stays on 
 | Part | Where |
 |---|---|
 | Interface, microphone capture, audio playback | `index.html` |
+| Echo cancelling for Android calls | `echo/` |
 | Live call relay | `api/call.mjs`, `api/_call.mjs` |
 | Who Ava is, what she knows, how she talks | `api/_receptionist.mjs` |
 | Voices | `api/_voices.js` |

@@ -1727,6 +1727,7 @@
       if (me.source) me.source.disconnect();
       if (me.out) me.out.disconnect();
       if (me.node) me.node.disconnect();
+      if (me.hd) me.ctx.suspend();
       if (me.stream) me.stream.getTracks().forEach(t => t.stop());
       if (call === me) call = null;
       report('call-end', `${why} after ${Math.round((Date.now() - me.began) / 1000)}s, guest turns ${me.heard}, gaps in her voice ${me.gaps}`);
@@ -1776,6 +1777,14 @@
     } catch (e) {
       report('mic-failed', `${e.name} ${e.message} | ${navigator.userAgent}`);
       if (!live()) return;
+      if (me.hd && e.name !== 'NotAllowedError' && e.name !== 'NotFoundError'){
+        // This phone can't do the full-sound call, so do it the ordinary way.
+        if (me.stream) me.stream.getTracks().forEach(t => t.stop());
+        me.over = true;
+        echo = Promise.resolve(null);
+        startCall();
+        return;
+      }
       const blocked = e.name === 'NotAllowedError';
       me.end('no mic', blocked ? 'Microphone is blocked. Tap here to see the steps again.' : e.name === 'NotFoundError' ? 'No microphone found. You can type instead.' : 'The microphone is busy or unavailable. Close other apps using it, or type instead.');
       if (blocked) showMicHelp(3000);
