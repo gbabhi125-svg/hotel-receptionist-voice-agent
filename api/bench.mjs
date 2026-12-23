@@ -37,7 +37,7 @@ async function heard(pcm, rate){
 }
 const guestClip = async (text) => { const b = Buffer.from(await (await fetch('https://api.deepgram.com/v2/speak?' + new URLSearchParams({ model: 'flux-nikhil-hi', encoding: 'linear16', container: 'none', sample_rate: '16000' }), { method: 'POST', headers: { ...K(), 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })).arrayBuffer());
   const a = new Int16Array(b.buffer, b.byteOffset, b.length >> 1); let p = 0; for (const x of a) p += (x / 32768) ** 2; return { a, rms: Math.sqrt(p / a.length) }; };
-const oldEar = ({ send }) => { const q = new Int16Array(800); return { rest(){}, since: 0, note: '', hear(pcm, level, talking){ send(talking && level < 0.02 ? q : pcm); } }; };
+const oldEar = ({ send }) => { const q = new Int16Array(800); return { rest(){}, since: 0, note: '', hear(pcm, level, mine, talking){ send(talking && level < 0.02 ? q : pcm); } }; };
 // A call where the guest talks over Ava, with her voice leaking back into the microphone.
 async function overtalk(kind, leak, plan){
   const out = [], t0 = Date.now(), T = () => ((Date.now() - t0) / 1000).toFixed(1) + 's ';
@@ -70,7 +70,8 @@ async function overtalk(kind, leak, plan){
       if (t && cache){ const k = Math.floor((now - playStart) * 24 + i * 1.5); if (k >= 0 && k < cache.length) v += cache[k] / 32768 * leak * gain; }
       f[i] = Math.max(-1, Math.min(1, v)) * 32767; pow += v * v;
     }
-    ear.hear(f, Math.sqrt(pow / 800), t, now);
+    let mine = 0; if (t && cache) for (let b = 0; b < 11; b++){ const s = Math.floor((now - playStart - b * 50) * 24); let q = 0, c = 0; for (let k = Math.max(0, s); k < Math.min(cache.length, s + 1200); k++){ q += (cache[k] / 32768) ** 2; c++; } if (c) mine = Math.max(mine, Math.sqrt(q / c)); }
+    ear.hear(f, Math.sqrt(pow / 800), mine, t, now);
   };
   let next = Date.now(); const loop = setInterval(() => { while (Date.now() >= next){ frame(); next += 50; } }, 10);
   const until = async (fn, ms) => { const s = Date.now(); while (Date.now() - s < ms && !done){ if (fn()) return true; await new Promise(r => setTimeout(r, 15)); } return false; };
