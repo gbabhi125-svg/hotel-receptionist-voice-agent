@@ -1,55 +1,50 @@
 import { WebSocket } from 'ws';
-import { callSettings } from './_call.mjs';
-import { GET as say } from './say.mjs';
-import { POST as chat } from './chat.mjs';
 export const maxDuration = 120;
 const K = () => ({ Authorization: 'Token ' + process.env.DEEPGRAM_API_KEY });
-const CALLS = {
-  a: ["Hi, what are your room rates?", "Is there a bar? Till what time?", "What time is breakfast?", "Accha, and pool timing?", "Breakfast kitne baje milta hai?", "Okay, and what is the check-out time?", "I want the Deluxe Room from twenty eighth December, for two nights, two people.", "My name is Rahul, nine eight seven six five zero one two three four."],
-  c: ["Namaste ji, what is the room rate?", "Accha, is breakfast included?", "Ek night ka price kya hai?", "Okay ji, and do you have a gym?", "Hello, namaste, I want to book a room for tomorrow.", "Arre, room service hai kya?", "Accha okay. How far is the airport?", "Namaste, is the bar open now?"],
-  d: ["Room ka rate kya hai?", "Gym kab tak khula hai?", "Is the bar open right now?", "Room service hai kya abhi?", "Okay, what time is check-in?"],
-  e: ["Breakfast kitne baje milta hai?", "Accha, and pool timing?", "Accha, spa timing?", "Thoda kam karo na.", "Accha okay, parking?", "Theek hai, and check-out time?", "Bar timing?", "Kab khulta hai bar?"],
-  b: ["Namaste, do you have rooms available for tomorrow?", "Can you do it for less?", "Is the spa open now?", "थोड़ा कम कीजिए ना, तीन रात रुकना है।", "Is airport pickup there?", "What is your cancellation policy?", "Okay thanks, bye."]
+const V = { preeti: '92da9281-7cf3-4c61-be0f-face03a3312f', shailika: 'b3610b4c-0fd6-4912-89d1-ace6cb6054dd', arushi: '95d51f79-c397-46f9-b49a-23763d3eaa2d', siya: '4459a9a5-69d6-4680-b970-e13dc51845b6',
+  lavanya: 'c6bbc7d5-4b35-4d49-b1c6-4417019a61c1', kavita: '56e35e2d-6eb6-4226-ab8b-9776515a7094', kiara: 'f8f5f1b2-f02d-4d8e-a40d-fd850a487b3d', janvi: '7ea5e9c2-b719-4dc3-b870-5ba5f14d31d8' };
+const LINES = {
+  en: "Hi, good evening! Yeah, we do have rooms for tomorrow. The Deluxe is forty-five hundred a night, and breakfast's included. So, how many nights are you staying?",
+  sorry: "Oh no, I'm so sorry about that. Let me send someone up right away, okay? Could you tell me your room number?",
+  laugh: "[laughter] I wish I could! The rates are fixed, but breakfast and Wi-Fi are on us.",
+  haha: "Haha, I wish I could! The rates are fixed, but breakfast and Wi-Fi are on us.",
+  hi: "Haan ji, kal ke liye room available hai. Deluxe Room saadhe chaar hazaar rupaye ka hai, aur breakfast included hai. Kitne din rukna hai aapko?",
+  dev: "हाँ जी, कल के लिए room available है। Deluxe Room साढ़े चार हज़ार रुपये का है, और breakfast included है। कितने दिन रुकना है आपको?"
 };
-const Q = ["Check-in is from 12 noon, and check-out is at 11 in the morning. What time do you expect to arrive?", "The Deluxe Room is 4,500 rupees a night, the Premier Suite is 7,800 rupees, and the Executive Suite is 12,500 rupees. That's plus tax, with breakfast included.", "Yes, we have both. The pool is open from 7 in the morning till 9 at night, and the spa from 9 in the morning till 8 in the evening.", "Yes, we have a bar, and it's open till about 11 at night.", "You can cancel free of charge up to 48 hours before check-in. After that, we charge one night."];
-async function hear(pcm){
-  const r = await fetch('https://api.deepgram.com/v1/listen?model=nova-3&language=multi&encoding=linear16&sample_rate=24000&channels=1&numerals=false', { method: 'POST', headers: K(), body: pcm });
-  const j = await r.json(); return j.results ? j.results.channels[0].alternatives[0].transcript : JSON.stringify(j);
+function speak(provider, text, rate){
+  return new Promise((res) => {
+    const out = []; const t0 = Date.now(); let first = 0, err = '';
+    const ws = new WebSocket('wss://agent.deepgram.com/v1/agent/converse', { headers: K() });
+    const stop = setTimeout(() => ws.close(), 25000);
+    ws.on('message', (d, b) => {
+      if (b){ first = first || Date.now() - t0; out.push(d); return; }
+      const m = JSON.parse(d.toString());
+      if (m.type === 'Welcome') ws.send(JSON.stringify({ type: 'Settings', audio: { input: { encoding: 'linear16', sample_rate: 16000 }, output: { encoding: 'linear16', sample_rate: rate, container: 'none' } },
+        agent: { greeting: text, listen: { provider: { type: 'deepgram', model: 'nova-3', version: 'v1' } }, think: { provider: { type: 'google', model: 'gemini-3.5-flash-lite' }, prompt: 'x' }, speak: { provider } } }));
+      if (m.type === 'Error' || m.type === 'Warning') err += m.code + ' ' + m.description + '; ';
+      if (m.type === 'AgentAudioDone' || m.type === 'Error') ws.close();
+    });
+    ws.on('close', () => { clearTimeout(stop); res({ pcm: Buffer.concat(out), first, err }); }); ws.on('error', e => { err += e.message; });
+  });
+}
+async function heard(pcm, rate){
+  const r = await fetch(`https://api.deepgram.com/v1/listen?model=nova-3&language=multi&encoding=linear16&sample_rate=${rate}&channels=1`, { method: 'POST', headers: K(), body: pcm });
+  const j = await r.json(); return j.results ? j.results.channels[0].alternatives[0].transcript : JSON.stringify(j).slice(0, 200);
 }
 export async function GET(req){
-  const u = new URL(req.url).searchParams, c = u.get('c'), out = [];
-  const done = () => new Response(out.join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
-  if (c === 'q'){
-    out.push(...await Promise.all(Q.map(async t => { const r = await say(new Request('https://x/api/say?lang=en-IN&voice=preeti&text=' + encodeURIComponent(t))); return 'HEARD: ' + await hear(Buffer.from(await r.arrayBuffer())); })));
-    return done();
+  const u = new URL(req.url).searchParams;
+  if (u.get('guest')){      // a different person's voice, for the talk-over test page
+    const r = await fetch('https://api.deepgram.com/v2/speak?' + new URLSearchParams({ model: 'flux-nikhil-hi', encoding: 'linear16', container: 'none', sample_rate: '24000' }), { method: 'POST', headers: { ...K(), 'Content-Type': 'application/json' }, body: JSON.stringify({ text: u.get('guest').slice(0, 200) }) });
+    return new Response(r.body, { headers: { 'Cache-Control': 'public, s-maxage=86400' } });
   }
-  if (c === 't'){
-    const past = [{ role: 'user', content: 'breakfast kab milta hai?' }, { role: 'assistant', content: 'Subah saat se saadhe das tak.' }];
-    for (const t of ["Is there a bar on-site?", "What time is check-in?", "kitna hai room ka?", "executive suite ka rate batao", "gym kab khulta hai?", "When does the bar open?", "cancel karna ho toh?", "acha, and the pool?", "Can you reduce it?"]){
-      const r = await chat(new Request('https://x/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', origin: 'https://x', host: 'x', 'x-forwarded-host': 'x' }, body: JSON.stringify({ hotel: 'Grand Horizon Hotel', type: 'hotel', lang: 'en-IN', messages: [...past, { role: 'user', content: t }] }) }));
-      const j = await r.json(); out.push(t + '  =>  ' + (j.reply || JSON.stringify(j)));
-    }
-    return done();
-  }
-  const lines = await Promise.all(CALLS[c].map(async text => Buffer.from(await (await fetch('https://api.deepgram.com/v2/speak?' + new URLSearchParams({ model: 'flux-nikhil-hi', encoding: 'linear16', container: 'none', sample_rate: '16000' }), { method: 'POST', headers: { ...K(), 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) })).arrayBuffer())));
-  const ws = new WebSocket('wss://agent.deepgram.com/v1/agent/converse', { headers: K() });
-  const voice = []; let sending = null, spoken = 0, playUntil = 0, turn = 0, ready = false, over = false; const silence = Buffer.alloc(1600);
-  await new Promise(res => {
-    const stop = setTimeout(() => ws.close(), 95000);
-    const pump = setInterval(() => {
-      if (!ready || ws.readyState !== 1) return;
-      if (sending){ ws.send(sending.subarray(0, 1600)); sending = sending.subarray(1600); if (!sending.length){ sending = null; spoken = Date.now(); } }
-      else { ws.send(silence); if (over && Date.now() > playUntil + 200){ if (turn < lines.length){ over = false; sending = lines[turn++]; } else ws.close(); } }
-    }, 50);
-    ws.on('close', () => { clearTimeout(stop); clearInterval(pump); res(); }); ws.on('error', e => out.push('error ' + e.message));
-    ws.on('message', (d, b) => {
-      if (b){ if (spoken){ out.push('   (' + (Date.now() - spoken) + ' ms)'); spoken = 0; } voice.push(d); playUntil = Math.max(playUntil, Date.now()) + d.length / 48; return; }
-      const m = JSON.parse(d.toString());
-      if (m.type === 'Welcome') ws.send(JSON.stringify(callSettings({ hotel: 'Grand Horizon Hotel', type: 'hotel', lang: 'en-IN', greeting: 'Good evening, Grand Horizon Hotel, this is Ava. How can I help?' })));
-      if (m.type === 'SettingsApplied') ready = true; if (m.type === 'AgentAudioDone') over = true;
-      if (m.type === 'ConversationText') out.push((m.role === 'user' ? 'GUEST: ' : 'AVA:   ') + m.content); if (m.type === 'FunctionCallRequest' || m.type === 'Error'){ out.push(m.type); ws.close(); }
-    });
-  });
-  out.push('HEARD: ' + await hear(Buffer.concat(voice)));
-  return done();
+  // jobs: voice.lang.line.rate.speed, comma separated
+  const jobs = (u.get('j') || '').split(',').filter(Boolean).slice(0, 8);
+  const out = await Promise.all(jobs.map(async (job) => {
+    const [v, l, line, rate = '24000', speed] = job.split('_');
+    const p = { type: 'cartesia', model_id: 'sonic-3.6', voice: { mode: 'id', id: V[v] } };
+    if (l !== 'none') p.language = l; if (speed) p.speed = Number(speed);
+    const r = await speak(p, LINES[line], Number(rate));
+    return { job, first: r.first, err: r.err, secs: +(r.pcm.length / 2 / rate).toFixed(2), heard: r.pcm.length ? await heard(r.pcm, rate) : '', ...(u.get('audio') ? { pcm: r.pcm.toString('base64') } : {}) };
+  }));
+  return Response.json(out, { headers: { 'Cache-Control': 'no-store' } });
 }

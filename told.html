@@ -1,0 +1,1864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><script>
+// TEST PAGE ONLY: a pretend guest who talks over Ava.
+(() => {
+  const T = new AudioContext(), mix = T.createMediaStreamDestination(), log = [], t0 = Date.now();
+  window.testLog = log;
+  const note = (m) => { log.push(((Date.now() - t0) / 1000).toFixed(1) + 's ' + m); const e = document.getElementById('testLog'); if (e) e.textContent = log.join('\n'); };
+  addEventListener('DOMContentLoaded', () => { const e = document.createElement('pre'); e.id = 'testLog'; e.setAttribute('role', 'note'); e.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99;background:#000;color:#0f0;font:11px monospace;max-height:45vh;overflow:auto;margin:0;white-space:pre-wrap'; document.body.append(e); });
+  navigator.mediaDevices.getUserMedia = async () => { await T.resume(); return mix.stream; };
+  // what leaks from the speaker back into the microphone after echo cancelling
+  const real = AudioNode.prototype.connect; let echo;
+  AudioNode.prototype.connect = function(to, ...r){
+    if (this.context !== T && to === this.context.destination && this instanceof GainNode){
+      const tap = this.context.createMediaStreamDestination(); real.call(this, tap);
+      const back = T.createMediaStreamSource(tap.stream); echo = T.createGain(); echo.gain.value = ECHO; real.call(back, echo); real.call(echo, mix);
+    }
+    return real.call(this, to, ...r);
+  };
+  const q = new URLSearchParams(location.search), ECHO = +(q.get('echo') || 0.02);
+  const clips = {};
+  async function clip(text){
+    if (clips[text]) return clips[text];
+    const pcm = new Int16Array(await (await fetch('/api/bench?guest=' + encodeURIComponent(text))).arrayBuffer()), b = T.createBuffer(1, pcm.length, 24000), d = b.getChannelData(0);
+    let pow = 0; for (let i = 0; i < pcm.length; i++){ d[i] = pcm[i] / 32768; pow += d[i] * d[i]; }
+    b.rms = Math.sqrt(pow / pcm.length); return clips[text] = b;
+  }
+  async function speak(text, rms){ const b = await clip(text), n = T.createBufferSource(), g = T.createGain(); n.buffer = b; g.gain.value = rms / b.rms; n.connect(g); g.connect(mix); n.start(); note('GUEST ' + (status() === 'Speaking…' ? 'CUTS IN' : 'says') + ' (' + rms + '): ' + text); return b.duration * 1000; }
+  const status = () => (document.getElementById('statusText') || {}).textContent, wait = (ms) => new Promise(r => setTimeout(r, ms));
+  const until = async (f, ms) => { const s = Date.now(); while (Date.now() - s < ms){ if (f()) return Date.now() - s; await wait(20); } return -1; };
+  const PLAN = [["What are your room rates?", "Wait wait, is breakfast included?", 0.05], ["Tell me about the pool and the spa and all the timings.", "Okay stop. Do you have parking?", 0.012], ["What rooms do you have, and what is the cancellation policy?", "Excuse me, can I book for tomorrow?", 0.008]];
+  window.runTest = async () => {
+    for (const p of PLAN){ await clip(p[0]); await clip(p[1]); }
+    note('clips ready'); document.getElementById('talkBtn').click();
+    await until(() => status() === 'Listening…' || status() === 'Speaking…', 15000);
+    await until(() => status() === 'Listening…', 15000); await wait(700);
+    for (const [ask, cut, level] of PLAN){
+      await wait(await speak(ask, 0.06)); 
+      const got = await until(() => status() === 'Speaking…', 8000); note('Ava answers after ' + got + 'ms'); await wait(1300);
+      if (status() !== 'Speaking…'){ note('she had already finished or stopped'); }
+      const len = await speak(cut, level), stop = await until(() => status() !== 'Speaking…', 9000);
+      note(stop < 0 ? '>>> SHE NEVER STOPPED' : '>>> she stopped after ' + stop + 'ms (guest line is ' + Math.round(len) + 'ms)');
+      await wait(Math.max(0, len - stop)); await until(() => status() === 'Speaking…', 6000); await until(() => status() === 'Listening…', 14000); await wait(600);
+    }
+    note('CHAT: ' + [...document.querySelectorAll('#chat > *')].map(e => e.innerText.replace(/\n/g, ': ')).join(' | ')); document.getElementById('talkBtn').click(); note('DONE');
+  };
+  addEventListener('load', () => { const b = document.createElement('button'); b.textContent = 'Run the test'; b.style.cssText = 'position:fixed;bottom:45%;right:0;z-index:100'; b.onclick = () => { T.resume(); b.remove(); runTest(); }; document.body.append(b); });
+})();
+</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Front Desk</title>
+<meta name="theme-color" content="#0c1420">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&display=swap">
+<style>
+  :root{
+    --ink:#0c1420; --text:#eef3f8; --muted:#a9b8c8; --line:rgba(255,255,255,0.14); --glass:rgba(255,255,255,0.07);
+    --teal:#7fd0d8; --sand:#e2bd84;
+  }
+  *{box-sizing:border-box;}
+  html{background:var(--ink);}
+  body{margin:0; min-height:100vh; color:var(--text); font-family:'Figtree',system-ui,sans-serif; font-size:16px; line-height:1.5; overflow-x:hidden;}
+  button,input,select{font:inherit; color:inherit;}
+  button{cursor:pointer;}
+  [hidden]{display:none !important;}
+  :focus-visible{outline:2px solid var(--sand); outline-offset:3px;}
+
+  /* Soft light behind the glass. Still, so it costs nothing while you talk. */
+  .stage{position:fixed; inset:0; z-index:-1;
+    background:
+      radial-gradient(48vmax 42vmax at 12% 8%, rgba(46,120,132,0.62), transparent 70%),
+      radial-gradient(46vmax 46vmax at 96% 28%, rgba(64,82,150,0.5), transparent 70%),
+      radial-gradient(50vmax 40vmax at 60% 108%, rgba(150,108,62,0.38), transparent 70%),
+      var(--ink);}
+
+  .app{max-width:860px; margin:0 auto; padding:32px 20px 40px;}
+  header{display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 6px 18px;}
+  h1{margin:0; font-size:26px; font-weight:600; line-height:1.2; letter-spacing:-0.01em; text-wrap:balance;}
+  .brand p{margin:2px 0 0; color:var(--muted);}
+
+  /* Glass: a panel, and lighter layers resting on it */
+  .panel{border-radius:28px; padding:22px; border:1px solid var(--line);
+    background:linear-gradient(160deg, rgba(255,255,255,0.13), rgba(255,255,255,0.05) 60%);
+    box-shadow:0 30px 70px -20px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.2);
+    -webkit-backdrop-filter:blur(22px) saturate(130%); backdrop-filter:blur(22px) saturate(130%);}
+  .settings-toggle, .chip, .send, .mute-btn{border:1px solid var(--line); background:var(--glass);}
+  .settings-toggle:hover, .chip:hover, .send:hover, .mute-btn:hover{background:rgba(255,255,255,0.14);}
+  .settings-toggle{flex-shrink:0; padding:9px 16px; border-radius:999px;}
+
+  .settings{display:flex; flex-wrap:wrap; align-items:flex-end; gap:14px; padding:18px 20px; margin-bottom:16px; border-radius:20px; border:1px solid var(--line); background:rgba(255,255,255,0.08);}
+  .settings.collapsed{display:none;}
+  .settings .field{display:flex; flex-direction:column; gap:5px;}
+  .settings label{font-size:14px; color:var(--muted);}
+  .settings input, .settings select{padding:10px 12px; border-radius:12px; border:1px solid var(--line); background:#1b2735; min-width:150px;}
+  #hotelNameInput{min-width:250px;}
+  .settings button{padding:10px 18px; border-radius:12px; border:0; background:var(--sand); color:#2a1c06; font-weight:600;}
+  .settings .note{flex-basis:100%; font-size:14px; color:var(--muted); max-width:75ch;}
+
+  .chat{height:min(46vh, 420px); overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding:4px 6px 4px 2px; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,0.25) transparent;}
+  .msg{max-width:80%; padding:10px 15px; border-radius:18px;}
+  .msg .tag{display:block; font-size:13px; color:var(--muted);}
+  .msg.bot{align-self:flex-start; background:rgba(255,255,255,0.1); border-bottom-left-radius:5px;}
+  .msg.user{align-self:flex-end; background:rgba(127,208,216,0.2); border-bottom-right-radius:5px;}
+
+  .mic-help{margin:14px 0 0; padding:14px 16px; border-radius:16px; background:#f6e5c9; color:#33240b; font-size:15px;}
+  .mic-help ol{margin:6px 0; padding-left:20px;}
+
+  /* The call */
+  .line{display:flex; align-items:center; gap:9px; margin:18px 4px 12px; min-height:24px;}
+  .status{display:flex; align-items:center; gap:9px; font-weight:600; white-space:nowrap;}
+  .dot{width:10px; height:10px; border-radius:50%; background:rgba(255,255,255,0.35);}
+  .dot.listening{background:var(--teal);} .dot.speaking{background:var(--sand);}
+  .hint{margin:0; color:var(--muted); font-size:15px;}
+  .talk{position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; gap:11px; width:100%; padding:17px; border-radius:18px; border:1px solid rgba(255,255,255,0.35); font-size:18px; font-weight:600;
+    color:#062a2e; background:linear-gradient(180deg, #a5e2e6, #67bcc6);}
+  .talk svg{position:relative; width:21px; height:21px; fill:currentColor;}
+  .talk b{position:relative; font-weight:600;}
+  .talk.on{color:#fff; background:linear-gradient(180deg, #d9645f, #b5403d); border-color:rgba(255,255,255,0.25);}
+  .talk.on svg{transform:rotate(135deg);}
+  .talk:disabled{opacity:.7;}
+  /* Your voice level, so you can see you're being heard */
+  #talkLevel{position:absolute; inset:0; background:rgba(255,255,255,0.22); transform:scaleX(0); transform-origin:0 50%; transition:transform .1s linear;}
+
+  .controls{display:flex; gap:10px; margin-top:12px;}
+  .text-input{flex:1; min-width:0; display:flex; gap:8px;}
+  .text-input input{flex:1; min-width:0; padding:13px 16px; border-radius:14px; border:1px solid var(--line); background:rgba(6,12,20,0.38);}
+  .text-input input::placeholder{color:#9fb0c2;}
+  .send, .mute-btn{border-radius:14px; padding:0 17px;}
+  .mute-btn{display:grid; place-items:center; width:50px; padding:0; flex-shrink:0;}
+  .mute-btn svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;}
+  .mute-btn .cross{display:none;}
+  .mute-btn.off .waves{display:none;} .mute-btn.off .cross{display:inline;}
+
+  .quickrow{display:flex; flex-wrap:wrap; gap:8px; margin-top:18px; justify-content:center;}
+  .chip{padding:9px 15px; border-radius:999px; font-size:15px;}
+
+  /* Phone: same glass, drawn without live blur so it stays smooth; the call button stays under your thumb. */
+  html.phone .panel{-webkit-backdrop-filter:none; backdrop-filter:none; border-radius:24px; padding:14px;}
+  html.phone .app{padding:16px 12px 110px;}
+  html.phone header{margin:0 4px 14px;}
+  html.phone h1{font-size:21px;}
+  html.phone .settings-toggle{padding:7px 13px; font-size:15px;}
+  html.phone .settings .field{flex:1 1 45%;} html.phone .settings input, html.phone .settings select{min-width:0; width:100%;}
+  html.phone .chat{height:44vh; min-height:250px;}
+  html.phone .msg{max-width:88%;}
+  html.phone .line{flex-wrap:wrap; margin:12px 4px 0; gap:3px 9px;}
+  html.phone .text-input input{font-size:16px;}
+  html.phone .mute-btn, html.phone .send{min-height:50px;}
+  html.phone .talk{position:fixed; z-index:5; left:12px; right:12px; bottom:16px; width:auto; box-shadow:0 14px 34px rgba(0,0,0,0.5);}
+  html.phone .app::after{content:""; position:fixed; z-index:4; left:0; right:0; bottom:0; height:112px; pointer-events:none; background:linear-gradient(180deg, transparent, rgba(12,20,32,0.94) 60%);}
+  html.phone .chip{font-size:14.5px; padding:8px 12px;}
+
+  @media (prefers-reduced-motion:reduce){ *{transition:none !important;} }
+</style>
+<script id="layout">
+  // Phone layout. Chrome's "Desktop site" setting pretends the phone is a wide monitor and
+  // shrinks the page, so on a tall touch screen we scale back up to a readable size.
+  function fitScreen(){
+    const root = document.documentElement;
+    const tallTouch = matchMedia('(pointer: coarse)').matches && innerWidth / innerHeight < 0.68;
+    const zoom = tallTouch && innerWidth > 640 ? innerWidth / 412 : 1;
+    root.classList.toggle('phone', innerWidth <= 640 || zoom > 1);
+    root.style.zoom = zoom;
+  }
+  fitScreen();
+  addEventListener('resize', fitScreen);
+</script>
+</head>
+<body>
+<div class="stage" aria-hidden="true"></div>
+<div class="app">
+  <header>
+    <div class="brand">
+      <h1 id="brandTitle">Front Desk</h1>
+      <p id="brandSubtitle">Front Desk</p>
+    </div>
+    <button type="button" class="settings-toggle" id="settingsToggle" aria-expanded="false" aria-controls="settingsPanel"><span id="settingsToggleLabel">Settings</span></button>
+  </header>
+
+  <div class="settings collapsed" id="settingsPanel">
+    <div class="field">
+      <label for="hotelNameInput">Property name</label>
+      <input id="hotelNameInput" type="text" placeholder="e.g. Shivani Grand Hotel, Lake View Resort" value="Grand Horizon Hotel &amp; Resort">
+    </div>
+    <div class="field">
+      <label for="propertyType">Property type</label>
+      <select id="propertyType">
+        <option value="hotel">Hotel</option>
+        <option value="resort">Resort</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="langSelect">Language</label>
+      <select id="langSelect">
+        <option value="en-IN">English and Hindi</option>
+        <option value="kn-IN">Kannada</option>
+        <option value="ta-IN">Tamil</option>
+        <option value="te-IN">Telugu</option>
+        <option value="ml-IN">Malayalam</option>
+        <option value="mr-IN">Marathi</option>
+        <option value="bn-IN">Bengali</option>
+        <option value="gu-IN">Gujarati</option>
+        <option value="pa-IN">Punjabi</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="avaVoice">Ava's voice</label>
+      <select id="avaVoice">
+        <option value="preeti">Preeti</option>
+        <option value="shailika">Shailika</option>
+        <option value="arushi">Arushi</option>
+        <option value="siya">Siya</option>
+      </select>
+    </div>
+    <button id="applySettings">Update</button>
+    <div class="field" hidden>
+      <label for="voiceSelect">Backup voice (Malayalam, Punjabi)</label>
+      <select id="voiceSelect"><option value="">Loading voices…</option></select>
+    </div>
+    <div class="note">Works for any Indian hotel or resort, just change the name and type above and Ava adapts her answers (business-centre info for a hotel, beach/pool activities for a resort). Rates are shown in ₹.</div>
+  </div>
+
+  <main class="panel" id="callTile">
+    <div class="chat" id="chat" role="log" aria-live="polite" tabindex="0" aria-label="Conversation with Ava"></div>
+    <div class="mic-help" id="micHelp" role="alert" hidden>
+        <b>Your browser is blocking the microphone</b>
+        <ol>
+          <li>Open this page in the Chrome app.</li>
+          <li>Tap the icon to the left of the web address, then <b>Permissions</b>.</li>
+          <li>Turn on <b>Microphone</b> and reload the page.</li>
+        </ol>
+        <span>No Microphone option there? Open phone Settings, Apps, Chrome, Permissions, Microphone, and choose Allow.</span>
+      </div>
+    <div class="line">
+      <div class="status" role="status"><span class="dot" id="statusDot"></span><span id="statusText">Ready</span></div>
+      <p class="hint" id="talkHint">Tap once and just talk. English or Hindi, both are fine.</p>
+    </div>
+    <button type="button" class="talk" id="talkBtn"><span id="talkLevel"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02z"/></svg><b id="talkText">Call the front desk</b></button>
+    <div class="controls">
+      <div class="text-input">
+        <input id="textInput" type="text" placeholder="Or type here" aria-label="Type a message" autocomplete="off">
+        <button type="button" class="send" id="sendBtn">Send</button>
+      </div>
+      <button type="button" class="mute-btn" id="muteBtn" aria-label="Turn Ava's voice off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="cross" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+    </div>
+  </main>
+
+  <div class="quickrow" id="quickRow"></div>
+</div>
+
+<script>
+(function(){
+  const chat = document.getElementById('chat');
+  const textInput = document.getElementById('textInput');
+  const sendBtn = document.getElementById('sendBtn');
+  const statusDot = document.getElementById('statusDot');
+  const statusText = document.getElementById('statusText');
+  const muteBtn = document.getElementById('muteBtn');
+  const quickRow = document.getElementById('quickRow');
+  const hotelNameInput = document.getElementById('hotelNameInput');
+  const propertyType = document.getElementById('propertyType');
+  const applySettings = document.getElementById('applySettings');
+  const brandTitle = document.getElementById('brandTitle');
+  const brandSubtitle = document.getElementById('brandSubtitle');
+  const voiceSelect = document.getElementById('voiceSelect');
+  const langSelect = document.getElementById('langSelect');
+  const avaVoice = document.getElementById('avaVoice');
+  const settingsToggle = document.getElementById('settingsToggle');
+  const settingsPanel = document.getElementById('settingsPanel');
+  const settingsToggleLabel = document.getElementById('settingsToggleLabel');
+
+  // Tucked away by default so the first thing anyone sees is the call itself, like an actual
+  // guest-facing line, rather than a row of property-name and voice-picker dropdowns.
+  settingsToggle.addEventListener('click', () => {
+    const nowOpen = settingsPanel.classList.toggle('collapsed') === false;
+    settingsToggle.setAttribute('aria-expanded', nowOpen);
+    settingsToggleLabel.textContent = nowOpen
+      ? 'Close settings'
+      : 'Settings';
+  });
+
+  let muted = false;
+
+  const AGENT_NAME = "Ava";
+  let HOTEL = hotelNameInput.value.trim() || "our hotel";
+  let TYPE = propertyType.value; // 'hotel' or 'resort'
+  let LANG = langSelect.value;   // BCP-47 code, e.g. 'hi-IN'
+
+  function daypart(){
+    const h = +new Date().toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false });
+    return h >= 5 && h < 12 ? 'Good morning' : h >= 12 && h < 17 ? 'Good afternoon' : h >= 17 && h < 22 ? 'Good evening' : 'Hello';
+  }
+  function propertyWord(){ return TYPE === 'resort' ? 'resort' : 'hotel'; }
+
+  function refreshBrand(){
+    brandTitle.textContent = HOTEL;
+    document.title = HOTEL + ' | Front Desk';
+    brandSubtitle.textContent = 'Front Desk';
+  }
+  refreshBrand();
+
+  // ---------- Translations for the core conversation (FAQ answers stay in English) ----------
+  const TRANSLATIONS = {
+    'en-IN': {
+      callGreet: "{daypart}, {hotel}, this is Ava. How can I help?",
+      callBack: "Hi, yes, go ahead.",
+      greet: "Good day, thanks for calling {hotel}. This is Ava at the front desk, how can I help?",
+      greetReply: "Hello{name}! This is Ava at {hotel}. What can I do for you?",
+      thanks: "You're welcome! Anything else?",
+      bye: "Thanks for calling{name}. Take care, bye!",
+      escalate: "Of course. Give me one moment, I'll put you through to my manager.",
+      complaintAsk: "Oh no, I'm so sorry about that. Which room are you in?",
+      complaintFlagged: "Okay, room {room}. I'm letting our duty manager know right now, someone will be with you in about fifteen minutes. Anything else in the meantime?",
+      complaintNoRoom: "Sorry, I didn't catch the room number. Could you say it once more?",
+      complaintFollowup: "Let me check. Yes, room {room} is with our duty manager, they're on their way. Sorry to keep you waiting.",
+      bookingAsk: "Sure, I can do that for you. What dates are you looking at, and how many guests?",
+      bookingRoom: "Okay, {details}. I've got {opts}. Which would you like?",
+      bookingConfirm: "Lovely, the {room}. Can I take your name and a phone number?",
+      bookingDone: "All done, your {room} is booked. You'll get the confirmation on your phone. Anything else I can help with?",
+      price: "Sure. {rooms}. That's plus tax, with breakfast included. Did you have dates in mind?",
+      fallback: "Sorry, I didn't quite get that. Could you say it again?",
+      settingsApplied: "Got it. I'll answer now as if you're calling {hotel}. What would you like to know?",
+      checkIn: "Check-in's from 12 noon. If you're getting in earlier, tell me your arrival time and I'll see what we can do.",
+      checkOut: "Check-out's at 11 in the morning. If you need a bit longer, just let us know and we'll try to help.",
+      wifi: "Wi-Fi's free for all our guests. The password is on the welcome card in your room."
+    },
+    'hi-IN': {
+      greet: "नमस्ते, {hotel} में कॉल करने के लिए धन्यवाद। मैं एवा हूं, फ्रंट डेस्क से। मैं कमरे की दरें बता सकती हूं, बुकिंग कर सकती हूं, या आपके ठहरने से जुड़े सवालों के जवाब दे सकती हूं।",
+      greetReply: "नमस्ते{name}! आपने {hotel} से संपर्क किया है, मैं एवा हूं, फ्रंट डेस्क पर। बताइए, बुकिंग चाहिए, कमरे की जानकारी, या कुछ और?",
+      thanks: "कभी भी! क्या किसी और चीज़ में मदद कर सकती हूं?",
+      bye: "{hotel} को कॉल करने के लिए बहुत धन्यवाद{name}। अपना ख्याल रखिए, फिर मिलेंगे।",
+      escalate: "बिल्कुल, एक पल दीजिए, मैं हमारी टीम के किसी सदस्य से आपकी बात करवाती हूं।",
+      complaintAsk: "यह सुनकर अफ़सोस हुआ। ऐसा नहीं होना चाहिए था। अपना कमरा नंबर बता सकते हैं, ताकि मैं तुरंत किसी को भेज सकूं?",
+      complaintFlagged: "धन्यवाद। मैंने कमरा {room} की जानकारी ड्यूटी मैनेजर को दे दी है, 15 मिनट में कोई आपके पास पहुंच जाएगा। और कुछ चाहिए?",
+      complaintNoRoom: "कोई बात नहीं। जब भी कमरा नंबर मिल जाए, बता दीजिएगा, या मैं किसी को आपको ढूंढने भेज सकती हूं।",
+      bookingAsk: "{hotel} में बुकिंग में खुशी से मदद करूंगी। अभी हमारे पास हैं: {rooms}, टैक्स अलग से। किन तारीखों के बारे में सोच रहे हैं, और कितने मेहमान होंगे?",
+      bookingRoom: "ठीक है, नोट कर लिया, \"{details}\"। कौन सा कमरा पसंद करेंगे: {opts}?",
+      bookingConfirm: "बढ़िया, मैंने {room} के लिए अस्थायी होल्ड लगा दिया है। बुकिंग पक्की करने के लिए नाम और फोन नंबर बता सकते हैं?",
+      bookingDone: "बस इतना ही चाहिए था, आपकी बुकिंग हो गई! {room} के लिए जल्द ही आपके फोन पर पुष्टि आ जाएगी, दर के साथ जीएसटी भी जुड़ेगा। और कुछ पूछना है?",
+      price: "मौजूदा दरें: {rooms}, टैक्स अलग से, नाश्ता और वाई-फाई शामिल है। क्या मैं आपकी तारीखों के लिए उपलब्धता देखूं?",
+      fallback: "मैं सही जवाब देना चाहती हूं। क्या आप इसे दूसरे तरीके से कह सकते हैं? मैं बुकिंग, दरें, सुविधाएं, खाना, या चेक-इन और चेक-आउट समय में मदद कर सकती हूं, या किसी असली व्यक्ति से बात करवा सकती हूं।",
+      settingsApplied: "ठीक है, अब मैं {hotel} की ओर से जवाब दूंगी। क्या जानना चाहेंगे?",
+      checkIn: "चेक-इन दोपहर 12 बजे से है, और चेक-आउट सुबह 11 बजे तक, यह आम समय है। अगर फ्लाइट या ट्रेन जल्दी आ रही है, तो बताइए, हम कोशिश करेंगे।",
+      checkOut: "चेक-आउट सुबह 11 बजे तक है। अगर देर हो रही है, तो कुछ घंटों का विस्तार छोटे शुल्क पर मिल सकता है, जाने वाले दिन सुबह डेस्क पर पूछ लीजिएगा।",
+      wifi: "पूरी प्रॉपर्टी में वाई-फाई मुफ्त है। नेटवर्क नाम और पासवर्ड आपके वेलकम कार्ड पर है, अगर खो गया है, तो डेस्क पर किसी से पूछ लीजिए।"
+    },
+    'kn-IN': {
+      greet: "ನಮಸ್ಕಾರ, {hotel} ಗೆ ಕರೆ ಮಾಡಿದ್ದಕ್ಕೆ ಧನ್ಯವಾದಗಳು. ನಾನು ಅವಾ, ಫ್ರಂಟ್ ಡೆಸ್ಕ್‌ನಿಂದ. ನಾನು ದರಗಳನ್ನು ಹೇಳಬಹುದು, ಬುಕಿಂಗ್ ಮಾಡಬಹುದು, ಅಥವಾ ನಿಮ್ಮ ವಾಸ್ತವ್ಯದ ಬಗ್ಗೆ ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರಿಸಬಹುದು.",
+      greetReply: "ನಮಸ್ಕಾರ{name}! ನೀವು {hotel} ಅನ್ನು ಸಂಪರ್ಕಿಸಿದ್ದೀರಿ, ನಾನು ಅವಾ, ಫ್ರಂಟ್ ಡೆಸ್ಕ್‌ನಲ್ಲಿ. ಏನು ಸಹಾಯ ಬೇಕು, ಬುಕಿಂಗ್, ಕೊಠಡಿ ಮಾಹಿತಿ, ಅಥವಾ ಇನ್ನೇನಾದರೂ?",
+      thanks: "ಯಾವಾಗಲೂ ಸಂತೋಷ! ಇನ್ನೇನಾದರೂ ಸಹಾಯ ಬೇಕೇ?",
+      bye: "{hotel} ಗೆ ಕರೆ ಮಾಡಿದ್ದಕ್ಕೆ ತುಂಬಾ ಧನ್ಯವಾದಗಳು{name}. ಜಾಗ್ರತೆ ಇರಲಿ, ಮತ್ತೆ ಭೇಟಿಯಾಗೋಣ.",
+      escalate: "ಖಂಡಿತ, ಒಂದು ಕ್ಷಣ ಕೊಡಿ, ನಮ್ಮ ತಂಡದ ಯಾರಾದರೂ ಜೊತೆ ಮಾತನಾಡಿಸುತ್ತೇನೆ.",
+      complaintAsk: "ಅಯ್ಯೋ, ಇದನ್ನು ಕೇಳಿ ಬೇಸರವಾಯಿತು. ಹಾಗೆ ಆಗಬಾರದಿತ್ತು. ನಿಮ್ಮ ಕೊಠಡಿ ಸಂಖ್ಯೆ ಹೇಳಬಹುದೇ, ಆದಷ್ಟು ಬೇಗ ಯಾರನ್ನಾದರೂ ಕಳುಹಿಸುತ್ತೇನೆ.",
+      complaintFlagged: "ಧನ್ಯವಾದಗಳು. ಕೊಠಡಿ {room} ಬಗ್ಗೆ ಡ್ಯೂಟಿ ಮ್ಯಾನೇಜರ್‌ಗೆ ತಿಳಿಸಿದ್ದೇನೆ, 15 ನಿಮಿಷದೊಳಗೆ ಯಾರಾದರೂ ಬರುತ್ತಾರೆ. ಇನ್ನೇನಾದರೂ ಬೇಕೇ?",
+      complaintNoRoom: "ಪರವಾಗಿಲ್ಲ. ಕೊಠಡಿ ಸಂಖ್ಯೆ ಸಿಕ್ಕಾಗ ತಿಳಿಸಿ, ಅಥವಾ ನಾನು ಯಾರನ್ನಾದರೂ ನಿಮ್ಮನ್ನು ಹುಡುಕಲು ಕಳುಹಿಸಬಹುದು.",
+      bookingAsk: "{hotel} ನಲ್ಲಿ ಬುಕಿಂಗ್ ಮಾಡಲು ಸಂತೋಷದಿಂದ ಸಹಾಯ ಮಾಡುತ್ತೇನೆ. ಈಗ ನಮ್ಮಲ್ಲಿ ಇವೆ: {rooms}, ತೆರಿಗೆ ಹೆಚ್ಚುವರಿ. ಯಾವ ದಿನಾಂಕಗಳು, ಮತ್ತು ಎಷ್ಟು ಅತಿಥಿಗಳು?",
+      bookingRoom: "ಸರಿ, ಗಮನಿಸಿದ್ದೇನೆ, \"{details}\". ಯಾವ ಕೊಠಡಿ ಇಷ್ಟವಾಗುತ್ತದೆ: {opts}?",
+      bookingConfirm: "ಅದ್ಭುತ, {room} ಗಾಗಿ ತಾತ್ಕಾಲಿಕ ಹೋಲ್ಡ್ ಇಟ್ಟಿದ್ದೇನೆ. ಬುಕಿಂಗ್ ಖಚಿತಪಡಿಸಲು ಹೆಸರು ಮತ್ತು ಫೋನ್ ನಂಬರ್ ಕೊಡಬಹುದೇ?",
+      bookingDone: "ಇಷ್ಟೇ ಬೇಕಾಗಿತ್ತು, ನಿಮ್ಮ ಬುಕಿಂಗ್ ಆಗಿದೆ! {room} ಗಾಗಿ ಶೀಘ್ರದಲ್ಲೇ ನಿಮ್ಮ ಫೋನ್‌ಗೆ ದೃಢೀಕರಣ ಬರುತ್ತದೆ, ದರದ ಜೊತೆಗೆ ಜಿಎಸ್‌ಟಿ ಕೂಡ ಸೇರುತ್ತದೆ. ಇನ್ನೇನಾದರೂ ಕೇಳಬೇಕೇ?",
+      price: "ಪ್ರಸ್ತುತ ದರಗಳು: {rooms}, ತೆರಿಗೆ ಹೆಚ್ಚುವರಿ, ಬ್ರೇಕ್‌ಫಾಸ್ಟ್ ಮತ್ತು ವೈ-ಫೈ ಸೇರಿದೆ. ನಿಮ್ಮ ದಿನಾಂಕಗಳಿಗೆ ಲಭ್ಯತೆ ನೋಡಲೇ?",
+      fallback: "ನಾನು ಸರಿಯಾದ ಉತ್ತರ ಕೊಡಬೇಕು ಎಂದುಕೊಳ್ಳುತ್ತೇನೆ. ಬೇರೆ ರೀತಿಯಲ್ಲಿ ಹೇಳಬಹುದೇ? ಬುಕಿಂಗ್, ದರಗಳು, ಸೌಲಭ್ಯಗಳು, ಊಟ, ಅಥವಾ ಚೆಕ್-ಇನ್ ಚೆಕ್-ಔಟ್ ಸಮಯದಲ್ಲಿ ಸಹಾಯ ಮಾಡಬಲ್ಲೆ, ಅಥವಾ ನಿಜವಾದ ವ್ಯಕ್ತಿಯೊಂದಿಗೆ ಮಾತನಾಡಿಸಬಲ್ಲೆ.",
+      settingsApplied: "ಸರಿ, ಈಗ ನಾನು {hotel} ಪರವಾಗಿ ಉತ್ತರಿಸುತ್ತೇನೆ. ಏನು ತಿಳಿಯಬೇಕು?",
+      checkIn: "ಚೆಕ್-ಇನ್ ಮಧ್ಯಾಹ್ನ 12 ಗಂಟೆಯಿಂದ, ಚೆಕ್-ಔಟ್ ಬೆಳಿಗ್ಗೆ 11 ಗಂಟೆಯವರೆಗೆ, ಇದು ಸಾಮಾನ್ಯ ಸಮಯ. ಫ್ಲೈಟ್ ಅಥವಾ ರೈಲು ಬೇಗ ಬಂದರೆ, ತಿಳಿಸಿ, ಪ್ರಯತ್ನಿಸುತ್ತೇವೆ.",
+      checkOut: "ಚೆಕ್-ಔಟ್ ಬೆಳಿಗ್ಗೆ 11 ಗಂಟೆಯವರೆಗೆ. ತಡವಾದರೆ, ಸ್ವಲ್ಪ ಶುಲ್ಕದೊಂದಿಗೆ ಕೆಲವು ಗಂಟೆಗಳ ವಿಸ್ತರಣೆ ಸಾಧ್ಯ, ಹೋಗುವ ದಿನ ಬೆಳಿಗ್ಗೆ ಡೆಸ್ಕ್‌ನಲ್ಲಿ ಕೇಳಿ.",
+      wifi: "ಇಡೀ ಪ್ರಾಪರ್ಟಿಯಲ್ಲಿ ವೈ-ಫೈ ಉಚಿತ. ನೆಟ್‌ವರ್ಕ್ ಹೆಸರು ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ನಿಮ್ಮ ವೆಲ್‌ಕಮ್ ಕಾರ್ಡ್‌ನಲ್ಲಿದೆ, ಕಳೆದುಹೋಗಿದ್ದರೆ, ಡೆಸ್ಕ್‌ನಲ್ಲಿ ಯಾರನ್ನಾದರೂ ಕೇಳಿ."
+    },
+    'ta-IN': {
+      greet: "வணக்கம், {hotel} ஐ தொடர்பு கொண்டதற்கு நன்றி. நான் ஏவா, முன் அலுவலகத்திலிருந்து. அறை விலைகள், முன்பதிவு, அல்லது உங்கள் தங்குமிடம் பற்றிய கேள்விகளுக்கு பதிலளிக்க முடியும்.",
+      greetReply: "வணக்கம்{name}! நீங்கள் {hotel} ஐ தொடர்பு கொண்டுள்ளீர்கள், நான் ஏவா, முன் அலுவலகத்தில். என்ன உதவி வேண்டும், முன்பதிவு, அறை தகவல், அல்லது வேறு ஏதாவது?",
+      thanks: "எப்போதும் மகிழ்ச்சி! வேறு ஏதாவது உதவி வேண்டுமா?",
+      bye: "{hotel} ஐ தொடர்பு கொண்டதற்கு மிக்க நன்றி{name}. பத்திரமாக இருங்கள், மீண்டும் சந்திப்போம்.",
+      escalate: "நிச்சயமாக, ஒரு நிமிடம் கொடுங்கள், எங்கள் குழுவில் ஒருவரை தொடர்பில் வைக்கிறேன்.",
+      complaintAsk: "அய்யோ, இதைக் கேட்க வருத்தமாக இருக்கிறது. இப்படி நடக்கக்கூடாது. உங்கள் அறை எண்ணைச் சொல்ல முடியுமா, உடனே யாரையாவது அனுப்புகிறேன்.",
+      complaintFlagged: "நன்றி. அறை {room} பற்றி டியூட்டி மேனேஜரிடம் தெரிவித்துவிட்டேன், 15 நிமிடத்தில் யாராவது வருவார்கள். காத்திருக்கும்போது வேறு உதவி வேண்டுமா?",
+      complaintNoRoom: "பரவாயில்லை. அறை எண் கிடைத்தவுடன் சொல்லுங்கள், அல்லது உங்களைத் தேட யாரையாவது அனுப்பலாம்.",
+      bookingAsk: "{hotel} இல் முன்பதிவு செய்ய மகிழ்ச்சியுடன் உதவுகிறேன். தற்போது எங்களிடம் உள்ளவை: {rooms}, வரி தனி. எந்த தேதிகள், எத்தனை விருந்தினர்கள்?",
+      bookingRoom: "சரி, குறித்துக்கொண்டேன், \"{details}\". எந்த அறை பிடிக்கும்: {opts}?",
+      bookingConfirm: "அருமை, {room} க்கு தற்காலிக ஹோல்ட் வைத்துவிட்டேன். முன்பதிவை உறுதிசெய்ய பெயர் மற்றும் தொலைபேசி எண் தர முடியுமா?",
+      bookingDone: "இவ்வளவுதான் தேவை, உங்கள் முன்பதிவு முடிந்தது! {room} க்கான உறுதிப்படுத்தல் விரைவில் உங்கள் தொலைபேசிக்கு வரும், விலையுடன் ஜிஎஸ்டியும் சேரும். வேறு ஏதாவது கேட்க வேண்டுமா?",
+      price: "தற்போதைய விலைகள்: {rooms}, வரி தனி, காலை உணவு மற்றும் வைஃபை சேர்ந்தது. உங்கள் தேதிகளுக்கு கிடைக்குமா எனப் பார்க்கட்டுமா?",
+      fallback: "சரியான பதில் தர விரும்புகிறேன். வேறு விதமாக சொல்ல முடியுமா? முன்பதிவு, விலைகள், வசதிகள், உணவு, அல்லது செக்-இன் செக்-அவுட் நேரத்தில் உதவ முடியும், அல்லது ஒரு நபரிடம் பேசவைக்கலாம்.",
+      settingsApplied: "சரி, இப்போது {hotel} சார்பாக பதிலளிக்கிறேன். என்ன தெரிந்துகொள்ள வேண்டும்?",
+      checkIn: "செக்-இன் மதியம் 12 மணி முதல், செக்-அவுட் காலை 11 மணி வரை, இது வழக்கமான நேரம். விமானம் அல்லது ரயில் சீக்கிரம் வந்தால், சொல்லுங்கள், முயற்சிப்போம்.",
+      checkOut: "செக்-அவுட் காலை 11 மணி வரை. தாமதமானால், சிறிய கட்டணத்துடன் சில மணிநேர நீட்டிப்பு பொதுவாக முடியும், புறப்படும் நாள் காலையில் டெஸ்கில் கேளுங்கள்.",
+      wifi: "முழு இடத்திலும் வைஃபை இலவசம். நெட்வொர்க் பெயர் மற்றும் கடவுச்சொல் உங்கள் வெல்கம் கார்டில் உள்ளது, தொலைந்துவிட்டால், டெஸ்கில் யாரிடமாவது கேளுங்கள்."
+    },
+    'te-IN': {
+      greet: "నమస్కారం, {hotel}కి కాల్ చేసినందుకు ధన్యవాదాలు. నేను అవా, ఫ్రంట్ డెస్క్ నుండి. రేట్లు చెప్పగలను, బుకింగ్ చేయగలను, లేదా మీ బస గురించిన ప్రశ్నలకు సమాధానం ఇవ్వగలను.",
+      greetReply: "నమస్కారం{name}! మీరు {hotel}ని సంప్రదించారు, నేను అవా, ఫ్రంట్ డెస్క్‌లో. ఏమి సహాయం కావాలి, బుకింగ్, గది సమాచారం, లేదా ఇంకేదైనా?",
+      thanks: "ఎప్పుడైనా సంతోషమే! ఇంకేమైనా సహాయం కావాలా?",
+      bye: "{hotel}కి కాల్ చేసినందుకు చాలా ధన్యవాదాలు{name}. జాగ్రత్తగా ఉండండి, మళ్ళీ కలుద్దాం.",
+      escalate: "తప్పకుండా, ఒక నిమిషం ఇవ్వండి, మా బృందంలో ఒకరిని మాట్లాడిస్తాను.",
+      complaintAsk: "అయ్యో, ఇది వినడం బాధగా ఉంది. ఇలా జరగకూడదు. మీ గది నంబర్ చెప్పగలరా, వెంటనే ఎవరినైనా పంపిస్తాను.",
+      complaintFlagged: "ధన్యవాదాలు. గది {room} గురించి డ్యూటీ మేనేజర్‌కి తెలిపాను, 15 నిమిషాల్లో ఎవరైనా వస్తారు. ఎదురుచూస్తున్నప్పుడు ఇంకేమైనా కావాలా?",
+      complaintNoRoom: "పర్వాలేదు. గది నంబర్ దొరికినప్పుడు చెప్పండి, లేదా మిమ్మల్ని వెతకడానికి ఎవరినైనా పంపగలను.",
+      bookingAsk: "{hotel}లో బుకింగ్ చేయడానికి సంతోషంగా సహాయం చేస్తాను. ప్రస్తుతం మా వద్ద ఉన్నవి: {rooms}, పన్నులు అదనం. ఏ తేదీలు ఆలోచిస్తున్నారు, ఎంతమంది అతిథులు?",
+      bookingRoom: "సరే, నోట్ చేసుకున్నాను, \"{details}\". ఏ గది నచ్చుతుంది: {opts}?",
+      bookingConfirm: "అద్భుతం, {room} కోసం తాత్కాలిక హోల్డ్ పెట్టాను. బుకింగ్ ఖరారు చేయడానికి పేరు మరియు ఫోన్ నంబర్ ఇవ్వగలరా?",
+      bookingDone: "ఇంతే కావాలి, మీ బుకింగ్ అయిపోయింది! {room} కోసం త్వరలో మీ ఫోన్‌కి నిర్ధారణ వస్తుంది, రేటుతో పాటు జీఎస్టీ కూడా కలుస్తుంది. ఇంకేమైనా అడగాలా?",
+      price: "ప్రస్తుత రేట్లు: {rooms}, పన్నులు అదనం, బ్రేక్‌ఫాస్ట్ మరియు వైఫై చేర్చబడింది. మీ తేదీలకు లభ్యత చూడనా?",
+      fallback: "నేను సరైన సమాధానం ఇవ్వాలనుకుంటున్నాను. వేరే విధంగా చెప్పగలరా? బుకింగ్, రేట్లు, సౌకర్యాలు, భోజనం, లేదా చెక్-ఇన్ చెక్-అవుట్ సమయాల్లో సహాయం చేయగలను, లేదా నిజమైన వ్యక్తితో మాట్లాడించగలను.",
+      settingsApplied: "సరే, ఇప్పుడు {hotel} తరపున సమాధానం ఇస్తాను. ఏమి తెలుసుకోవాలి?",
+      checkIn: "చెక్-ఇన్ మధ్యాహ్నం 12 గంటల నుండి, చెక్-అవుట్ ఉదయం 11 గంటల వరకు, ఇది సాధారణ సమయం. మీ ఫ్లైట్ లేదా రైలు త్వరగా వస్తే, చెప్పండి, ప్రయత్నిస్తాము.",
+      checkOut: "చెక్-అవుట్ ఉదయం 11 గంటల వరకు. ఆలస్యమైతే, చిన్న రుసుముతో కొన్ని గంటల పొడిగింపు సాధారణంగా సాధ్యం, వెళ్ళే రోజు ఉదయం డెస్క్‌లో అడగండి.",
+      wifi: "మొత్తం ప్రాపర్టీలో వైఫై ఉచితం. నెట్‌వర్క్ పేరు మరియు పాస్‌వర్డ్ మీ వెల్కమ్ కార్డ్‌పై ఉంది, పోయినట్లయితే, డెస్క్‌లో ఎవరినైనా అడగండి."
+    },
+    'ml-IN': {
+      greet: "നമസ്കാരം, {hotel} ലേക്ക് വിളിച്ചതിന് നന്ദി. ഞാൻ ഏവയാണ്, ഫ്രണ്ട് ഡെസ്കിൽ നിന്ന്. നിരക്കുകൾ പറയാം, ബുക്കിംഗ് ചെയ്യാം, അല്ലെങ്കിൽ നിങ്ങളുടെ താമസത്തെക്കുറിച്ചുള്ള ചോദ്യങ്ങൾക്ക് മറുപടി നൽകാം.",
+      greetReply: "നമസ്കാരം{name}! നിങ്ങൾ {hotel} യുമായി ബന്ധപ്പെട്ടിരിക്കുന്നു, ഞാൻ ഏവയാണ്, ഫ്രണ്ട് ഡെസ്കിൽ. എന്ത് സഹായം വേണം, ബുക്കിംഗ്, മുറി വിവരം, അതോ മറ്റെന്തെങ്കിലുമോ?",
+      thanks: "എപ്പോഴും സന്തോഷം! വേറെ എന്തെങ്കിലും സഹായം വേണോ?",
+      bye: "{hotel} ലേക്ക് വിളിച്ചതിന് വളരെ നന്ദി{name}. ശ്രദ്ധിക്കുക, വീണ്ടും കാണാം.",
+      escalate: "തീർച്ചയായും, ഒരു നിമിഷം തരൂ, ഞങ്ങളുടെ ടീമിലെ ഒരാളെ ബന്ധപ്പെടുത്തട്ടെ.",
+      complaintAsk: "അയ്യോ, ഇത് കേട്ട് വിഷമം തോന്നുന്നു. ഇങ്ങനെ സംഭവിക്കാൻ പാടില്ലായിരുന്നു. നിങ്ങളുടെ മുറി നമ്പർ പറയാമോ, ഉടൻ ആരെയെങ്കിലും അയക്കാം.",
+      complaintFlagged: "നന്ദി. മുറി {room} കുറിച്ച് ഡ്യൂട്ടി മാനേജരെ അറിയിച്ചു, 15 മിനിറ്റിനുള്ളിൽ ആരെങ്കിലും വരും. കാത്തിരിക്കുമ്പോൾ വേറെ എന്തെങ്കിലും വേണോ?",
+      complaintNoRoom: "സാരമില്ല. മുറി നമ്പർ കിട്ടുമ്പോൾ പറയൂ, അല്ലെങ്കിൽ നിങ്ങളെ തിരയാൻ ആരെയെങ്കിലും അയക്കാം.",
+      bookingAsk: "{hotel} ൽ ബുക്കിംഗ് ചെയ്യാൻ സന്തോഷത്തോടെ സഹായിക്കാം. ഇപ്പോൾ ഞങ്ങളുടെ പക്കൽ ഉള്ളത്: {rooms}, നികുതി അധികം. ഏത് തീയതികൾ, എത്ര അതിഥികൾ?",
+      bookingRoom: "ശരി, കുറിച്ചുവച്ചു, \"{details}\". ഏത് മുറി ഇഷ്ടമാകും: {opts}?",
+      bookingConfirm: "ഗംഭീരം, {room} നായി താൽക്കാലിക ഹോൾഡ് വച്ചിട്ടുണ്ട്. ബുക്കിംഗ് ഉറപ്പിക്കാൻ പേരും ഫോൺ നമ്പറും തരാമോ?",
+      bookingDone: "ഇത്രയും മതി, നിങ്ങളുടെ ബുക്കിംഗ് പൂർത്തിയായി! {room} നുള്ള സ്ഥിരീകരണം ഉടൻ നിങ്ങളുടെ ഫോണിൽ വരും, നിരക്കിനൊപ്പം ജിഎസ്ടിയും ചേരും. വേറെ എന്തെങ്കിലും ചോദിക്കണോ?",
+      price: "നിലവിലെ നിരക്കുകൾ: {rooms}, നികുതി അധികം, ബ്രേക്ക്ഫാസ്റ്റും വൈഫൈയും ഉൾപ്പെടുന്നു. നിങ്ങളുടെ തീയതികൾക്ക് ലഭ്യത നോക്കട്ടെ?",
+      fallback: "ശരിയായ മറുപടി തരണമെന്ന് ആഗ്രഹിക്കുന്നു. വേറെ രീതിയിൽ പറയാമോ? ബുക്കിംഗ്, നിരക്കുകൾ, സൗകര്യങ്ങൾ, ഭക്ഷണം, അല്ലെങ്കിൽ ചെക്ക്-ഇൻ ചെക്ക്-ഔട്ട് സമയങ്ങളിൽ സഹായിക്കാം, അല്ലെങ്കിൽ ഒരു യഥാർത്ഥ വ്യക്തിയുമായി സംസാരിപ്പിക്കാം.",
+      settingsApplied: "ശരി, ഇപ്പോൾ ഞാൻ {hotel} ന് വേണ്ടി മറുപടി നൽകും. എന്ത് അറിയണം?",
+      checkIn: "ചെക്ക്-ഇൻ ഉച്ചയ്ക്ക് 12 മണി മുതൽ, ചെക്ക്-ഔട്ട് രാവിലെ 11 മണി വരെ, ഇത് സാധാരണ സമയമാണ്. ഫ്ലൈറ്റോ ട്രെയിനോ നേരത്തെ എത്തിയാൽ, പറയൂ, ശ്രമിക്കാം.",
+      checkOut: "ചെക്ക്-ഔട്ട് രാവിലെ 11 മണി വരെ. വൈകിയാൽ, ചെറിയ ചാർജോടെ കുറച്ച് മണിക്കൂർ നീട്ടിക്കിട്ടാം, പോകുന്ന ദിവസം രാവിലെ ഡെസ്കിൽ ചോദിക്കൂ.",
+      wifi: "മുഴുവൻ പ്രോപ്പർട്ടിയിലും വൈഫൈ സൗജന്യമാണ്. നെറ്റ്‌വർക്ക് പേരും പാസ്‌വേഡും നിങ്ങളുടെ വെൽക്കം കാർഡിലുണ്ട്, നഷ്ടപ്പെട്ടെങ്കിൽ, ഡെസ്കിൽ ആരോടെങ്കിലും ചോദിക്കൂ."
+    },
+    'mr-IN': {
+      greet: "नमस्कार, {hotel} ला कॉल केल्याबद्दल धन्यवाद. मी आवा, फ्रंट डेस्कवरून. मी दर सांगू शकते, बुकिंग करू शकते, किंवा तुमच्या मुक्कामाबद्दलच्या प्रश्नांची उत्तरे देऊ शकते.",
+      greetReply: "नमस्कार{name}! तुम्ही {hotel} शी संपर्क साधला आहे, मी आवा, फ्रंट डेस्कवर. काय मदत हवी, बुकिंग, खोलीची माहिती, किंवा आणखी काही?",
+      thanks: "केव्हाही! आणखी काही मदत हवी आहे का?",
+      bye: "{hotel} ला कॉल केल्याबद्दल खूप धन्यवाद{name}. काळजी घ्या, पुन्हा भेटू.",
+      escalate: "नक्कीच, एक क्षण द्या, मी आमच्या टीममधील एखाद्याला बोलायला सांगते.",
+      complaintAsk: "अरेरे, हे ऐकून वाईट वाटलं. असं व्हायला नको होतं. तुमचा खोली क्रमांक सांगाल का, मी लगेच कोणाला तरी पाठवते.",
+      complaintFlagged: "धन्यवाद. खोली {room} बद्दल ड्युटी मॅनेजरला कळवलं आहे, 15 मिनिटांत कोणीतरी येईल. वाट पाहताना आणखी काही हवं आहे का?",
+      complaintNoRoom: "हरकत नाही. खोली क्रमांक मिळाला की सांगा, किंवा मी तुम्हाला शोधायला कोणाला तरी पाठवू शकते.",
+      bookingAsk: "{hotel} मध्ये बुकिंग करायला आनंदाने मदत करेन. सध्या आमच्याकडे आहेत: {rooms}, कर वेगळा. कोणत्या तारखा विचार करत आहात, आणि किती पाहुणे?",
+      bookingRoom: "ठीक आहे, नोंद केली, \"{details}\". कोणती खोली आवडेल: {opts}?",
+      bookingConfirm: "छान, {room} साठी तात्पुरती होल्ड ठेवली आहे. बुकिंग पक्की करण्यासाठी नाव आणि फोन नंबर देऊ शकाल का?",
+      bookingDone: "इतकंच हवं होतं, तुमचं बुकिंग झालं! {room} साठी लवकरच तुमच्या फोनवर पुष्टी येईल, दरासोबत जीएसटीही जोडला जाईल. आणखी काही विचारायचं आहे का?",
+      price: "सध्याचे दर: {rooms}, कर वेगळा, नाश्ता आणि वाय-फाय समाविष्ट. तुमच्या तारखांसाठी उपलब्धता बघू का?",
+      fallback: "मला बरोबर उत्तर द्यायचं आहे. वेगळ्या पद्धतीने सांगाल का? बुकिंग, दर, सुविधा, जेवण, किंवा चेक-इन चेक-आउट वेळांमध्ये मदत करू शकते, किंवा खऱ्या व्यक्तीशी बोलवून देऊ शकते.",
+      settingsApplied: "ठीक आहे, आता मी {hotel} च्या वतीने उत्तर देईन. काय जाणून घ्यायचं आहे?",
+      checkIn: "चेक-इन दुपारी 12 वाजल्यापासून, आणि चेक-आउट सकाळी 11 पर्यंत, ही नेहमीची वेळ आहे. तुमचं विमान किंवा ट्रेन लवकर आली तर सांगा, आम्ही प्रयत्न करू.",
+      checkOut: "चेक-आउट सकाळी 11 पर्यंत आहे. उशीर होत असेल तर, थोड्या शुल्कात काही तासांची मुदतवाढ साधारणपणे मिळू शकते, निघण्याच्या दिवशी सकाळी डेस्कवर विचारा.",
+      wifi: "संपूर्ण प्रॉपर्टीमध्ये वाय-फाय मोफत आहे. नेटवर्कचं नाव आणि पासवर्ड तुमच्या वेलकम कार्डवर आहे, हरवलं असेल तर डेस्कवर कोणालाही विचारा."
+    },
+    'bn-IN': {
+      greet: "নমস্কার, {hotel}-এ কল করার জন্য ধন্যবাদ। আমি আভা, ফ্রন্ট ডেস্ক থেকে। আমি রেট বলতে পারি, বুকিং করতে পারি, অথবা আপনার থাকার বিষয়ে প্রশ্নের উত্তর দিতে পারি।",
+      greetReply: "নমস্কার{name}! আপনি {hotel}-এর সাথে যোগাযোগ করেছেন, আমি আভা, ফ্রন্ট ডেস্কে। কী সাহায্য লাগবে, বুকিং, রুমের তথ্য, নাকি অন্য কিছু?",
+      thanks: "যেকোনো সময়! আর কিছু সাহায্য লাগবে?",
+      bye: "{hotel}-এ কল করার জন্য অনেক ধন্যবাদ{name}। ভালো থাকবেন, আবার দেখা হবে।",
+      escalate: "অবশ্যই, একটু সময় দিন, আমাদের টিমের কাউকে লাইনে দিচ্ছি।",
+      complaintAsk: "ওহ, এটা শুনে খারাপ লাগল। এমনটা হওয়া উচিত নয়। আপনার রুম নম্বরটা বলবেন, আমি এখনই কাউকে পাঠাচ্ছি।",
+      complaintFlagged: "ধন্যবাদ। রুম {room} সম্পর্কে ডিউটি ম্যানেজারকে জানিয়ে দিয়েছি, 15 মিনিটের মধ্যে কেউ আসবে। অপেক্ষার সময় আর কিছু লাগবে?",
+      complaintNoRoom: "কোনো অসুবিধা নেই। রুম নম্বর পেলেই জানাবেন, অথবা আমি আপনাকে খুঁজতে কাউকে পাঠাতে পারি।",
+      bookingAsk: "{hotel}-এ বুকিং করতে খুশি মনে সাহায্য করব। এখন আমাদের কাছে আছে: {rooms}, কর আলাদা। কোন তারিখ ভাবছেন, আর কতজন অতিথি?",
+      bookingRoom: "ঠিক আছে, লিখে রাখলাম, \"{details}\"। কোন রুম পছন্দ হবে: {opts}?",
+      bookingConfirm: "দারুণ, {room}-এর জন্য সাময়িক হোল্ড রেখেছি। বুকিং পাকা করতে নাম আর ফোন নম্বর দিতে পারবেন?",
+      bookingDone: "এটুকুই দরকার ছিল, আপনার বুকিং হয়ে গেছে! {room}-এর জন্য শীঘ্রই আপনার ফোনে নিশ্চিতকরণ আসবে, রেটের সাথে জিএসটিও যোগ হবে। আর কিছু জানতে চান?",
+      price: "বর্তমান রেট: {rooms}, কর আলাদা, ব্রেকফাস্ট আর ওয়াই-ফাই অন্তর্ভুক্ত। আপনার তারিখের জন্য উপলব্ধতা দেখব?",
+      fallback: "আমি সঠিক উত্তর দিতে চাই। অন্যভাবে বলবেন? বুকিং, রেট, সুবিধা, খাবার, অথবা চেক-ইন চেক-আউট সময়ে সাহায্য করতে পারি, অথবা আসল মানুষের সাথে কথা বলিয়ে দিতে পারি।",
+      settingsApplied: "ঠিক আছে, এখন আমি {hotel}-এর পক্ষ থেকে উত্তর দেব। কী জানতে চান?",
+      checkIn: "চেক-ইন দুপুর 12টা থেকে, আর চেক-আউট সকাল 11টার মধ্যে, এটা সাধারণ সময়। আপনার ফ্লাইট বা ট্রেন তাড়াতাড়ি এলে জানাবেন, আমরা চেষ্টা করব।",
+      checkOut: "চেক-আউট সকাল 11টার মধ্যে। দেরি হলে, সামান্য চার্জে কয়েক ঘণ্টার এক্সটেনশন সাধারণত সম্ভব, যাওয়ার দিন সকালে ডেস্কে জিজ্ঞাসা করুন।",
+      wifi: "পুরো প্রপার্টিতে ওয়াই-ফাই ফ্রি। নেটওয়ার্কের নাম আর পাসওয়ার্ড আপনার ওয়েলকাম কার্ডে আছে, হারিয়ে গেলে ডেস্কে যে কাউকে জিজ্ঞাসা করুন।"
+    },
+    'gu-IN': {
+      greet: "નમસ્તે, {hotel} ને કૉલ કરવા બદલ આભાર. હું આવા છું, ફ્રન્ટ ડેસ્ક પરથી. હું દર જણાવી શકું, બુકિંગ કરી શકું, અથવા તમારા રોકાણ વિશેના પ્રશ્નોના જવાબ આપી શકું.",
+      greetReply: "નમસ્તે{name}! તમે {hotel} નો સંપર્ક કર્યો છે, હું આવા છું, ફ્રન્ટ ડેસ્ક પર. શું મદદ જોઈએ, બુકિંગ, રૂમની માહિતી, કે બીજું કંઈક?",
+      thanks: "ગમે ત્યારે! બીજી કોઈ મદદ જોઈએ?",
+      bye: "{hotel} ને કૉલ કરવા બદલ ખૂબ આભાર{name}. ધ્યાન રાખજો, ફરી મળીશું.",
+      escalate: "ચોક્કસ, એક ક્ષણ આપો, હું અમારી ટીમમાંથી કોઈને વાત કરાવું છું.",
+      complaintAsk: "અરે, આ સાંભળીને દુઃખ થયું. આવું ન થવું જોઈએ. તમારો રૂમ નંબર કહેશો, હું તરત કોઈને મોકલું છું.",
+      complaintFlagged: "આભાર. રૂમ {room} વિશે ડ્યુટી મેનેજરને જણાવી દીધું છે, 15 મિનિટમાં કોઈ આવશે. રાહ જોતી વખતે બીજું કંઈ જોઈએ?",
+      complaintNoRoom: "વાંધો નહીં. રૂમ નંબર મળે ત્યારે જણાવજો, અથવા હું તમને શોધવા કોઈને મોકલી શકું.",
+      bookingAsk: "{hotel} માં બુકિંગ કરવામાં ખુશીથી મદદ કરીશ. અત્યારે અમારી પાસે છે: {rooms}, ટેક્સ અલગ. કઈ તારીખો વિચારી રહ્યા છો, અને કેટલા મહેમાન?",
+      bookingRoom: "ઠીક છે, નોંધી લીધું, \"{details}\". કયો રૂમ ગમશે: {opts}?",
+      bookingConfirm: "સરસ, {room} માટે કામચલાઉ હોલ્ડ મૂક્યો છે. બુકિંગ પાકું કરવા નામ અને ફોન નંબર આપશો?",
+      bookingDone: "આટલું જ જોઈતું હતું, તમારું બુકિંગ થઈ ગયું! {room} માટે ટૂંક સમયમાં તમારા ફોન પર પુષ્ટિ આવશે, દર સાથે જીએસટી પણ ઉમેરાશે. બીજું કંઈ પૂછવું છે?",
+      price: "હાલના દર: {rooms}, ટેક્સ અલગ, નાસ્તો અને વાઇ-ફાઇ સામેલ. તમારી તારીખો માટે ઉપલબ્ધતા જોઈ લઉં?",
+      fallback: "મારે યોગ્ય જવાબ આપવો છે. બીજી રીતે કહેશો? બુકિંગ, દર, સુવિધાઓ, ભોજન, અથવા ચેક-ઇન ચેક-આઉટ સમયમાં મદદ કરી શકું, અથવા સાચા વ્યક્તિ સાથે વાત કરાવી શકું.",
+      settingsApplied: "ઠીક છે, હવે હું {hotel} વતી જવાબ આપીશ. શું જાણવું છે?",
+      checkIn: "ચેક-ઇન બપોરે 12 વાગ્યાથી, અને ચેક-આઉટ સવારે 11 વાગ્યા સુધી, આ સામાન્ય સમય છે. તમારી ફ્લાઇટ કે ટ્રેન વહેલી આવે તો જણાવજો, અમે પ્રયત્ન કરીશું.",
+      checkOut: "ચેક-આઉટ સવારે 11 વાગ્યા સુધી છે. મોડું થાય તો, થોડા ચાર્જમાં થોડા કલાકોનું વિસ્તરણ સામાન્ય રીતે શક્ય છે, જતા દિવસે સવારે ડેસ્ક પર પૂછી લેજો.",
+      wifi: "આખી પ્રોપર્ટીમાં વાઇ-ફાઇ મફત છે. નેટવર્કનું નામ અને પાસવર્ડ તમારા વેલકમ કાર્ડ પર છે, ખોવાઈ ગયું હોય તો ડેસ્ક પર કોઈને પૂછી લેજો."
+    },
+    'pa-IN': {
+      greet: "ਸਤ ਸ੍ਰੀ ਅਕਾਲ, {hotel} ਨੂੰ ਕਾਲ ਕਰਨ ਲਈ ਧੰਨਵਾਦ। ਮੈਂ ਆਵਾ ਹਾਂ, ਫਰੰਟ ਡੈਸਕ ਤੋਂ। ਮੈਂ ਰੇਟ ਦੱਸ ਸਕਦੀ ਹਾਂ, ਬੁਕਿੰਗ ਕਰ ਸਕਦੀ ਹਾਂ, ਜਾਂ ਤੁਹਾਡੇ ਠਹਿਰਨ ਬਾਰੇ ਸਵਾਲਾਂ ਦੇ ਜਵਾਬ ਦੇ ਸਕਦੀ ਹਾਂ।",
+      greetReply: "ਸਤ ਸ੍ਰੀ ਅਕਾਲ{name}! ਤੁਸੀਂ {hotel} ਨਾਲ ਸੰਪਰਕ ਕੀਤਾ ਹੈ, ਮੈਂ ਆਵਾ ਹਾਂ, ਫਰੰਟ ਡੈਸਕ ਤੇ। ਕੀ ਮਦਦ ਚਾਹੀਦੀ ਹੈ, ਬੁਕਿੰਗ, ਕਮਰੇ ਦੀ ਜਾਣਕਾਰੀ, ਜਾਂ ਕੁਝ ਹੋਰ?",
+      thanks: "ਕਦੇ ਵੀ! ਕੀ ਹੋਰ ਮਦਦ ਚਾਹੀਦੀ ਹੈ?",
+      bye: "{hotel} ਨੂੰ ਕਾਲ ਕਰਨ ਲਈ ਬਹੁਤ ਧੰਨਵਾਦ{name}। ਧਿਆਨ ਰੱਖਣਾ, ਫਿਰ ਮਿਲਾਂਗੇ।",
+      escalate: "ਜ਼ਰੂਰ, ਇੱਕ ਪਲ ਦਿਓ, ਮੈਂ ਸਾਡੀ ਟੀਮ ਵਿੱਚੋਂ ਕਿਸੇ ਨਾਲ ਗੱਲ ਕਰਵਾਉਂਦੀ ਹਾਂ।",
+      complaintAsk: "ਓਹ, ਇਹ ਸੁਣ ਕੇ ਦੁੱਖ ਹੋਇਆ। ਇੰਝ ਨਹੀਂ ਹੋਣਾ ਚਾਹੀਦਾ ਸੀ। ਆਪਣਾ ਕਮਰਾ ਨੰਬਰ ਦੱਸੋਗੇ, ਮੈਂ ਹੁਣੇ ਕਿਸੇ ਨੂੰ ਭੇਜਦੀ ਹਾਂ।",
+      complaintFlagged: "ਧੰਨਵਾਦ। ਕਮਰਾ {room} ਬਾਰੇ ਡਿਊਟੀ ਮੈਨੇਜਰ ਨੂੰ ਦੱਸ ਦਿੱਤਾ ਹੈ, 15 ਮਿੰਟਾਂ ਵਿੱਚ ਕੋਈ ਆ ਜਾਵੇਗਾ। ਉਡੀਕ ਕਰਦਿਆਂ ਹੋਰ ਕੁਝ ਚਾਹੀਦਾ ਹੈ?",
+      complaintNoRoom: "ਕੋਈ ਗੱਲ ਨਹੀਂ। ਕਮਰਾ ਨੰਬਰ ਮਿਲਣ ਤੇ ਦੱਸ ਦਿਓ, ਜਾਂ ਮੈਂ ਤੁਹਾਨੂੰ ਲੱਭਣ ਲਈ ਕਿਸੇ ਨੂੰ ਭੇਜ ਸਕਦੀ ਹਾਂ।",
+      bookingAsk: "{hotel} ਵਿੱਚ ਬੁਕਿੰਗ ਕਰਨ ਵਿੱਚ ਖੁਸ਼ੀ ਨਾਲ ਮਦਦ ਕਰਾਂਗੀ। ਹੁਣ ਸਾਡੇ ਕੋਲ ਹਨ: {rooms}, ਟੈਕਸ ਵੱਖਰਾ। ਕਿਹੜੀਆਂ ਤਾਰੀਖਾਂ ਸੋਚ ਰਹੇ ਹੋ, ਤੇ ਕਿੰਨੇ ਮਹਿਮਾਨ?",
+      bookingRoom: "ਠੀਕ ਹੈ, ਨੋਟ ਕਰ ਲਿਆ, \"{details}\"। ਕਿਹੜਾ ਕਮਰਾ ਪਸੰਦ ਆਵੇਗਾ: {opts}?",
+      bookingConfirm: "ਵਧੀਆ, {room} ਲਈ ਆਰਜ਼ੀ ਹੋਲਡ ਲਾ ਦਿੱਤਾ ਹੈ। ਬੁਕਿੰਗ ਪੱਕੀ ਕਰਨ ਲਈ ਨਾਮ ਤੇ ਫੋਨ ਨੰਬਰ ਦਿਓਗੇ?",
+      bookingDone: "ਇਹੀ ਚਾਹੀਦਾ ਸੀ, ਤੁਹਾਡੀ ਬੁਕਿੰਗ ਹੋ ਗਈ! {room} ਲਈ ਛੇਤੀ ਹੀ ਤੁਹਾਡੇ ਫੋਨ ਤੇ ਪੁਸ਼ਟੀ ਆ ਜਾਵੇਗੀ, ਰੇਟ ਨਾਲ ਜੀਐਸਟੀ ਵੀ ਜੁੜੇਗਾ। ਹੋਰ ਕੁਝ ਪੁੱਛਣਾ ਹੈ?",
+      price: "ਮੌਜੂਦਾ ਰੇਟ: {rooms}, ਟੈਕਸ ਵੱਖਰਾ, ਨਾਸ਼ਤਾ ਤੇ ਵਾਈ-ਫਾਈ ਸ਼ਾਮਲ। ਤੁਹਾਡੀਆਂ ਤਾਰੀਖਾਂ ਲਈ ਉਪਲਬਧਤਾ ਵੇਖਾਂ?",
+      fallback: "ਮੈਂ ਸਹੀ ਜਵਾਬ ਦੇਣਾ ਚਾਹੁੰਦੀ ਹਾਂ। ਕਿਸੇ ਹੋਰ ਤਰੀਕੇ ਨਾਲ ਦੱਸੋਗੇ? ਬੁਕਿੰਗ, ਰੇਟ, ਸਹੂਲਤਾਂ, ਖਾਣਾ, ਜਾਂ ਚੈੱਕ-ਇਨ ਚੈੱਕ-ਆਉਟ ਸਮੇਂ ਵਿੱਚ ਮਦਦ ਕਰ ਸਕਦੀ ਹਾਂ, ਜਾਂ ਕਿਸੇ ਅਸਲੀ ਵਿਅਕਤੀ ਨਾਲ ਗੱਲ ਕਰਵਾ ਸਕਦੀ ਹਾਂ।",
+      settingsApplied: "ਠੀਕ ਹੈ, ਹੁਣ ਮੈਂ {hotel} ਵੱਲੋਂ ਜਵਾਬ ਦਿਆਂਗੀ। ਕੀ ਜਾਣਨਾ ਚਾਹੁੰਦੇ ਹੋ?",
+      checkIn: "ਚੈੱਕ-ਇਨ ਦੁਪਹਿਰ 12 ਵਜੇ ਤੋਂ, ਤੇ ਚੈੱਕ-ਆਉਟ ਸਵੇਰੇ 11 ਵਜੇ ਤੱਕ, ਇਹ ਆਮ ਸਮਾਂ ਹੈ। ਜੇ ਤੁਹਾਡੀ ਫਲਾਈਟ ਜਾਂ ਰੇਲ ਜਲਦੀ ਆਉਂਦੀ ਹੈ, ਦੱਸੋ, ਅਸੀਂ ਕੋਸ਼ਿਸ਼ ਕਰਾਂਗੇ।",
+      checkOut: "ਚੈੱਕ-ਆਉਟ ਸਵੇਰੇ 11 ਵਜੇ ਤੱਕ ਹੈ। ਦੇਰ ਹੋ ਰਹੀ ਹੈ? ਥੋੜ੍ਹੇ ਖਰਚੇ ਨਾਲ ਕੁਝ ਘੰਟਿਆਂ ਦਾ ਵਾਧਾ ਆਮ ਤੌਰ ਤੇ ਸੰਭਵ ਹੈ, ਜਾਣ ਵਾਲੇ ਦਿਨ ਸਵੇਰੇ ਡੈਸਕ ਤੇ ਪੁੱਛ ਲਿਓ।",
+      wifi: "ਪੂਰੀ ਜਾਇਦਾਦ ਵਿੱਚ ਵਾਈ-ਫਾਈ ਮੁਫ਼ਤ ਹੈ। ਨੈੱਟਵਰਕ ਦਾ ਨਾਮ ਤੇ ਪਾਸਵਰਡ ਤੁਹਾਡੇ ਵੈਲਕਮ ਕਾਰਡ ਤੇ ਹੈ, ਗੁਆਚ ਗਿਆ ਹੈ ਤਾਂ ਡੈਸਕ ਤੇ ਕਿਸੇ ਨੂੰ ਪੁੱਛ ਲਿਓ।"
+    }
+  };
+
+  function t(key, vars){
+    const dict = TRANSLATIONS[LANG] || TRANSLATIONS['en-IN'];
+    let str = dict[key] || TRANSLATIONS['en-IN'][key] || '';
+    if (vars) Object.keys(vars).forEach(k => { str = str.split('{' + k + '}').join(vars[k]); });
+    return str;
+  }
+
+  // ---------- Conversation state ----------
+  const state = {
+    guestName: null,
+    stage: null,
+    booking: {}
+  };
+
+  // ---------- Speech synthesis ----------
+  let voices = [];
+  let selectedVoiceURI = null;
+
+  // Ranked by how natural/pleasant they generally sound in Chrome/Edge, checked
+  // in order, most pleasant first, rather than just grabbing the first English voice.
+  const VOICE_RANKING = [
+    /Google UK English Female/i,
+    /Microsoft Aria Online \(Natural\)/i,
+    /Microsoft Jenny Online \(Natural\)/i,
+    /Microsoft Libby Online \(Natural\)/i,
+    /Microsoft Sonia Online \(Natural\)/i,
+    /Google US English/i,
+    /Samantha/i,
+    /Moira/i,
+    /Karen/i,
+    /Tessa/i,
+    /Victoria/i
+  ];
+
+  function bestDefaultVoice(){
+    if (!voices.length) return null;
+    // Prefer an exact match for the chosen language first (e.g. a hi-IN voice when Hindi is selected).
+    const exact = voices.find(v => v.lang === LANG);
+    if (exact) return exact;
+    const sameBase = voices.find(v => v.lang && v.lang.split('-')[0] === LANG.split('-')[0]);
+    if (sameBase) return sameBase;
+    if (LANG === 'en-IN'){
+      for (const pattern of VOICE_RANKING){
+        const match = voices.find(v => pattern.test(v.name));
+        if (match) return match;
+      }
+    }
+    return voices.find(v => v.lang && v.lang.startsWith('en')) || voices[0];
+  }
+
+  function populateVoiceList(){
+    voices = window.speechSynthesis ? window.speechSynthesis.getVoices() : [];
+    if (!voices.length) return;
+    // Sort so voices matching the currently selected language float to the top.
+    const base = LANG.split('-')[0];
+    const sorted = [...voices].sort((a, b) => {
+      const aMatch = a.lang === LANG ? 0 : (a.lang && a.lang.startsWith(base) ? 1 : 2);
+      const bMatch = b.lang === LANG ? 0 : (b.lang && b.lang.startsWith(base) ? 1 : 2);
+      return aMatch - bMatch || a.name.localeCompare(b.name);
+    });
+    voiceSelect.innerHTML = '';
+    sorted.forEach(v => {
+      const opt = document.createElement('option');
+      opt.value = v.voiceURI;
+      opt.textContent = `${v.name} (${v.lang})`;
+      voiceSelect.appendChild(opt);
+    });
+    const best = bestDefaultVoice();
+    if (best) selectedVoiceURI = best.voiceURI;
+    if (selectedVoiceURI) voiceSelect.value = selectedVoiceURI;
+  }
+
+  if (window.speechSynthesis){
+    populateVoiceList();
+    window.speechSynthesis.onvoiceschanged = populateVoiceList;
+  }
+
+  voiceSelect.addEventListener('change', () => {
+    selectedVoiceURI = voiceSelect.value;
+  });
+
+  langSelect.addEventListener('change', () => {
+    if (call) endCall();
+    endTalking(false);
+    stopSpeaking();                 // don't leave the old language mid-sentence
+    setStatus('idle', 'Ready');
+    LANG = langSelect.value;
+    freshCall();
+    showTalk();
+    talkHint.textContent = canCall() ? HINT : 'Tap to start talking, tap again when you finish.';
+    selectedVoiceURI = null;
+    populateVoiceList();
+  });
+
+  function pickVoice(){
+    if (!voices.length) return null;
+    return voices.find(v => v.voiceURI === selectedVoiceURI) || bestDefaultVoice();
+  }
+
+  let currentAudio = null;
+  // Every speak() call takes a ticket. If a newer call comes in while an older one is still
+  // loading, the older one is stale and must not play, otherwise you get the previous answer
+  // talking over the new one.
+  let speechTicket = 0;
+  let callOver = false;      // Ava has said goodbye; the next words start a fresh call
+  const history = [];     // the call so far, sent to the AI model each turn
+
+  // Hard stop on everything that could be making noise, both channels.
+  function stopSpeaking(){
+    speechTicket++;
+    if (currentAudio){
+      currentAudio.onplaying = currentAudio.onended = currentAudio.onerror = null;
+      try { currentAudio.pause(); } catch (e) {}
+      currentAudio.removeAttribute('src');   // stops the download too, not just the sound
+      try { currentAudio.load(); } catch (e) {}
+      currentAudio = null;
+    }
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+  }
+
+  function speakWithBrowserVoice(text, ticket){
+    if (!window.speechSynthesis) { afterSpeech(ticket); return; }
+    if (ticket !== speechTicket) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    const v = pickVoice();
+    if (v) u.voice = v;
+    u.lang = LANG;
+    u.rate = 0.96;    // calm, natural pace, not rushed
+    u.pitch = 1.0;    // normal pitch, nothing shrill or "chipmunk"-like
+    u.onstart = () => { if (ticket === speechTicket) setStatus('speaking', 'Speaking…'); };
+    u.onend = u.onerror = () => afterSpeech(ticket);
+    window.speechSynthesis.speak(u);
+  }
+
+  // Languages Deepgram actually has a voice for. Checked here so Malayalam and Punjabi never
+  // pay for a pointless round trip before falling back.
+  const CLOUD_LANGS = new Set(['en-IN','hi-IN','kn-IN','ta-IN','te-IN','mr-IN','bn-IN','gu-IN']);
+
+  // One audio element for the whole call. Phones allow later replies to play once an element
+  // has been started by a tap.
+  const player = new Audio();
+  player.preload = 'auto';
+
+  // What is written and what is said differ: nobody says "rupee sign 4,500 slash night".
+  function toSpeech(text){
+    if (LANG !== 'en-IN') return text;
+    return text
+      .replace(/₹\s?(\d[\d,]*\d)/g, (m, n) => n.replace(/,/g, '') + ' rupees')
+      .replace(/\/night/g, ' a night')
+      .replace(/ & /g, ' and ')
+      .replace(/Wi-Fi/g, 'wifi');
+  }
+
+  // ---- Fast playback ----
+  // The normal audio player waits for seconds of a clip before starting. Here each piece is
+  // played as it arrives, so she starts talking almost as soon as the voice service does.
+  let actx = null;
+  const askedAt = { t: 0 };
+  function unlockAudio(){
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state !== 'running') actx.resume();
+    } catch (e) { /* the normal player is used instead */ }
+  }
+  document.addEventListener('pointerdown', unlockAudio, true);
+  document.addEventListener('click', unlockAudio, true);
+  document.addEventListener('keydown', unlockAudio, true);
+
+  const live = {
+    sources: [], abort: null, timer: 0,
+    pause(){
+      clearTimeout(this.timer);
+      if (this.abort) this.abort.abort();
+      this.abort = null;
+      this.sources.forEach(n => { try { n.stop(); } catch (e) {} });
+      this.sources = [];
+    },
+    removeAttribute(){}, load(){}
+  };
+  function playBuffer(buf, at){
+    const n = actx.createBufferSource();
+    n.buffer = buf;
+    n.connect(actx.destination);
+    n.start(at);
+    live.sources.push(n);
+  }
+  function started(ticket, how){
+    setStatus('speaking', 'Speaking…');
+    report('voice-start', `${how} ${Date.now() - askedAt.t}ms after asking`);
+  }
+  function doneAt(ticket, at){
+    live.timer = setTimeout(() => speechDone(ticket, 'live'), Math.max(0, (at - actx.currentTime) * 1000) + 60);
+  }
+
+  // True once she has started; false means nothing was played and the normal player should try.
+  const bilingual = () => LANG === 'en-IN' || LANG === 'hi-IN';
+  async function playLive(text, ticket, fixed){
+    if (!actx || !window.ReadableStream) return false;
+    if (actx.state !== 'running') await Promise.race([actx.resume(), new Promise(r => setTimeout(r, 300))]);
+    if (ticket !== speechTicket) return true;
+    if (actx.state !== 'running') return false;
+    currentAudio = live;
+    const abort = live.abort = new AbortController();
+    const slow = setTimeout(() => abort.abort(), 8000);
+    const RATE = 24000, PIECE = RATE * 2 * 0.1, HEAD = RATE * 2 * 0.3;     // bytes: 0.1s pieces, 0.3s head start
+    let next = 0, begun = false, waiting = [], size = 0;
+    const flush = () => {
+      const bytes = new Uint8Array(size);
+      let o = 0;
+      for (const c of waiting){ bytes.set(c, o); o += c.length; }
+      const even = size - (size % 2);
+      waiting = size % 2 ? [bytes.slice(even)] : [];
+      size = size % 2;
+      if (!even) return;
+      const pcm = new Int16Array(bytes.buffer, 0, even / 2);
+      const buf = actx.createBuffer(1, pcm.length, RATE);
+      const out = buf.getChannelData(0);
+      for (let i = 0; i < pcm.length; i++) out[i] = pcm[i] / 32768;
+      // If the connection fell behind, leave a small gap and carry on.
+      if (next < actx.currentTime + 0.01) next = actx.currentTime + (begun ? 0.15 : 0.03);
+      playBuffer(buf, next);
+      next += buf.duration;
+      if (!begun){ begun = true; clearTimeout(slow); started(ticket, 'live'); }
+    };
+    try {
+      const r = await fetch((bilingual() ? '/api/say?v=2&voice=' + avaVoice.value + (fixed ? '&keep=1' : '') : '/api/tts?fmt=pcm') + '&lang=' + encodeURIComponent(LANG) + '&text=' + encodeURIComponent(toSpeech(text)), { signal: abort.signal });
+      if (!r.ok || !r.body) throw new Error('status ' + r.status);
+      const reader = r.body.getReader();
+      for (;;){
+        const { done, value } = await reader.read();
+        if (ticket !== speechTicket) return true;
+        if (value){ waiting.push(value); size += value.length; }
+        if (size >= (begun ? PIECE : HEAD) || (done && size > 1)) flush();
+        if (done) break;
+      }
+      if (!begun) throw new Error('no audio');
+      doneAt(ticket, next);
+      return true;
+    } catch (e) {
+      clearTimeout(slow);
+      if (ticket !== speechTicket) return true;
+      report('live-voice-failed', e.name + ' ' + e.message);
+      if (begun){ doneAt(ticket, next); return true; }
+      currentAudio = null;
+      return false;
+    }
+  }
+
+  // Ava has one voice. If the cloud voice is slow we wait and try once more; if it still fails,
+  // the reply stays on screen. It never swaps to the phone's built-in robot voice, except in
+  // Malayalam and Punjabi, which have no cloud voice at all.
+  async function speak(text, fixed){
+    stopSpeaking();
+    const ticket = speechTicket;
+    if (muted){ afterSpeech(ticket); return; }
+    if (!CLOUD_LANGS.has(LANG)){ speakWithBrowserVoice(text, ticket); return; }
+
+    setStatus('idle', 'One moment…');
+    if (await playLive(text, ticket, fixed)) return;
+    if (ticket !== speechTicket) return;
+    if (bilingual()){
+      // Ava only ever has her own voice: one more try, then the words on screen have to do.
+      if (await playLive(text, ticket, fixed) || ticket !== speechTicket) return;
+      stopSpeaking();
+      setStatus('idle', 'Voice unavailable, reply is on screen');
+      return;
+    }
+
+    const attempt = (n) => new Promise((resolve) => {
+      let settled = false;
+      const finish = (result) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve(result);
+      };
+      const timer = setTimeout(() => finish('timeout'), 12000);
+      currentAudio = player;
+      player.onplaying = () => {
+        if (ticket !== speechTicket) return;
+        setStatus('speaking', 'Speaking…');
+        finish('ok');
+        watchForEnd(ticket);
+      };
+      player.onended = () => speechDone(ticket, 'ended');
+      player.onerror = () => {
+        if (ticket !== speechTicket) return finish('stale');
+        if (settled) speechDone(ticket, 'dropped');
+        else finish('error');
+      };
+      setStatus('idle', 'One moment…');
+      player.src = '/api/tts?lang=' + encodeURIComponent(LANG) + '&text=' + encodeURIComponent(toSpeech(text)) + (n ? '&retry=1' : '');
+      player.play().catch((e) => finish(e && e.name === 'NotAllowedError' ? 'blocked' : 'error'));
+    });
+
+    let result = await attempt(0);
+    if (ticket !== speechTicket || result === 'ok') return;
+    if (result !== 'blocked') result = await attempt(1);
+    if (ticket !== speechTicket || result === 'ok') return;
+    stopSpeaking();
+    afterSpeech(speechTicket);
+    setStatus('idle', 'Voice unavailable, reply is in the chat');
+  }
+
+  // Some phones never report that a streamed clip has ended, which would leave the mic shut for
+  // good. So the clock is watched too: if it stops moving, she has finished.
+  let endWatch = 0;
+  function watchForEnd(ticket){
+    clearInterval(endWatch);
+    let last = -1, still = 0;
+    endWatch = setInterval(() => {
+      if (ticket !== speechTicket){ clearInterval(endWatch); return; }
+      if (player.currentTime !== last){ last = player.currentTime; still = 0; return; }
+      still++;
+      if (player.ended || still >= 6) speechDone(ticket, 'watch');
+    }, 200);
+  }
+  function speechDone(ticket, how){
+    clearInterval(endWatch);
+    if (ticket !== speechTicket || !currentAudio) return;
+    currentAudio = null;
+    report('ava-finished', how);
+    afterSpeech(ticket);
+  }
+
+  // Step-by-step call health for the server log (never what was said), so a phone that
+  // misbehaves can be diagnosed.
+  function report(step, detail){
+    try { navigator.sendBeacon('/api/stt?step=' + encodeURIComponent(step) + '&detail=' + encodeURIComponent(String(detail || '').slice(0, 160))); } catch (e) {}
+  }
+
+  function afterSpeech(ticket){
+    if (ticket === speechTicket) setStatus('idle', 'Ready');
+  }
+
+  function setStatus(mode, label){
+    statusDot.className = 'dot' + (mode === 'listening' ? ' listening' : mode === 'speaking' ? ' speaking' : '');
+    statusText.textContent = label;
+  }
+
+  // ---------- Chat UI ----------
+  // ---------- Hindi in English letters ----------
+  // The listener writes Hindi in Hindi script. On screen everything stays in English letters, the
+  // way people text: "नमस्ते, room का rate क्या है" becomes "namaste, room ka rate kya hai".
+  const HINDI_WORDS = { 'आ':'aa','जा':'jaa','गाड़ी':'gaadi','मैनेजर':'manager','फ्री':'free','टैक्सी':'taxi','एयरपोर्ट':'airport','है':'hai','हैं':'hain','में':'mein','मैं':'main','नहीं':'nahi','क्या':'kya','और':'aur','यह':'yeh','ये':'ye','वह':'woh','वो':'woh','हाँ':'haan','हां':'haan','जी':'ji','की':'ki','के':'ke','का':'ka','को':'ko','से':'se','तो':'toh','ही':'hi','भी':'bhi','पर':'par','ना':'na','न':'na','हो':'ho','हूँ':'hoon','हूं':'hoon','थोड़ा':'thoda','थोड़ी':'thodi','बहुत':'bahut','रहना':'rehna','रहे':'rahe','रहा':'raha','रही':'rahi','पहले':'pehle','कहाँ':'kahan','कहां':'kahan','यहाँ':'yahan','यहां':'yahan','वहाँ':'wahan','वहां':'wahan','लिए':'liye','चाहिए':'chahiye','दीजिए':'dijiye','कीजिए':'kijiye','बताइए':'bataiye','रुपये':'rupaye','रुपए':'rupaye','रूपए':'rupaye','नमस्ते':'namaste','नमस्कार':'namaskar','धन्यवाद':'dhanyavaad','शुक्रिया':'shukriya','मुझे':'mujhe','मेरा':'mera','मेरी':'meri','मेरे':'mere','आप':'aap','आपका':'aapka','आपके':'aapke','आपकी':'aapki','आपको':'aapko','हम':'hum','हमें':'humein','कब':'kab','कितना':'kitna','कितने':'kitne','कितनी':'kitni','कौन':'kaun','कैसे':'kaise','ठीक':'theek','अच्छा':'accha','अच्छी':'acchi','बजे':'baje','तारीख':'tareekh','तारीख़':'tareekh','दिन':'din','रात':'raat','सुबह':'subah','शाम':'shaam','आज':'aaj','कल':'kal','लोग':'log','नाम':'naam','कम':'kam','ज़्यादा':'zyada','ज्यादा':'zyada','एक':'ek','दो':'do','तीन':'teen','चार':'chaar','पांच':'paanch','पाँच':'paanch','छह':'chhe','छः':'chhe','सात':'saat','आठ':'aath','नौ':'nau','दस':'dus','सौ':'sau','हजार':'hazaar','हज़ार':'hazaar','शून्य':'zero','सर':'sir','मैडम':'madam','बाय':'bye','ओके':'okay','ओक':'okay','हैलो':'hello','हेलो':'hello','थैंक':'thank','यू':'you','रूम':'room','रेट':'rate','प्राइस':'price','बुक':'book','बुकिंग':'booking','होटल':'hotel','ब्रेकफास्ट':'breakfast','ब्रेकफ़ास्ट':'breakfast','डीलक्स':'deluxe','डिलक्स':'deluxe','सुइट':'suite','पूल':'pool','वाईफाई':'Wi-Fi','डिस्काउंट':'discount','चेक':'check','इन':'in','आउट':'out','नंबर':'number','नम्बर':'number','एसी':'AC','पार्किंग':'parking','प्लीज':'please','प्लीज़':'please','राहुल':'Rahul' };
+  const CONS = { 'क':'k','ख':'kh','ग':'g','घ':'gh','ङ':'n','च':'ch','छ':'chh','ज':'j','झ':'jh','ञ':'n','ट':'t','ठ':'th','ड':'d','ढ':'dh','ण':'n','त':'t','थ':'th','द':'d','ध':'dh','न':'n','प':'p','फ':'ph','ब':'b','भ':'bh','म':'m','य':'y','र':'r','ल':'l','व':'v','श':'sh','ष':'sh','स':'s','ह':'h','ळ':'l','क़':'q','ख़':'kh','ग़':'g','ज़':'z','ड़':'d','ढ़':'dh','फ़':'f' };
+  const SIGNS = { 'ा':'aa','ि':'i','ी':'ee','ु':'u','ू':'oo','े':'e','ै':'ai','ो':'o','ौ':'au','ृ':'ri','ॉ':'o','ॅ':'e' };
+  const VOWELS = { 'अ':'a','आ':'aa','इ':'i','ई':'ee','उ':'u','ऊ':'oo','ए':'e','ऐ':'ai','ओ':'o','औ':'au','ऋ':'ri','ऑ':'o','ऍ':'e' };
+  function hindiWord(w){
+    if (HINDI_WORDS[w]) return HINDI_WORDS[w];
+    const u = [];                       // [consonants, vowel, isInherent]
+    const s = w.normalize('NFC').replace(/([कखगजडढफ])़/g, (m, c) => ({ 'क':'क़','ख':'ख़','ग':'ग़','ज':'ज़','ड':'ड़','ढ':'ढ़','फ':'फ़' })[c]);
+    for (let i = 0; i < s.length; i++){
+      const two = s.slice(i, i + 2), c = CONS[two] ? two : s[i];
+      if (CONS[c]){ if (c.length === 2) i++; const last = u[u.length - 1]; if (last && last[3]){ last[0] += CONS[c]; last[1] = 'a'; last[2] = true; last[3] = false; } else u.push([CONS[c], 'a', true, false]); }
+      else if (VOWELS[c]) u.push(['', VOWELS[c], false, false]);
+      else if (SIGNS[c] && u.length){ u[u.length - 1][1] = SIGNS[c]; u[u.length - 1][2] = false; }
+      else if (c === '्' && u.length){ const l = u[u.length - 1]; l[1] = ''; l[2] = false; l[3] = true; }
+      else if ((c === 'ं' || c === 'ँ') && u.length){ const l = u[u.length - 1]; l[1] += /[पफबभम]/.test(s[i + 1] || '') ? 'm' : 'n'; l[2] = false; }
+      else if (c === 'ः' && u.length) u[u.length - 1][1] += 'h';
+    }
+    // Spoken Hindi drops the unwritten "a" at the end of a word and between two spoken vowels.
+    if (u.length > 1 && u[u.length - 1][2]) u[u.length - 1][1] = '';
+    for (let i = u.length - 2; i > 0; i--) if (u[i][2] && u[i + 1][1] && u[i - 1][1] && u[i][0].length < 3) u[i][1] = '';
+    return u.map(x => x[0] + x[1]).join('').replace(/aa$/, 'a').replace(/ee$/, 'i').replace(/oo$/, 'u');
+  }
+  function toLatin(text){
+    if (!/[\u0900-\u097F]/.test(text) || !(LANG === 'en-IN' || LANG === 'hi-IN')) return text;
+    const out = text.replace(/[०-९]/g, d => d.charCodeAt(0) - 0x966).replace(/।/g, '.').replace(/[\u0900-\u097F]+/g, hindiWord);
+    return out[0].toUpperCase() + out.slice(1);
+  }
+
+  function addMessage(who, text){
+    text = toLatin(text);
+    const div = document.createElement('div');
+    div.className = 'msg ' + (who === 'bot' ? 'bot' : 'user');
+    const tag = document.createElement('span');
+    tag.className = 'tag';
+    tag.textContent = who === 'bot' ? AGENT_NAME : 'You';
+    div.appendChild(tag);
+    const body = document.createElement('div');
+    body.textContent = text;
+    div.appendChild(body);
+    const empty = chat.querySelector('.empty');
+    if (empty) empty.remove();
+    chat.appendChild(div);
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  function botSay(text, fixed){
+    addMessage('bot', text);
+    history.push({ role: 'assistant', content: text });
+    speak(text, fixed);
+  }
+
+  // ---------- Settings ----------
+  applySettings.addEventListener('click', () => {
+    if (call) endCall();
+    HOTEL = hotelNameInput.value.trim() || "our hotel";
+    TYPE = propertyType.value;
+    refreshBrand();
+    botSay(t('settingsApplied', { hotel: HOTEL }));
+  });
+
+  // ---------- Mock property data (Indian pricing, in ₹) ----------
+  function rooms(){
+    if (TYPE === 'resort'){
+      return [
+        { type: "Garden Cottage", rate: 4800, desc: "a cosy cottage looking out over the gardens, good for 2" },
+        { type: "Pool Villa", rate: 9200, desc: "a private villa with your own plunge pool, sleeps 3" },
+        { type: "Lake View Suite", rate: 15500, desc: "our top suite, right on the water with a private sit-out, sleeps 4" }
+      ];
+    }
+    return [
+      { type: "Deluxe Room", rate: 4500, desc: "a comfortable room with a city or garden view, good for 2" },
+      { type: "Premier Suite", rate: 7800, desc: "a bigger suite with a sit-out balcony and nicer furnishings, sleeps 3" },
+      { type: "Executive Suite", rate: 12500, desc: "our top room with a separate living area, sleeps 3-4" }
+    ];
+  }
+
+  function roomsSummary(){
+    if (LANG === 'en-IN'){
+      const l = rooms().map(r => `the ${r.type} at ₹${r.rate.toLocaleString('en-IN')}`);
+      return 'We have ' + l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] + ' a night';
+    }
+    return rooms().map(r => `${r.type} at ₹${r.rate.toLocaleString('en-IN')}/night (${r.desc})`).join("; ");
+  }
+
+  // ---------- FAQ: keys to match, which property types it applies to, and a humanised answer ----------
+  const FAQ = [
+    { keys: ["check-in", "checkin", "check in", "arrival time"], types:['hotel','resort'],
+      answer: () => t('checkIn') },
+    { keys: ["check-out", "checkout", "check out"], types:['hotel','resort'],
+      answer: () => t('checkOut') },
+    { keys: ["wifi", "wi-fi", "internet"], types:['hotel','resort'],
+      answer: () => t('wifi') },
+    { keys: ["pool", "swimming"], types:['hotel','resort'],
+      answer: () => TYPE === 'resort'
+        ? "We've got a pool open from 7 AM to 9 PM, and most of our rooms have their own private plunge pool too if you'd rather not share."
+        : "Yes, we do. The pool's open from 7 in the morning till 9 at night." },
+    { keys: ["gym", "fitness"], types:['hotel','resort'],
+      answer: "The gym's open round the clock, basic cardio and weights, plus a yoga mat or two if you'd rather stretch it out." },
+    { keys: ["spa"], types:['hotel','resort'],
+      answer: "The spa's open from 9 in the morning till 8 in the evening. Shall I book you a slot?" },
+    { keys: ["restaurant", "dinner", "food", "dining", "room service"], types:['hotel','resort'],
+      answer: "We run a multi-cuisine restaurant, breakfast's 7 to 10:30, lunch and dinner later on, plus round-the-clock in-room dining." },
+    { keys: ["veg", "non veg", "non-veg", "vegetarian", "jain"], types:['hotel','resort'],
+      answer: "Yes, we serve both veg and non-veg, and the kitchen can do Jain food if you ask." },
+    { keys: ["breakfast"], types:['hotel','resort'],
+      answer: "Breakfast's included in your room rate, it's a buffet spread, 7 to 10:30 AM in the restaurant, or we can send it up to your room if you'd rather eat in." },
+    { keys: ["parking"], types:['hotel','resort'],
+      answer: "Yes, there's parking right on the property, self-park or valet, no extra charge either way." },
+    { keys: ["shuttle", "airport", "railway", "station", "pickup"], types:['hotel','resort'],
+      answer: "Yes, we can arrange a pickup. What's your flight or train number, and when do you land?" },
+    { keys: ["pet", "dog", "cat"], types:['hotel','resort'],
+      answer: "Well-behaved pets are welcome in a few of our rooms, usually with a small cleaning fee added on, let us know ahead so we can set the right room aside." },
+    { keys: ["cancellation", "cancel", "refund"], types:['hotel','resort'],
+      answer: "It's free to cancel up to 48 hours before check-in. After that, we charge one night." },
+    { keys: ["wake up", "wake-up", "alarm"], types:['hotel','resort'],
+      answer: "Sure, happy to set up a wake-up call. What time works, and which room should I note it against?" },
+    { keys: ["laundry", "dry clean", "ironing", "iron"], types:['hotel','resort'],
+      answer: "Same-day laundry and ironing are both available, leave things in the bag in your closet before around 9 AM and they'll be back by evening." },
+    { keys: ["directions", "location", "address", "where are you"], types:['hotel','resort'],
+      answer: "Happy to send you the exact map pin and directions once I know where you're coming from, are you driving in, or coming by flight or train?" },
+    { keys: ["currency", "payment", "card", "upi", "paytm", "cash", "gst invoice", "gst bill"], types:['hotel','resort'],
+      answer: "We take cards, UPI, and cash, everything in Indian Rupees. If it's a business trip, just ask and we'll get you a proper GST invoice for your records." },
+    { keys: ["forex", "currency exchange", "exchange money"], types:['hotel','resort'],
+      answer: "We don't exchange foreign currency at the desk ourselves, but there's usually an exchange counter close by, I can point you toward the nearest one." },
+    { keys: ["sim", "sim card", "data", "mobile network"], types:['hotel','resort'],
+      answer: "For a local SIM or data pack, there's usually a telecom shop not far from us, the desk can point you there, or sometimes arrange one directly." },
+    { keys: ["doctor", "medical", "emergency", "not feeling well", "sick"], types:['hotel','resort'],
+      answer: "If you're not feeling well, let the desk know any time, day or night, we'll get a doctor called in, usually within the hour." },
+    { keys: ["power", "backup", "generator", "electricity"], types:['hotel','resort'],
+      answer: "We've got backup power, so an outage in the area won't leave you without AC or lights for long." },
+    { keys: ["smoking"], types:['hotel','resort'],
+      answer: "Rooms themselves are non-smoking, but there's a spot set aside near the lobby or garden if you need one." },
+    { keys: ["extra bed", "crib", "baby", "cot"], types:['hotel','resort'],
+      answer: "We can add an extra bed or a baby cot to most rooms for a small charge, just mention it ahead of time so it's ready when you arrive." },
+    { keys: ["group booking", "corporate", "block booking", "bulk booking"], types:['hotel','resort'],
+      answer: "For group or corporate stays we can set up a block booking with a proper GST invoice, just send over the headcount and dates and I'll get our team to work out a rate." },
+    { keys: ["banquet", "wedding", "event hall", "conference hall", "function"], types:['hotel','resort'],
+      answer: "We've got a banquet space for weddings, conferences, and get-togethers, I can connect you with our events team for packages and availability." },
+    { keys: ["business center", "business centre", "meeting room", "printing"], types:['hotel'],
+      answer: "There's a small business centre with printing, and a couple of meeting rooms if you need somewhere quiet to work, just book ahead, they fill up during conference season." },
+    { keys: ["honeymoon"], types:['hotel','resort'],
+      answer: "We do run a honeymoon package, usually a room upgrade, a cake, and a candlelight dinner thrown in. Want me to note that down for your stay?" },
+    { keys: ["water sport", "jet ski", "banana boat", "beach", "bonfire"], types:['resort'],
+      answer: "Being right by the water, we run water sports like jet-skiing and banana boat rides most days, and bonfire evenings on the beach a few nights a week." },
+    { keys: ["kids", "children", "kids club", "play area"], types:['hotel','resort'],
+      answer: "There's a kids' play area on-site, and during busier seasons we usually run a supervised kids' club too, so the little ones have something to keep them busy." },
+    { keys: ["sightseeing", "tour", "local attraction", "things to do"], types:['hotel','resort'],
+      answer: "We can line up a local sightseeing taxi or a day tour for you, tell me what you're interested in and I'll get our concierge to put something together." },
+    { keys: ["lost", "left something", "lost and found"], types:['hotel','resort'],
+      answer: "If you've left something behind, just contact the front desk, we log lost items and hold onto them for a good while in case you come back for them." },
+    { keys: ["housekeeping", "cleaning", "do not disturb"], types:['hotel','resort'],
+      answer: "Housekeeping usually comes by once a day, typically late morning. If you'd rather not be disturbed, just hang the 'Do Not Disturb' card on your door." },
+    { keys: ["luggage", "bags", "late checkout flight"], types:['hotel','resort'],
+      answer: "If your flight or train is later in the day, you're welcome to leave your bags with us after checkout, no charge for a few hours' storage." },
+    { keys: ["id proof", "identity proof", "documents", "document", "aadhar", "aadhaar", "valid id", "govt id"], types:['hotel','resort'],
+      answer: "Just a government ID for each guest. Aadhaar, passport, voter ID or driving licence, any of those is fine." },
+    { keys: ["bar", "alcohol", "liquor", "beer", "wine", "drinks menu"], types:['hotel','resort'],
+      answer: "Yes, there's a bar downstairs, open till about 11 at night." },
+    { keys: ["ev charging", "electric car", "charging point", "electric vehicle"], types:['hotel','resort'],
+      answer: "We've got an EV charging point in the parking area, let the desk know when you check in and they'll point you right to it." },
+    { keys: ["online check-in", "self check-in", "app check-in", "digital check-in"], types:['hotel','resort'],
+      answer: "You can skip the paperwork with online check-in through our app or website, once your booking's confirmed, I can send you the link and you're set before you even arrive." },
+    { keys: ["elevator", "lift", "wheelchair", "accessible", "accessibility", "ramp"], types:['hotel','resort'],
+      answer: "We've got lifts to every floor, and a few accessible rooms with wider doorways and grab bars, tell me ahead of time and I'll make sure one's set aside for you." }
+  ];
+
+  function findFaq(text){
+    // Whole words only (so "location" never matches "cat"), and the longest matching key wins
+    // (so "documents at check-in" is about documents, not check-in time).
+    const query = text.toLowerCase();
+    let best = null, bestLen = 0;
+    for (const item of FAQ){
+      if (!item.types.includes(TYPE)) continue;
+      for (const k of item.keys){
+        if (k.length > bestLen && new RegExp('\\b' + k + 's?\\b').test(query)){ best = item; bestLen = k.length; }
+      }
+    }
+    if (!best) return null;
+    return typeof best.answer === 'function' ? best.answer() : best.answer;
+  }
+
+  // A real guest doesn't speak in clean short queries. They ramble, backtrack, and throw in
+  // filler words. Stripping those before matching means "umm, so like, what time's, you know,
+  // checkout?" still lands on the same answer as "what time's checkout".
+  function stripFillers(text){
+    return text
+      .replace(/\b(um+|uh+|erm+|hmm+|like|you know|i mean|actually|basically|kind of|kinda|sort of|sorta|just wondering|just curious|so yeah|anyway|alright so)\b/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  // Looks for a plain FAQ or price question buried in text, independent of whatever stage the
+  // conversation is in. Real guests go off-script mid-booking or mid-complaint all the time
+  // ("actually what's the wifi password" instead of answering what was asked), and a
+  // receptionist who can't cope with that stops feeling like a person and starts feeling like
+  // a form. Returns an answer string, or null if nothing stands out.
+  function findSideQuestion(cleaned){
+    if (/\b(prices?|pricing|rates?|costs?|how much|tariffs?)\b/.test(cleaned)){
+      return t('price', { rooms: roomsSummary() });
+    }
+    return findFaq(cleaned);
+  }
+
+  // Splits a rambling, multi-part sentence into separate asks ("what time's checkout, and do
+  // you have a pool") and answers each one it recognises, rather than only ever answering the
+  // first thing matched and dropping the rest on the floor.
+  function findAllSideQuestions(cleaned){
+    const clauses = cleaned.split(/\b(?:and also|also|and|but)\b|[,;]/i).map(c => c.trim()).filter(Boolean);
+    if (clauses.length < 2) return null;
+    const answers = [];
+    const seen = new Set();
+    for (const clause of clauses){
+      const ans = findSideQuestion(clause);
+      if (ans && !seen.has(ans)){ seen.add(ans); answers.push(ans); }
+    }
+    return answers.length > 1 ? answers : null;
+  }
+
+  // ---------- Intent handling ----------
+  // A short nudge back to whatever the guest was doing before they went off-topic, so the
+  // conversation actually continues rather than just abandoning the booking or complaint
+  // the moment something else gets asked.
+  // Pulls dates and guest count out of however the guest phrases it, so Ava never asks for
+  // something she has already been told.
+  const NUM = { one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10 };
+  const toNum = (w) => NUM[w] || parseInt(w, 10);
+  const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+  const DAY = '(?:mon|tues|wednes|thurs|fri|satur|sun)day';
+  const DATE_RE = new RegExp('\\b(?:day after tomorrow|tomorrow|tonight|today|(?:this|next|coming) (?:weekend|week|month|' + DAY + ')|weekend|'
+    + '\\d{1,2}(?:st|nd|rd|th)?(?: of)? ' + MONTH + '|' + MONTH + ' \\d{1,2}(?:st|nd|rd|th)?|\\d{1,2}(?:st|nd|rd|th)|' + DAY + ')\\b', 'g');
+
+  function readSlots(lower, b){
+    let found = false;
+    const dates = lower.match(DATE_RE);
+    if (dates){
+      b.dates = [...new Set(dates)].slice(0, 2).join(' to ')
+        .replace(new RegExp('\\b(?:' + DAY + '|' + MONTH + ')\\b', 'g'), w => w[0].toUpperCase() + w.slice(1));
+      found = true;
+    }
+    const nights = lower.match(/\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten) nights?\b/);
+    if (nights){ b.nights = toNum(nights[1]); found = true; }
+    let guests = 0;
+    for (const m of lower.matchAll(/\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten) (?:adults?|guests?|people|persons?|of us|pax|kids?|child(?:ren)?)\b/g)) guests += toNum(m[1]);
+    if (!guests && /\b(just me|only me|myself|alone)\b/.test(lower)) guests = 1;
+    if (!guests && /\b(couple|(?:my|me and my) (?:wife|husband|partner|friend))\b/.test(lower)) guests = 2;
+    if (!guests && b.dates && !b.guests){
+      const bare = lower.match(/^(?:it'?s |for |we are |we're )?(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)[.!]?$/);
+      if (bare) guests = toNum(bare[1]);
+    }
+    if (guests){ b.guests = guests; found = true; }
+    return found;
+  }
+
+  function staySummary(b){
+    return b.dates + (b.nights ? `, ${b.nights} night${b.nights > 1 ? 's' : ''}` : '') + `, ${b.guests} guest${b.guests > 1 ? 's' : ''}`;
+  }
+
+  function findRoom(lower){
+    const list = rooms();
+    const named = list.find(r => new RegExp('\\b' + r.type.toLowerCase().split(' ')[0] + '\\b').test(lower));
+    if (named) return named;
+    if (/\b(cheapest|cheaper|lowest|basic|first one)\b/.test(lower)) return list[0];
+    if (/\b(middle|second one)\b/.test(lower)) return list[1];
+    if (/\b(best|biggest|top|last one|third one)\b/.test(lower)) return list[2];
+    return null;
+  }
+
+  function roomChoices(){
+    const l = rooms().map(r => `the ${r.type} at ₹${r.rate.toLocaleString('en-IN')}`);
+    return l.slice(0, -1).join(', ') + ', or ' + l[l.length - 1] + ' a night';
+  }
+
+  // Moves an English booking on by asking only for whatever is still missing.
+  function continueBooking(lead){
+    const b = state.booking;
+    const say = (line) => botSay((lead ? lead + ' ' : '') + line);
+    if (!b.dates || !b.guests){
+      state.stage = 'booking_dates';
+      if (!b.dates && !b.guests) return say(t('bookingAsk'));
+      return say(b.dates ? `Okay, ${b.dates}. And how many guests?` : 'Okay. And which dates?');
+    }
+    if (!b.room){
+      state.stage = 'booking_room';
+      return say(t('bookingRoom', { details: staySummary(b), opts: roomChoices() }));
+    }
+    if (!b.name || !b.phone){
+      state.stage = 'booking_confirm';
+      if (!b.name && !b.phone) return say(t('bookingConfirm', { room: b.room }));
+      return say(b.name ? `Thanks, ${b.name.split(' ')[0]}. And your phone number?` : 'Got the number. And what name should I put it under?');
+    }
+    state.stage = 'booking_final';
+    say(`Thanks, ${b.name.split(' ')[0]}. So that's the ${b.room}, ${staySummary(b)}, and your number ends in ${b.phone.slice(-4).split('').join(' ')}. Shall I go ahead and book it?`);
+  }
+
+  function resumeStageReminder(){
+    if (LANG === 'en-IN'){
+      if (state.stage === 'booking_dates') return state.booking.dates ? ' So, how many guests will it be?' : ' And what dates were you thinking of?';
+      if (state.stage === 'booking_room') return ' So, which room would you like?';
+      if (state.stage === 'booking_confirm') return ' Now, could I take your name and number for the booking?';
+      if (state.stage === 'booking_final') return ' So, shall I go ahead and book it?';
+      if (state.stage === 'complaint') return ' And which room are you in?';
+    }
+    if (state.stage === 'booking_dates') return " Still happy to get that room booked, whenever you're ready, just tell me the dates and how many guests.";
+    if (state.stage === 'booking_room') return " And whenever you'd like, we can go ahead and pick a room for that booking.";
+    if (state.stage === 'booking_confirm') return " Whenever you're ready, just give me a name and number and I'll lock that room in.";
+    if (state.stage === 'complaint') return " And whenever you've got your room number, let me know so I can get that sorted too.";
+    return "";
+  }
+
+  function handleUserText(raw){
+    const text = raw.trim();
+    if (!text) return;
+    if (call && call.ready){ call.say(text); return; }
+    endTalking(false);
+    stopSpeaking();   // a new question cuts the previous answer off straight away
+    if (callOver) freshCall();
+    askedAt.t = Date.now();
+    addMessage('user', text);
+    history.push({ role: 'user', content: text });
+    const quick = quickAnswer(text);
+    if (quick){ botSay(quick, true); return; }
+    const ticket = speechTicket;
+    setStatus('idle', 'One moment…');
+    askAva().then(res => {
+      if (ticket !== speechTicket) return;      // the guest said something else meanwhile
+      if (!res) return ruleReply(text);
+      callOver = !!res.end;
+      botSay(res.reply);
+    });
+  }
+
+  // The quick questions have fixed answers, so they skip the AI and their audio is cached.
+  // Used once each per call; asked again, or once a booking or complaint is under way, the AI
+  // answers with the whole conversation in mind.
+  const QUICK_ANSWERS = {
+    "I'd like to book a room": () => "Sure, I can do that for you. What dates are you looking at, and how many guests?",
+    "What time is check-in?": () => "Check-in is from 12 noon, and check-out is at 11 in the morning. What time do you expect to arrive?",
+    "What are your rates?": () => {
+      const [a, b, c] = rooms().map(r => `the ${r.type} is ${r.rate.toLocaleString('en-IN')} rupees`);
+      return `${a[0].toUpperCase()}${a.slice(1)} a night, ${b}, and ${c}. That's plus tax, with breakfast included.`;
+    },
+    "Do you have a pool and spa?": () => "Yes, we have both. The pool is open from 7 in the morning till 9 at night, and the spa from 9 in the morning till 8 in the evening.",
+    "What's the Wi-Fi password?": () => "Wi-Fi is free for all our guests, and the password is on the welcome card in your room. If you can't find it, just call us.",
+    "Do you have veg or non-veg food?": () => "We serve both, and our kitchen can do Jain food too if you ask.",
+    "Can you arrange an airport pickup?": () => "Yes, we can. What's your flight number, and when do you land?",
+    "What documents do I need at check-in?": () => "Just a government ID for each guest. Aadhaar, passport, voter ID or driving licence, any of those is fine.",
+    "Is there a bar on-site?": () => "Yes, we have a bar, and it's open till about 11 at night.",
+    "I have a problem with my room": () => "Oh no, I'm sorry about that. Which room are you in, and what's the problem?",
+    "What's your cancellation policy?": () => "You can cancel free of charge up to 48 hours before check-in. After that, we charge one night."
+  };
+  function quickAnswer(text){
+    if (LANG !== 'en-IN' || !QUICK_ANSWERS[text]) return null;
+    const said = history.filter(m => m.role === 'user').map(m => m.content);
+    if (said.filter(x => x === text).length > 1) return null;
+    if (/book a room|problem with my room/.test(text) && said.length > 1) return null;
+    return QUICK_ANSWERS[text]();
+  }
+  // The AI model holds the conversation. Null means it couldn't be reached.
+  async function askAva(){
+    try {
+      const r = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ hotel: HOTEL, type: TYPE, lang: LANG, messages: history.slice(-30) })
+      });
+      return r.ok ? await r.json() : null;
+    } catch (e) { return null; }
+  }
+
+  // Backup only: keyword rules, used when the AI model is unavailable.
+  function ruleReply(text){
+    const lower = stripFillers(text.toLowerCase());
+
+    if (LANG === 'en-IN' && /\b(discount|reduced?|reduce|less|lower|cheaper|offers?|deal|negotiable|best price)\b/.test(lower) && !/\broom \d/.test(lower)){
+      botSay("I'm afraid the rates are fixed from my side, but breakfast is included. I can ask my manager to call you back about it, if you like.");
+      return;
+    }
+
+    // Name capture. "I'm looking for a room" is not an introduction, so "I'm X" only counts
+    // when nothing much follows it and X isn't an ordinary word.
+    if (!state.guestName){
+      const m = lower.match(/\bmy name is ([a-z]{2,20})/) || lower.match(/^(?:(?:hi|hello|hey)[, ]+)?(?:i'?m|this is) ([a-z]{2,20})(?:[.,!]|$)/);
+      if (m && !/^(looking|calling|here|fine|good|sorry|not|in|at|back|ready|okay|ok|done|lost|sick|late|hungry|vegetarian|urgent|important|terrible|bad)$/.test(m[1])){
+        state.guestName = m[1][0].toUpperCase() + m[1].slice(1);
+      }
+    }
+
+    // Goodbye / end
+    if (/\b(bye|goodbye|that'?s all|thank you,? bye|hang up|end call)\b/.test(lower)){
+      const name = state.guestName ? `, ${state.guestName}` : "";
+      state.stage = null;
+      callOver = true;
+      botSay(t('bye', { hotel: HOTEL, name }));
+      return;
+    }
+
+    // Human escalation
+    if (/\b(human|manager|real person|speak to someone|front desk agent)\b/.test(lower)){
+      botSay(t('escalate'));
+      return;
+    }
+
+    // A guest already in the middle of booking or a complaint who suddenly asks something
+    // else entirely ("actually, what's the wifi password") gets that answered on the spot,
+    // with a quick reminder to pick back up where we left off, rather than the unrelated
+    // text being silently swallowed as if it were the answer to whatever we'd just asked.
+    let gotSlots = false;
+    if (state.stage){
+      if (state.stage === 'booking_dates') gotSlots = readSlots(lower, state.booking);
+      // Only complaint and room-choice have a recognisable "shape" for a real reply (a room
+      // number, a named room type). Dates/guest-count and name/phone are free-form text with
+      // no shape to check, so for those a recognised side-question always wins; a genuine
+      // date or phone number is extremely unlikely to accidentally contain an FAQ keyword.
+      const isExpectedReply =
+        (state.stage === 'complaint' && /\b\d{3,4}\b/.test(lower)) ||
+        (state.stage === 'booking_room' && !!findRoom(lower)) ||
+        (state.stage === 'booking_confirm' && lower.replace(/\D/g, '').length >= 10);
+      const sideAnswer = findSideQuestion(lower);
+      if (sideAnswer && !isExpectedReply){
+        botSay(sideAnswer.replace(' Did you have dates in mind?', '') + resumeStageReminder());
+        return;
+      }
+    }
+
+    // A follow-up on a complaint already flagged earlier in the same call ("is someone
+    // coming?", "any update?"), answered with the room we already have on file instead of
+    // either falling through to a generic fallback, or, worse, being mistaken for a brand
+    // new complaint and re-asked for a room number we already have. This has to run before
+    // the generic complaint trigger just below, since "any update on my complaint?" contains
+    // the word "complaint" and would otherwise start a second complaint cycle from scratch.
+    if (state.complaintRoom && /\b(update|anyone coming|someone coming|still waiting|any news|fixed yet|sorted)\b/.test(lower)){
+      botSay(t('complaintFollowup', { room: state.complaintRoom }));
+      return;
+    }
+
+    // Complaint handling
+    if (/\b(complain|complaints?|problems?|issues?|not working|broken|dirty|noise|unhappy|disappointed)\b/.test(lower)){
+      const known = lower.match(/\broom (?:number |no\.? )?(\d{3,4})\b/);
+      if (known){
+        state.complaintRoom = known[1];
+        botSay((LANG === 'en-IN' ? "Oh, I'm sorry about that. " : '') + t('complaintFlagged', { room: known[1] }));
+        return;
+      }
+      state.stage = 'complaint';
+      botSay(t('complaintAsk'));
+      return;
+    }
+    if (state.stage === 'complaint'){
+      const roomMatch = lower.match(/\b(\d{3,4})\b/);
+      if (roomMatch){
+        state.complaintRoom = roomMatch[1];
+        botSay(t('complaintFlagged', { room: roomMatch[1] }));
+        state.stage = null;
+      } else {
+        botSay(t('complaintNoRoom'));
+      }
+      return;
+    }
+
+    // Booking flow (English): one question at a time, never re-asking what we already know
+    if (LANG === 'en-IN'){
+      const b = state.booking;
+      const inBooking = /^booking_/.test(state.stage || '');
+      if (!inBooking && /\b(book|booking|reserve|reservation|availability|available|vacancy|need a room|want a room|looking for a room)\b/.test(lower)){
+        state.booking = { name: state.guestName };
+        readSlots(lower, state.booking);
+        const r = findRoom(lower);
+        if (r) state.booking.room = r.type;
+        continueBooking();
+        return;
+      }
+      if (state.stage === 'booking_dates'){
+        const room = findRoom(lower);
+        if (room) b.room = room.type;
+        if (!gotSlots && !room){
+          if (!b.dates && b.missed) b.dates = text;       // take their wording rather than loop
+          else { b.missed = true; botSay(b.dates ? 'Sorry, how many guests was that?' : 'Sorry, which dates was that?'); return; }
+        }
+        continueBooking();
+        return;
+      }
+      if (state.stage === 'booking_room'){
+        const room = findRoom(lower);
+        if (!room){ botSay(`Sorry, which one was that? The ${rooms().map(r => r.type).join(', the ')}?`); return; }
+        b.room = room.type;
+        continueBooking();
+        return;
+      }
+      if (state.stage === 'booking_confirm'){
+        const digits = text.replace(/\D/g, '');
+        if (digits.length >= 10) b.phone = digits.slice(-10);
+        const name = text.replace(/[\d+()-]/g, ' ')
+          .replace(/\b(hi|yes|yeah|sure|okay|ok|um+|uh+|so|my|the|name|number|phone|mobile|is|it'?s|its|i'?m|this|and|under|put|please|you|can|reach|me|on|at|contact)\b/gi, ' ')
+          .replace(/[^a-zA-Z\s]/g, ' ').trim().split(/\s+/).filter(Boolean).slice(0, 2).join(' ');
+        if (name && !b.name){
+          b.name = name.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+          if (!state.guestName) state.guestName = b.name.split(' ')[0];
+        }
+        if (digits && digits.length < 10 && !b.phone){ botSay('Sorry, I think I missed a digit. Could you give me the full number again?'); return; }
+        continueBooking();
+        return;
+      }
+      if (state.stage === 'booking_final'){
+        const room = findRoom(lower);
+        const changed = readSlots(lower, b);
+        if (room) b.room = room.type;
+        if (room || changed){ continueBooking('No problem.'); return; }
+        if (/\b(yes|yeah|yep|sure|ok|okay|go ahead|confirm|please|correct|perfect|right|book)\b/.test(lower) && !/\b(no|not|don'?t|wrong)\b/.test(lower)){
+          state.stage = null;
+          botSay(t('bookingDone', { room: b.room }));
+          return;
+        }
+        if (/\b(cancel|leave it|forget it|later)\b/.test(lower)){ state.stage = null; botSay("No problem, I won't book it. Anything else?"); return; }
+        botSay('Sure, what should I change? The dates, the guests, or the room?');
+        return;
+      }
+    }
+
+    // Booking flow (other languages)
+    if (/\b(book|reserve|reservation|availability|available room|vacancy)\b/.test(lower)){
+      state.stage = 'booking_dates';
+      botSay(t('bookingAsk', { hotel: HOTEL, rooms: roomsSummary() }));
+      return;
+    }
+    if (state.stage === 'booking_dates'){
+      state.booking.details = text;
+      state.stage = 'booking_room';
+      const opts = rooms().map(r => r.type).join(', ');
+      botSay(t('bookingRoom', { details: text, opts }));
+      return;
+    }
+    if (state.stage === 'booking_room'){
+      const room = rooms().find(r => lower.includes(r.type.toLowerCase().split(' ')[0]));
+      if (!room){
+        // Didn't recognise a room in that reply and it wasn't caught as a side-question
+        // either, ask again instead of silently booking nonsense as the room name.
+        botSay("Sorry, didn't quite catch which room, could you say one of: " + rooms().map(r => r.type).join(', ') + "?");
+        return;
+      }
+      state.booking.room = room.type;
+      state.stage = 'booking_confirm';
+      botSay(t('bookingConfirm', { room: room.type }));
+      return;
+    }
+    if (state.stage === 'booking_confirm'){
+      state.booking.contact = text;
+      // A guest who gives their name here but was never asked "my name is..." earlier still
+      // just told us their name; using it for a later personalized goodbye is what someone
+      // who was actually listening would do.
+      if (!state.guestName){
+        const nameGuess = text.match(/^([a-zA-Z]+(?:\s[a-zA-Z]+)?)/);
+        if (nameGuess) state.guestName = nameGuess[1].trim().replace(/\b\w/g, c => c.toUpperCase());
+      }
+      state.stage = null;
+      botSay(t('bookingDone', { room: state.booking.room }));
+      return;
+    }
+
+    // Multiple things asked in one breath ("what time's checkout, and do you have a pool")
+    const multi = findAllSideQuestions(lower);
+    if (multi){
+      botSay(multi.join(' '));
+      return;
+    }
+
+    // Price question
+    if (/\b(prices?|pricing|rates?|costs?|how much|tariffs?)\b/.test(lower)){
+      botSay(t('price', { rooms: roomsSummary() }));
+      return;
+    }
+
+    // FAQ lookup
+    const faqAnswer = findFaq(lower);
+    if (faqAnswer){
+      botSay(faqAnswer);
+      return;
+    }
+
+    // Greeting
+    if (/\b(hi|hello|hey|good morning|good afternoon|good evening|namaste)\b/.test(lower) && lower.length < 40){
+      const name = state.guestName ? `, ${state.guestName}` : "";
+      botSay(t('greetReply', { hotel: HOTEL, name }));
+      return;
+    }
+
+    // Thanks
+    if (/^(no|nope|nothing|no thanks|no thank you|nothing else)[.!]?$/.test(lower) && LANG === 'en-IN'){
+      callOver = true;
+      botSay(t('bye', { hotel: HOTEL, name: state.guestName ? `, ${state.guestName}` : '' }));
+      return;
+    }
+    if (/\b(thanks|thank you)\b/.test(lower)){
+      botSay(t('thanks'));
+      return;
+    }
+
+    // Fallback
+    botSay(t('fallback'));
+  }
+
+  // ---------- Input wiring ----------
+  sendBtn.addEventListener('click', () => {
+    const v = textInput.value;
+    textInput.value = '';
+    handleUserText(v);
+  });
+  textInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter'){ e.preventDefault(); sendBtn.click(); }
+  });
+
+  muteBtn.addEventListener('click', () => {
+    muted = !muted;
+    muteBtn.setAttribute('aria-label', muted ? "Turn Ava's voice on" : "Turn Ava's voice off");
+    muteBtn.classList.toggle('off', muted);
+    if (call && call.out) call.out.gain.value = muted ? 0 : 1;
+    if (muted) { const talking = !!currentAudio; stopSpeaking(); if (talking) afterSpeech(speechTicket); }
+  });
+
+  // Quick suggestion chips
+  const QUICK = [
+    "I'd like to book a room",
+    "What time is check-in?",
+    "What are your rates?",
+    "Do you have a pool and spa?",
+    "What's the Wi-Fi password?",
+    "Do you have veg or non-veg food?",
+    "Can you arrange an airport pickup?",
+    "What documents do I need at check-in?",
+    "Is there a bar on-site?",
+    "I have a problem with my room",
+    "What's your cancellation policy?"
+  ];
+  QUICK.forEach(q => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'chip';
+    chip.textContent = q;
+    chip.addEventListener('click', () => handleUserText(q));
+    quickRow.appendChild(chip);
+  });
+
+  // ---------- Talking ----------
+  // One button: tap to start talking, tap again to end. The microphone is only open in between.
+  // The guest decides when they're done, so nothing depends on guessing when speech stopped.
+  const talkBtn = document.getElementById('talkBtn');
+  const talkText = document.getElementById('talkText');
+  const talkLevel = document.getElementById('talkLevel');
+  const talkHint = document.getElementById('talkHint');
+  const micHelp = document.getElementById('micHelp');
+  const HINT = talkHint.textContent;
+  let helpTimer = 0;
+  // Shows the steps, then gets out of the way of the chat. Opened by hand, it stays until tapped.
+  function showMicHelp(ms){
+    clearTimeout(helpTimer);
+    micHelp.hidden = false;
+    if (ms) helpTimer = setTimeout(() => { micHelp.hidden = true; chat.scrollTop = chat.scrollHeight; }, ms);
+  }
+  micHelp.addEventListener('click', () => { clearTimeout(helpTimer); micHelp.hidden = true; });
+  talkHint.addEventListener('click', () => { if (talkHint.textContent.startsWith('Microphone is blocked')) showMicHelp(0); });
+  let turn = null;           // { stream, rec, ctx, timer } while the guest is talking
+  let opening = false;
+
+  function showTalk(){
+    if (call) return;
+    talkBtn.classList.toggle('on', !!turn);
+    talkBtn.disabled = opening;
+    talkText.textContent = opening ? 'Opening the microphone…' : turn ? 'End talking' : canCall() ? 'Call the front desk' : 'Start talking';
+    if (!turn) talkLevel.style.transform = 'scaleX(0)';
+  }
+
+  async function startTalking(){
+    if (opening || turn) return;
+    stopSpeaking();                       // tapping while Ava talks cuts in, as you would in person
+    setStatus('idle', 'Ready');
+    talkHint.textContent = HINT;
+    clearTimeout(helpTimer);
+    micHelp.hidden = true;
+    opening = true;
+    showTalk();
+    let stream = null;
+    try {
+      if (!navigator.mediaDevices || !window.MediaRecorder) throw new Error('unsupported');
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const type = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(t => MediaRecorder.isTypeSupported(t));
+      const rec = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 32000 } : undefined);
+      const chunks = [];
+      const me = { stream, rec, ctx: null, timer: 0, limit: 0, began: Date.now(), send: false, peak: 0 };
+      rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+      rec.onstop = () => {
+        stream.getTracks().forEach(t => t.stop());
+        if (me.send) sendTurn(new Blob(chunks, { type: rec.mimeType || type || 'audio/webm' }), me);
+      };
+      rec.start(500);
+      turn = me;
+      me.limit = setTimeout(() => endTalking(true), 60000);
+      showLevel(me);
+      const track = stream.getAudioTracks()[0];
+      report('talk-start', `${track.label} muted=${track.muted} ${rec.mimeType}`);
+      setStatus('listening', 'Listening…');
+    } catch (e) {
+      if (stream) stream.getTracks().forEach(t => t.stop());
+      report('mic-failed', `${e.name} ${e.message} | ${navigator.userAgent}`);
+      if (e.name === 'NotAllowedError') showMicHelp(3000);
+      talkHint.textContent = e.name === 'NotAllowedError' ? 'Microphone is blocked. Tap here to see the steps again.'
+        : e.name === 'NotFoundError' ? 'No microphone found. You can type instead.'
+        : 'The microphone is busy or unavailable. Close other apps using it and try again, or type instead.';
+    }
+    opening = false;
+    showTalk();
+  }
+
+  // Moving level inside the button, so the guest can see they're being heard. Display only.
+  function showLevel(me){
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      me.ctx = new Ctx();
+      me.ctx.resume();
+      const analyser = me.ctx.createAnalyser();
+      analyser.fftSize = 1024;
+      me.ctx.createMediaStreamSource(me.stream).connect(analyser);
+      const samples = new Uint8Array(analyser.fftSize);
+      me.timer = setInterval(() => {
+        analyser.getByteTimeDomainData(samples);
+        let sum = 0;
+        for (const v of samples) sum += (v - 128) * (v - 128);
+        const level = Math.sqrt(sum / samples.length) / 128;
+        me.peak = Math.max(me.peak, level);
+        talkLevel.style.transform = `scaleX(${Math.min(1, level * 6)})`;
+      }, 80);
+    } catch (e) { /* the recording doesn't need it */ }
+  }
+
+  function endTalking(send){
+    if (!turn) return;
+    const me = turn;
+    turn = null;
+    clearInterval(me.timer);
+    clearTimeout(me.limit);
+    if (me.ctx) me.ctx.close().catch(() => {});
+    me.send = send;
+    if (send) setStatus('idle', 'One moment…');
+    showTalk();
+    if (me.rec.state !== 'inactive') me.rec.stop();
+  }
+
+  async function sendTurn(blob, me){
+    const ticket = speechTicket;
+    report('talk-end', `ms=${Date.now() - me.began} bytes=${blob.size} peak=${me.peak.toFixed(3)}`);
+    let text = null;
+    try {
+      const r = await fetch('/api/stt?lang=' + encodeURIComponent(LANG), { method: 'POST', headers: { 'Content-Type': blob.type || 'audio/webm' }, body: blob });
+      if (r.ok) text = (await r.json()).text;
+    } catch (e) { /* handled below */ }
+    if (ticket !== speechTicket || turn || opening) return;      // they've already moved on
+    if (text){ handleUserText(text); return; }
+    setStatus('idle', 'Ready');
+    talkHint.textContent = text === null
+      ? "That didn't go through. Check your internet and try again."
+      : "I couldn't hear any words. Hold the phone closer, speak, then tap End talking.";
+  }
+
+  // ---------- The live call ----------
+  // One tap opens the line and it stays open: the guest talks whenever they like, Ava answers
+  // when they pause, and stops when they cut in. Another tap, or saying bye, ends it.
+  // Malayalam and Punjabi have no voice for this, so they keep the tap-to-talk button.
+  let call = null;
+  function canCall(){ return CLOUD_LANGS.has(LANG) && !!window.AudioWorkletNode && !!window.WebSocket; }
+
+  const MIC_CODE = `registerProcessor('mic', class extends AudioWorkletProcessor {
+    constructor(){ super(); this.step = sampleRate / 16000; this.pos = 0; this.sum = 0; this.n = 0; this.out = new Int16Array(800); this.i = 0; this.pow = 0; }
+    process(inputs){
+      const ch = inputs[0][0];
+      if (ch) for (let k = 0; k < ch.length; k++){
+        this.sum += ch[k]; this.n++; this.pos++;
+        if (this.pos >= this.step){
+          this.pos -= this.step;
+          const v = Math.max(-1, Math.min(1, this.sum / this.n));
+          this.sum = 0; this.n = 0; this.pow += v * v;
+          this.out[this.i++] = v * 32767;
+          if (this.i === 800){ this.port.postMessage({ pcm: this.out, level: Math.sqrt(this.pow / 800) }); this.out = new Int16Array(800); this.i = 0; this.pow = 0; }
+        }
+      }
+      return true;
+    }
+  });`;
+
+  async function startCall(){
+    endTalking(false);
+    stopSpeaking();
+    unlockAudio();
+    clearTimeout(helpTimer);
+    micHelp.hidden = true;
+    const me = call = { ready: false, over: false, hangUp: false, playEnd: 0, sources: [], bubble: null, tries: 0, quietSince: Date.now(), began: Date.now(), heard: 0 };
+    const live = () => call === me && !me.over;
+    talkBtn.classList.add('on');
+    talkText.textContent = 'Connecting…';
+    setStatus('idle', 'Connecting…');
+    talkHint.textContent = 'Allow the microphone if your phone asks.';
+
+    me.end = (why, note) => {
+      if (me.over) return;
+      me.over = true;
+      clearInterval(me.clock);
+      me.hush();
+      if (me.ws) try { me.ws.close(); } catch (e) {}
+      if (me.node) me.node.port.onmessage = null;
+      if (me.source) me.source.disconnect();
+      if (me.stream) me.stream.getTracks().forEach(t => t.stop());
+      if (call === me) call = null;
+      report('call-end', `${why} after ${Math.round((Date.now() - me.began) / 1000)}s, guest turns ${me.heard}`);
+      setStatus('idle', 'Call ended');
+      talkHint.textContent = note || HINT;
+      showTalk();
+    };
+    me.hush = () => { me.sources.forEach(n => { try { n.stop(); } catch (e) {} }); me.sources = []; me.playEnd = 0; };
+    me.say = (text) => {
+      me.hush();
+      me.quietSince = Date.now();
+      me.pending = text; me.tries = 0;
+      me.ws.send(JSON.stringify({ type: 'Say', text }));
+    };
+
+    // Microphone first, inside the tap, so the browser asks for permission right away.
+    try {
+      if (!navigator.mediaDevices) throw new Error('unsupported');
+      me.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+      if (!live()){ me.stream.getTracks().forEach(t => t.stop()); return; }
+      await actx.resume();
+      if (!startCall.loaded){
+        const url = URL.createObjectURL(new Blob([MIC_CODE], { type: 'application/javascript' }));
+        await actx.audioWorklet.addModule(url);
+        startCall.loaded = true;
+      }
+      if (!live()){ me.stream.getTracks().forEach(t => t.stop()); return; }
+      me.out = actx.createGain();
+      me.out.gain.value = muted ? 0 : 1;
+      me.out.connect(actx.destination);
+      me.source = actx.createMediaStreamSource(me.stream);
+      me.node = new AudioWorkletNode(actx, 'mic', { numberOfOutputs: 0 });
+      me.source.connect(me.node);
+      const track = me.stream.getAudioTracks()[0];
+      report('call-mic', `${track.label} muted=${track.muted} rate=${actx.sampleRate} ${actx.state}`);
+      track.onended = () => me.end('mic lost', 'The microphone was disconnected. Tap to call again.');
+    } catch (e) {
+      report('mic-failed', `${e.name} ${e.message} | ${navigator.userAgent}`);
+      if (!live()) return;
+      const blocked = e.name === 'NotAllowedError';
+      me.end('no mic', blocked ? 'Microphone is blocked. Tap here to see the steps again.' : e.name === 'NotFoundError' ? 'No microphone found. You can type instead.' : 'The microphone is busy or unavailable. Close other apps using it, or type instead.');
+      if (blocked) showMicHelp(3000);
+      return;
+    }
+
+    const quiet = new Int16Array(800);
+    me.node.port.onmessage = ({ data }) => {
+      if (!me.ready || me.ws.readyState !== 1) return;
+      const talking = me.playEnd > actx.currentTime;
+      // While Ava talks, faint sound is most likely her own voice from the speaker, so only a
+      // proper voice gets through to interrupt her.
+      me.ws.send((talking && data.level < 0.02 ? quiet : data.pcm).buffer);
+      talkLevel.style.transform = `scaleX(${talking ? 0 : Math.min(1, data.level * 6)})`;
+    };
+
+    me.clock = setInterval(() => {
+      if (!me.ready) return;
+      const talking = me.playEnd > actx.currentTime;
+      if (talking) me.quietSince = Date.now();
+      const label = talking ? 'Speaking…' : me.thinking ? 'Thinking…' : 'Listening…';
+      if (statusText.textContent !== label) setStatus(talking ? 'speaking' : me.thinking ? 'idle' : 'listening', label);
+      const hint = talking ? 'Ava is speaking. You can cut in any time.' : 'Your turn, just talk.';
+      if (talkHint.textContent !== hint) talkHint.textContent = hint;
+      if (me.hangUp && !talking && me.audioDone && Date.now() - me.hangUp > 400) me.end('bye');
+      else if (me.hangUp && !talking && Date.now() - me.hangUp > 6000) me.end('bye');
+      else if (Date.now() - me.quietSince > 60000) me.end('silence', 'Call ended because nobody was talking. Tap to call again.');
+    }, 150);
+
+    if (callOver || !history.some(m => m.role === 'user')){
+      callOver = false;
+      chat.innerHTML = '';
+      history.length = 0;
+    }
+    connect(false);
+
+    function connect(again){
+      const fresh = !history.length;
+      // A question cut off by a dropped line gets asked again for the guest.
+      const unanswered = again && !fresh && history[history.length - 1].role === 'user' ? history[history.length - 1].content : '';
+      const ws = me.ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/call');
+      ws.binaryType = 'arraybuffer';
+      me.ready = false;
+      let renewed = false;
+      const slow = setTimeout(() => { if (live() && !me.ready) me.end('slow connect', "Couldn't connect. Check your internet and tap again."); }, 12000);
+      ws.onopen = () => ws.send(JSON.stringify({
+        type: 'Start', hotel: HOTEL, property: TYPE, lang: LANG, voice: avaVoice.value, messages: (unanswered ? history.slice(0, -1) : history).slice(-30),
+        greeting: again ? '' : fresh ? t('callGreet', { hotel: HOTEL, daypart: daypart() }) : t('callBack')
+      }));
+      ws.onmessage = ({ data }) => {
+        if (!live() || me.ws !== ws) return;
+        if (typeof data !== 'string'){ hear(data); return; }
+        const m = JSON.parse(data);
+        if (m.type === 'Ready'){
+          clearTimeout(slow);
+          me.ready = true;
+          me.quietSince = Date.now();
+          talkText.textContent = 'End call';
+          report('call-ready', `${Date.now() - me.began}ms`);
+          if (unanswered){ me.already = unanswered; me.say(unanswered); }
+        } else if (m.type === 'UserStartedSpeaking'){
+          me.hush();
+          me.quietSince = Date.now();
+          me.hangUp = 0;
+        } else if (m.type === 'ConversationText') showWords(m);
+        else if (m.type === 'AgentAudioDone') me.audioDone = true;
+        else if (m.type === 'HangUp') me.hangUp = Date.now();
+        else if (m.type === 'InjectionRefused'){
+          if (me.pending && me.tries++ < 6) setTimeout(() => { if (live() && me.pending) ws.send(JSON.stringify({ type: 'Say', text: me.pending })); }, 500);
+        } else if (m.type === 'Renew') renewed = true;
+        else if (m.type === 'Failed'){ clearTimeout(slow); report('call-failed', m.reason); me.end('failed', "The call didn't go through. Please tap to try again."); }
+      };
+      ws.onclose = () => {
+        clearTimeout(slow);
+        if (!live() || me.ws !== ws) return;
+        if (renewed || (me.ready && me.drops !== 1)){ if (!renewed) me.drops = 1; report('call-reconnect', renewed ? 'renew' : 'dropped'); connect(true); return; }
+        me.end('dropped', 'The line dropped. Please tap to call again.');
+      };
+    }
+
+    function hear(data){
+      const pcm = new Int16Array(data, 0, data.byteLength >> 1);
+      if (!pcm.length) return;
+      const buf = actx.createBuffer(1, pcm.length, 24000), out = buf.getChannelData(0);
+      for (let i = 0; i < pcm.length; i++) out[i] = pcm[i] / 32768;
+      if (me.playEnd < actx.currentTime + 0.02) me.playEnd = actx.currentTime + 0.12;      // small cushion for mobile data
+      const n = actx.createBufferSource();
+      n.buffer = buf;
+      n.connect(me.out);
+      n.start(me.playEnd);
+      n.onended = () => { me.sources = me.sources.filter(x => x !== n); };
+      me.sources.push(n);
+      me.playEnd += buf.duration;
+      me.thinking = false;
+      me.audioDone = false;
+    }
+
+    // Ava's words arrive a sentence at a time and belong in one bubble.
+    function showWords(m){
+      const heard = (m.content || '').trim(), text = toLatin(heard);
+      if (!text) return;
+      if (m.role === 'user'){
+        me.pending = null;
+        if (me.already){ const same = me.already === text || me.already === heard; me.already = ''; if (same){ me.thinking = true; me.audioDone = false; return; } }
+        me.heard++;
+        me.bubble = null;
+        me.thinking = true;
+        me.audioDone = false;
+        me.saidBye = /\b(bye|goodbye|good night)\b|dhanyavaad.*\bbye|alvida/i.test(text);
+        addMessage('user', text);
+        history.push({ role: 'user', content: text });
+        return;
+      }
+      me.thinking = false;
+      if (me.bubble){
+        me.bubble.textContent += ' ' + text;
+        history[history.length - 1].content += ' ' + text;
+        chat.scrollTop = chat.scrollHeight;
+      } else {
+        addMessage('bot', text);
+        me.bubble = chat.lastElementChild.lastElementChild;
+        history.push({ role: 'assistant', content: text });
+      }
+      if (me.saidBye && !me.hangUp) me.hangUp = Date.now();       // in case the model forgets to hang up
+    }
+  }
+
+  function endCall(){ if (call){ callOver = true; call.end('guest hung up'); } }
+  window.addEventListener('pagehide', () => { if (call) call.end('page closed'); });
+
+  talkBtn.addEventListener('click', () => {
+    if (call) endCall();
+    else if (turn) endTalking(true);
+    else if (canCall()) startCall();
+    else startTalking();
+  });
+  avaVoice.addEventListener('change', () => {
+    if (call) endCall();
+    if (!muted){ unlockAudio(); askedAt.t = Date.now(); speak('Hi, this is Ava at the front desk. How can I help?', true); }
+  });
+
+  function freshCall(){
+    callOver = false;
+    chat.innerHTML = '';
+    history.length = 0;
+    state.guestName = null;
+    state.stage = null;
+    state.booking = {};
+    state.complaintRoom = null;
+    greetInChat();
+  }
+  function greetInChat(){
+    const hello = t(canCall() && LANG === 'en-IN' ? 'callGreet' : 'greet', { hotel: HOTEL, daypart: daypart() });
+    addMessage('bot', hello);
+  }
+
+  // ---------- Boot ----------
+  setStatus('idle', 'Ready');
+  greetInChat();
+})();
+</script>
+</body>
+</html>
