@@ -4,6 +4,9 @@ const HINDI = new Set(('hai hain hoon kya kyun kitna kitne kitni kab kaise kahan
   + 'milta milti milega milegi baje aap aapka aapke aapki aapko mujhe mera meri mere humein thoda thodi bahut theek thik batao bataiye bolo '
   + 'raat subah shaam aur ka ki ke ko mein toh bhi abhi yeh woh wala wali rupaye rukna rehna sakte sakta sakti raha rahi rahe hota hoti log sasta mehenga').split(' '));
 
+// Any Hindi at all in it?
+export const hasHindi = (text) => (String(text || '').toLowerCase().match(/[\p{L}\p{M}']+/gu) || []).some(w => /[\u0900-\u097F]/.test(w) || HINDI.has(w));
+
 // Is this a Hindi (or mixed) sentence? One stray Hindi word in an English sentence doesn't count.
 export function isHindi(text){
   const words = String(text || '').toLowerCase().match(/[\p{L}\p{M}']+/gu) || [];
