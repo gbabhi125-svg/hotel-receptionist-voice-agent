@@ -18,7 +18,7 @@ export const VOICES = { 'kn-IN': 'flux-manjunath-kn', 'ta-IN': 'flux-kavya-ta', 
 export const isBilingual = (lang) => lang === 'en-IN' || lang === 'hi-IN';
 
 // The "speak" part of a Voice Agent session, or null if the language has no voice. English is spoken
-// in English mode: in Hindi mode "we do have rooms" comes out sounding like "we don't have rooms".
+// in English mode: in Hindi mode "we do have rooms" can come out sounding like "we don't have rooms".
 export function speakProvider(lang, name, hindi = lang === 'hi-IN'){
   if (isBilingual(lang)) return { type: 'cartesia', model_id: AVA_MODEL, voice: { mode: 'id', id: AVA_VOICES[name] || AVA_VOICES.lavanya }, language: hindi ? 'hi' : 'en' };
   return VOICES[lang] ? { type: 'deepgram', version: 'v2', model: VOICES[lang] } : null;
