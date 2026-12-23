@@ -8,7 +8,8 @@ Ava is a voice receptionist for Indian hotels and resorts. Tap once to call the 
 
 - **Hands-free calls.** One connection stays open for the whole call. Turn-taking, interruptions and hanging up on "bye" need no button presses.
 - **English by default, Hindi when asked.** She replies in the language of the guest's last question and switches back just as easily. A "namaste" or "acha" in an English sentence doesn't flip her into Hindi. The transcript stays in English letters.
-- **An Indian voice.** Four to choose from in Settings, each speaking both languages.
+- **An Indian voice.** Five to choose from in Settings, each speaking both languages. English and Hindi are each spoken in their own mode, switched mid-call.
+- **You can talk over her.** A browser turns the microphone down while its speaker is playing, so an interruption arrives faint. The page learns how much of her own voice leaks back and treats anything above that as the guest: she drops her volume at once, then stops.
 - **Front desk rules.** She politely refuses to cut the rate, reads a booking back before confirming it, and says she'll check when she doesn't know something.
 - **Knows the time.** What's open right now is worked out in code and handed to her, because a language model can't tell the time.
 - **Typing works too,** during a call or without one.
@@ -50,6 +51,8 @@ All three models run through Deepgram, so one key covers them. The key stays on 
 | Slowest reply | 2.1 s |
 
 Time is from the end of the guest's speech to Ava's first audio, over 58 turns in eight scripted calls on 23 December 2026, in English, Hindi and a mix. The guest was a synthetic voice and the timing was taken on the server, so a real phone adds its own network delay.
+
+In a separate check, a simulated guest talked over her seven times, at normal and faint levels, with some of her voice leaking back into the microphone. She stopped all seven times, 0.35 to 0.8 seconds after the guest began, and never stopped without reason.
 
 ## Running it
 

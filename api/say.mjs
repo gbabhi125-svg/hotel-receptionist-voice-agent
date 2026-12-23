@@ -4,7 +4,7 @@
 
 import { WebSocket } from 'ws';
 import { speakProvider, isBilingual } from './_voices.js';
-import { englishNumbers } from './_words.js';
+import { englishNumbers, isHindi } from './_words.js';
 
 export const maxDuration = 60;
 
@@ -35,7 +35,7 @@ export async function GET(req){
           greeting: text,
           listen: { provider: { type: 'deepgram', model: 'nova-3', version: 'v1' } },
           think: { provider: { type: 'google', model: 'gemini-3.5-flash-lite' }, prompt: 'Stay silent.' },
-          speak: { provider: speakProvider(lang, q.get('voice')) }
+          speak: { provider: speakProvider(lang, q.get('voice'), isHindi(text)) }
         }
       }));
       else if (m.type === 'AgentAudioDone') finish(true);
