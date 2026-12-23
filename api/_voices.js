@@ -5,7 +5,7 @@
 // read Hindi written in English letters.
 export const AVA_MODEL = 'sonic-3.6';
 export const AVA_VOICES = {
-  lavanya: 'c6bbc7d5-4b35-4d49-b1c6-4417019a61c1',
+  narrator: 'c1abd502-9231-4558-a054-10ac950c356d',
   preeti: '92da9281-7cf3-4c61-be0f-face03a3312f',
   shailika: 'b3610b4c-0fd6-4912-89d1-ace6cb6054dd',
   arushi: '95d51f79-c397-46f9-b49a-23763d3eaa2d',
@@ -20,6 +20,6 @@ export const isBilingual = (lang) => lang === 'en-IN' || lang === 'hi-IN';
 // The "speak" part of a Voice Agent session, or null if the language has no voice. English is spoken
 // in English mode: in Hindi mode "we do have rooms" can come out sounding like "we don't have rooms".
 export function speakProvider(lang, name, hindi = lang === 'hi-IN'){
-  if (isBilingual(lang)) return { type: 'cartesia', model_id: AVA_MODEL, voice: { mode: 'id', id: AVA_VOICES[name] || AVA_VOICES.lavanya }, language: hindi ? 'hi' : 'en' };
+  if (isBilingual(lang)) return { type: 'cartesia', model_id: AVA_MODEL, voice: { mode: 'id', id: AVA_VOICES[name] || AVA_VOICES.narrator }, language: hindi ? 'hi' : 'en' };
   return VOICES[lang] ? { type: 'deepgram', version: 'v2', model: VOICES[lang] } : null;
 }
