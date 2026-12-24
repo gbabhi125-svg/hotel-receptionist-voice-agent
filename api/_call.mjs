@@ -1,10 +1,11 @@
 import { LANGS, systemPrompt, cleanHotel } from './_receptionist.mjs';
 import { speakProvider, isBilingual } from './_voices.js';
+import { hasRoopa, speakToken } from './_roopa.js';
 
 const LISTEN = { 'kn-IN': 'kn', 'ta-IN': 'ta', 'te-IN': 'te', 'mr-IN': 'mr', 'bn-IN': 'bn', 'gu-IN': 'gu' };
 
 // Everything the voice service needs to run the call: ears, brain, voice.
-export function callSettings({ hotel, type, lang, voice, accent, greeting, messages }){
+export function callSettings({ hotel, type, lang, voice, accent, greeting, messages, site }){
   lang = LANGS[lang] ? lang : 'en-IN';
   type = type === 'resort' ? 'resort' : 'hotel';
   return {
@@ -21,7 +22,9 @@ export function callSettings({ hotel, type, lang, voice, accent, greeting, messa
         prompt: systemPrompt(cleanHotel(hotel), type, lang, true),
         functions: [{ name: 'end_call', description: 'Hang up. Use only after saying goodbye, when the guest has nothing more to ask.', parameters: { type: 'object', properties: {} } }]
       },
-      speak: { provider: speakProvider(lang, voice, { accent }) }
+      speak: site && isBilingual(lang) && hasRoopa(voice)
+        ? { provider: { type: 'open_ai', model: 'tts-1', voice }, endpoint: { url: `https://${site}/api/speak`, headers: { authorization: 'Bearer ' + speakToken() } } }
+        : { provider: speakProvider(lang, voice, { accent }) }
     }
   };
 }

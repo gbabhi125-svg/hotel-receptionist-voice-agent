@@ -25,7 +25,8 @@ const wss = new WebSocketServer({
   }
 });
 
-wss.on('connection', (guest) => {
+wss.on('connection', (guest, req) => {
+  const site = req.headers['x-forwarded-host'] || req.headers.host;
   let agent = null, ready = false, lastHeard = '', hindi = false;
   const began = Date.now();
   const say = (m) => { if (guest.readyState === 1) guest.send(JSON.stringify(m)); };
@@ -55,7 +56,7 @@ wss.on('connection', (guest) => {
     const messages = (Array.isArray(start.messages) ? start.messages : [])
       .filter(h => h && (h.role === 'user' || h.role === 'assistant') && typeof h.content === 'string' && h.content.trim())
       .slice(-30).map(h => ({ role: h.role, content: h.content.slice(0, 600) }));
-    const settings = callSettings({ hotel: start.hotel, type: start.property, lang: start.lang, voice: start.voice, accent: start.accent, greeting: String(start.greeting || '').slice(0, 300) || undefined, messages });
+    const settings = callSettings({ hotel: start.hotel, type: start.property, lang: start.lang, voice: start.voice, accent: start.accent, greeting: String(start.greeting || '').slice(0, 300) || undefined, messages, site });
     hindi = start.lang === 'hi-IN';
     agent = new WebSocket('wss://agent.deepgram.com/v1/agent/converse', { headers: { Authorization: `Token ${process.env.DEEPGRAM_API_KEY}` } });
     agent.on('message', (data, binary) => {

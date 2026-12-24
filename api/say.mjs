@@ -5,6 +5,7 @@
 import { WebSocket } from 'ws';
 import { speakProvider, isBilingual } from './_voices.js';
 import { englishNumbers, isHindi } from './_words.js';
+import { ROOPA, hasRoopa, askSarvam } from './_roopa.js';
 
 export const maxDuration = 60;
 
@@ -14,6 +15,12 @@ export async function GET(req){
   const lang = q.get('lang') || 'en-IN';
   if (!text) return new Response('Missing text', { status: 400 });
   if (!isBilingual(lang)) return new Response(null, { status: 204 });
+
+  if (hasRoopa(q.get('voice'))){
+    const r = await askSarvam(text, ROOPA[q.get('voice')], req.signal).catch(() => null);
+    if (r && r.ok) return new Response(r.body, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': q.get('keep') === '1' ? 'public, max-age=86400, s-maxage=2592000' : 'no-store' } });
+    console.error('Sarvam', r ? r.status : 'unreachable');
+  }
 
   const ws = new WebSocket('wss://agent.deepgram.com/v1/agent/converse', { headers: { Authorization: `Token ${process.env.DEEPGRAM_API_KEY}` } });
   let push = null, over = false, sent = false;
