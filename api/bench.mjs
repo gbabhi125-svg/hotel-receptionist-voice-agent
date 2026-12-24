@@ -1,4 +1,5 @@
 import { WebSocket } from 'ws';
+import { callSettings } from './_call.mjs';
 export const maxDuration = 300;
 const H = () => ({ Authorization: 'Token ' + process.env.DEEPGRAM_API_KEY });
 const V = { rahul: '393dd459-f8d8-4c3e-a86b-ec43a1113d0b', aarav: '39d518b7-fd0b-4676-9b8b-29d64ff31e12', man: '638efaaa-4d0c-442e-b701-3fae16aad012', preeti: '92da9281-7cf3-4c61-be0f-face03a3312f', diya: 'd2d3584d-1b44-428e-aab1-30255d28d978' };
@@ -31,14 +32,28 @@ const flux = (pcm, q) => new Promise((res) => {
 const nova = async (pcm, q) => { const j = await (await fetch('https://api.deepgram.com/v1/listen?model=nova-3&encoding=linear16&sample_rate=16000&channels=1' + q, { method: 'POST', headers: H(), body: pcm })).json(); return j.results?.channels[0].alternatives[0].transcript ?? JSON.stringify(j).slice(0, 120); };
 const kt = TERMS.map(t => '&keyterm=' + encodeURIComponent(t)).join('');
 const SETUPS = { now: p => flux(p, '&language_hint=en&language_hint=hi'), words: p => flux(p, '&language_hint=en&language_hint=hi' + kt), hindi: p => flux(p, '&language_hint=hi' + kt), free: p => flux(p, kt), nova_multi: p => nova(p, '&language=multi' + kt), nova_hi: p => nova(p, '&language=hi' + kt) };
+const EARS = { flux: { type: 'deepgram', model: 'flux-general-multi', version: 'v2', language_hints: ['en', 'hi'] }, hi: { type: 'deepgram', model: 'nova-3', version: 'v1', language: 'hi', keyterms: TERMS }, multi: { type: 'deepgram', model: 'nova-3', version: 'v1', language: 'multi', keyterms: TERMS } };
+// One real call: optional greeting, then the guest's audio in real time with the noise carrying on.
+const live = (ear, pcm, endMs, greeting) => new Promise((res) => {
+  const log = [], ws = new WebSocket('wss://agent.deepgram.com/v1/agent/converse', { headers: H() }), end = setTimeout(() => ws.close(), 60000); let t0 = 0, first = 0, on = false, firstAll = 0;
+  const at = () => t0 ? Date.now() - t0 - endMs : 0;
+  const go = async () => { if (on) return; on = true; t0 = Date.now(); for (let i = 0, k = 0; i < pcm.length && ws.readyState === 1; i += 3200, k++){ ws.send(pcm.subarray(i, i + 3200)); const w = t0 + (k + 1) * 100 - Date.now(); if (w > 0) await new Promise(r => setTimeout(r, w)); } setTimeout(() => ws.close(), 300); };
+  ws.on('message', (d, b) => { if (b){ if (!on && greeting) return go(); if (!first && t0 && !greeting){ first = 1; log.push('SPEAKS ' + at()); } return; } const m = JSON.parse(d.toString());
+    if (m.type === 'Welcome'){ const st = callSettings({ hotel: 'Grand Horizon Hotel', type: 'hotel', lang: 'en-IN', voice: 'meera', greeting }); st.agent.listen.provider = EARS[ear]; ws.send(JSON.stringify(st)); }
+    if (m.type === 'SettingsApplied' && !greeting) go();
+    if (m.type === 'UserStartedSpeaking') log.push('HEARS SPEECH ' + at()); if (m.type === 'AgentAudioDone') first = 0;
+    if (m.type === 'ConversationText' && (m.role === 'user' || t0)) log.push((m.role === 'user' ? 'GUEST ' : 'SANI ') + at() + ' ' + m.content);
+    if (m.type === 'Error' || m.type === 'Warning') log.push(m.type + ' ' + m.code + ' ' + m.description); });
+  ws.on('error', e => log.push('ERR ' + e.message)); ws.on('close', () => { clearTimeout(end); res(log); });
+});
 export async function GET(req){
-  const u = new URL(req.url).searchParams, out = [];
-  const t0 = Date.now(), stop = new Promise(r => setTimeout(r, 100000));
-  await Promise.race([stop, Promise.all(u.get('n').split(',').map(async (n) => {
-    const [v, text] = LINES[+n], a = await make(v, text, +(u.get('s') || 1.5)), len = a.length + 28800, cr = await chatter(len, +n), st = street(len);
-    const conds = { quiet: mix(a), crowd10: mix(a, cr, 10), crowd3: mix(a, cr, 3), street3: mix(a, st, 3) };
-    await Promise.all(Object.entries(conds).map(async ([c, pcm]) => { const r = await Promise.all(Object.entries(SETUPS).map(async ([k, f]) => [k, await f(pcm).catch(e => 'ERR ' + e.message)])); out.push({ n: +n, cond: c, secs: +(a.length / 16000).toFixed(1), ...Object.fromEntries(r) }); }));
-  }))]);
-  console.log('done in', Date.now() - t0, out.length);
-  return new Response(JSON.stringify(out), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
+  const u = new URL(req.url).searchParams, ear = u.get('ear'), out = {}, c = u.get('c') || 'quiet', cut = u.get('cut');
+  await Promise.all((u.get('n') || '0,1,2,3,4,5,6,7,8,9').split(',').map(async (n) => {
+    const [v, text] = LINES[+n], a = u.get('noise') ? new Float32Array(16000) : await make(v, text, +(u.get('s') || 1.5)), b = new Float32Array(a.length + 16000 * (cut ? 4 : 7)); b.set(a);
+    if (u.get('noise')) b[0] = 0;
+    const len = b.length + 28800, ns = c === 'quiet' ? null : c.startsWith('street') ? street(len) : await chatter(len, +n), snr = +(c.match(/\d+/) || [0])[0];
+    let pcm; if (u.get('noise')){ const g = 0.08 / Math.pow(10, snr / 20) / rms(ns); pcm = Buffer.alloc(len * 2); for (let i = 0; i < len; i++) pcm.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(ns[i] * g * 24000))), i * 2); } else pcm = mix(b, ns, snr);
+    out[n] = await live(ear, pcm, 300 + a.length / 16, cut ? 'Hi, good afternoon! Grand Horizon Hotel, this is Sani. We have a pool, a spa, free parking, a restaurant with veg and non-veg food, and a bar that is open till eleven at night. How can I help you today?' : undefined);
+  }));
+  return new Response(Object.entries(out).map(([n, l]) => '#' + n + ' ' + LINES[+n][1] + '\n   ' + l.join('\n   ')).join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
