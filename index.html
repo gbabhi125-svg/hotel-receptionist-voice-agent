@@ -160,7 +160,7 @@
       </select>
     </div>
     <div class="field">
-      <label for="avaVoice">Nidhi's voice</label>
+      <label for="avaVoice">Sani's voice</label>
       <select id="avaVoice">
         <option value="meera">Meera</option>
         <option value="diya">Diya</option>
@@ -176,11 +176,11 @@
       <label for="voiceSelect">Backup voice (Malayalam, Punjabi)</label>
       <select id="voiceSelect"><option value="">Loading voices…</option></select>
     </div>
-    <div class="note">Works for any Indian hotel or resort, just change the name and type above and Nidhi adapts her answers (business-centre info for a hotel, beach/pool activities for a resort). Rates are shown in ₹.</div>
+    <div class="note">Works for any Indian hotel or resort, just change the name and type above and Sani adapts her answers (business-centre info for a hotel, beach/pool activities for a resort). Rates are shown in ₹.</div>
   </div>
 
   <main class="panel" id="callTile">
-    <div class="chat" id="chat" role="log" aria-live="polite" tabindex="0" aria-label="Conversation with Nidhi"></div>
+    <div class="chat" id="chat" role="log" aria-live="polite" tabindex="0" aria-label="Conversation with Sani"></div>
     <div class="mic-help" id="micHelp" role="alert" hidden>
         <b>Your browser is blocking the microphone</b>
         <ol>
@@ -200,7 +200,7 @@
         <input id="textInput" type="text" placeholder="Or type here" aria-label="Type a message" autocomplete="off">
         <button type="button" class="send" id="sendBtn">Send</button>
       </div>
-      <button type="button" class="mute-btn" id="muteBtn" aria-label="Turn Nidhi's voice off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="cross" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+      <button type="button" class="mute-btn" id="muteBtn" aria-label="Turn Sani's voice off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="cross" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
     </div>
   </main>
 
@@ -240,7 +240,7 @@
 
   let muted = false;
 
-  const AGENT_NAME = "Nidhi";
+  const AGENT_NAME = "Sani";
   let HOTEL = hotelNameInput.value.trim() || "our hotel";
   let TYPE = propertyType.value; // 'hotel' or 'resort'
   let LANG = langSelect.value;   // BCP-47 code, e.g. 'hi-IN'
@@ -261,10 +261,10 @@
   // ---------- Translations for the core conversation (FAQ answers stay in English) ----------
   const TRANSLATIONS = {
     'en-IN': {
-      callGreet: "{daypart}! {hotel}, this is Nidhi. How can I help you?",
+      callGreet: "{daypart}! {hotel}, this is Sani. How can I help you?",
       callBack: "Hi, yes, go ahead.",
-      greet: "Good day, thanks for calling {hotel}. This is Nidhi at the front desk, how can I help?",
-      greetReply: "Hello{name}! This is Nidhi at {hotel}. What can I do for you?",
+      greet: "Good day, thanks for calling {hotel}. This is Sani at the front desk, how can I help?",
+      greetReply: "Hello{name}! This is Sani at {hotel}. What can I do for you?",
       thanks: "You're welcome! Anything else?",
       bye: "Thanks for calling{name}. Take care, bye!",
       escalate: "Of course. Give me one moment, I'll put you through to my manager.",
@@ -284,8 +284,8 @@
       wifi: "The Wi-Fi is free for all our guests. The password is on the welcome card in your room."
     },
     'hi-IN': {
-      greet: "नमस्ते, {hotel} में कॉल करने के लिए धन्यवाद। मैं निधि हूं, फ्रंट डेस्क से। मैं कमरे की दरें बता सकती हूं, बुकिंग कर सकती हूं, या आपके ठहरने से जुड़े सवालों के जवाब दे सकती हूं।",
-      greetReply: "नमस्ते{name}! आपने {hotel} से संपर्क किया है, मैं निधि हूं, फ्रंट डेस्क पर। बताइए, बुकिंग चाहिए, कमरे की जानकारी, या कुछ और?",
+      greet: "नमस्ते, {hotel} में कॉल करने के लिए धन्यवाद। मैं सानी हूं, फ्रंट डेस्क से। मैं कमरे की दरें बता सकती हूं, बुकिंग कर सकती हूं, या आपके ठहरने से जुड़े सवालों के जवाब दे सकती हूं।",
+      greetReply: "नमस्ते{name}! आपने {hotel} से संपर्क किया है, मैं सानी हूं, फ्रंट डेस्क पर। बताइए, बुकिंग चाहिए, कमरे की जानकारी, या कुछ और?",
       thanks: "कभी भी! क्या किसी और चीज़ में मदद कर सकती हूं?",
       bye: "{hotel} को कॉल करने के लिए बहुत धन्यवाद{name}। अपना ख्याल रखिए, फिर मिलेंगे।",
       escalate: "बिल्कुल, एक पल दीजिए, मैं हमारी टीम के किसी सदस्य से आपकी बात करवाती हूं।",
@@ -304,8 +304,8 @@
       wifi: "पूरी प्रॉपर्टी में वाई-फाई मुफ्त है। नेटवर्क नाम और पासवर्ड आपके वेलकम कार्ड पर है, अगर खो गया है, तो डेस्क पर किसी से पूछ लीजिए।"
     },
     'kn-IN': {
-      greet: "ನಮಸ್ಕಾರ, {hotel} ಗೆ ಕರೆ ಮಾಡಿದ್ದಕ್ಕೆ ಧನ್ಯವಾದಗಳು. ನಾನು ನಿಧಿ, ಫ್ರಂಟ್ ಡೆಸ್ಕ್‌ನಿಂದ. ನಾನು ದರಗಳನ್ನು ಹೇಳಬಹುದು, ಬುಕಿಂಗ್ ಮಾಡಬಹುದು, ಅಥವಾ ನಿಮ್ಮ ವಾಸ್ತವ್ಯದ ಬಗ್ಗೆ ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರಿಸಬಹುದು.",
-      greetReply: "ನಮಸ್ಕಾರ{name}! ನೀವು {hotel} ಅನ್ನು ಸಂಪರ್ಕಿಸಿದ್ದೀರಿ, ನಾನು ನಿಧಿ, ಫ್ರಂಟ್ ಡೆಸ್ಕ್‌ನಲ್ಲಿ. ಏನು ಸಹಾಯ ಬೇಕು, ಬುಕಿಂಗ್, ಕೊಠಡಿ ಮಾಹಿತಿ, ಅಥವಾ ಇನ್ನೇನಾದರೂ?",
+      greet: "ನಮಸ್ಕಾರ, {hotel} ಗೆ ಕರೆ ಮಾಡಿದ್ದಕ್ಕೆ ಧನ್ಯವಾದಗಳು. ನಾನು ಸಾನಿ, ಫ್ರಂಟ್ ಡೆಸ್ಕ್‌ನಿಂದ. ನಾನು ದರಗಳನ್ನು ಹೇಳಬಹುದು, ಬುಕಿಂಗ್ ಮಾಡಬಹುದು, ಅಥವಾ ನಿಮ್ಮ ವಾಸ್ತವ್ಯದ ಬಗ್ಗೆ ಪ್ರಶ್ನೆಗಳಿಗೆ ಉತ್ತರಿಸಬಹುದು.",
+      greetReply: "ನಮಸ್ಕಾರ{name}! ನೀವು {hotel} ಅನ್ನು ಸಂಪರ್ಕಿಸಿದ್ದೀರಿ, ನಾನು ಸಾನಿ, ಫ್ರಂಟ್ ಡೆಸ್ಕ್‌ನಲ್ಲಿ. ಏನು ಸಹಾಯ ಬೇಕು, ಬುಕಿಂಗ್, ಕೊಠಡಿ ಮಾಹಿತಿ, ಅಥವಾ ಇನ್ನೇನಾದರೂ?",
       thanks: "ಯಾವಾಗಲೂ ಸಂತೋಷ! ಇನ್ನೇನಾದರೂ ಸಹಾಯ ಬೇಕೇ?",
       bye: "{hotel} ಗೆ ಕರೆ ಮಾಡಿದ್ದಕ್ಕೆ ತುಂಬಾ ಧನ್ಯವಾದಗಳು{name}. ಜಾಗ್ರತೆ ಇರಲಿ, ಮತ್ತೆ ಭೇಟಿಯಾಗೋಣ.",
       escalate: "ಖಂಡಿತ, ಒಂದು ಕ್ಷಣ ಕೊಡಿ, ನಮ್ಮ ತಂಡದ ಯಾರಾದರೂ ಜೊತೆ ಮಾತನಾಡಿಸುತ್ತೇನೆ.",
@@ -324,8 +324,8 @@
       wifi: "ಇಡೀ ಪ್ರಾಪರ್ಟಿಯಲ್ಲಿ ವೈ-ಫೈ ಉಚಿತ. ನೆಟ್‌ವರ್ಕ್ ಹೆಸರು ಮತ್ತು ಪಾಸ್‌ವರ್ಡ್ ನಿಮ್ಮ ವೆಲ್‌ಕಮ್ ಕಾರ್ಡ್‌ನಲ್ಲಿದೆ, ಕಳೆದುಹೋಗಿದ್ದರೆ, ಡೆಸ್ಕ್‌ನಲ್ಲಿ ಯಾರನ್ನಾದರೂ ಕೇಳಿ."
     },
     'ta-IN': {
-      greet: "வணக்கம், {hotel} ஐ தொடர்பு கொண்டதற்கு நன்றி. நான் நிதி, முன் அலுவலகத்திலிருந்து. அறை விலைகள், முன்பதிவு, அல்லது உங்கள் தங்குமிடம் பற்றிய கேள்விகளுக்கு பதிலளிக்க முடியும்.",
-      greetReply: "வணக்கம்{name}! நீங்கள் {hotel} ஐ தொடர்பு கொண்டுள்ளீர்கள், நான் நிதி, முன் அலுவலகத்தில். என்ன உதவி வேண்டும், முன்பதிவு, அறை தகவல், அல்லது வேறு ஏதாவது?",
+      greet: "வணக்கம், {hotel} ஐ தொடர்பு கொண்டதற்கு நன்றி. நான் சானி, முன் அலுவலகத்திலிருந்து. அறை விலைகள், முன்பதிவு, அல்லது உங்கள் தங்குமிடம் பற்றிய கேள்விகளுக்கு பதிலளிக்க முடியும்.",
+      greetReply: "வணக்கம்{name}! நீங்கள் {hotel} ஐ தொடர்பு கொண்டுள்ளீர்கள், நான் சானி, முன் அலுவலகத்தில். என்ன உதவி வேண்டும், முன்பதிவு, அறை தகவல், அல்லது வேறு ஏதாவது?",
       thanks: "எப்போதும் மகிழ்ச்சி! வேறு ஏதாவது உதவி வேண்டுமா?",
       bye: "{hotel} ஐ தொடர்பு கொண்டதற்கு மிக்க நன்றி{name}. பத்திரமாக இருங்கள், மீண்டும் சந்திப்போம்.",
       escalate: "நிச்சயமாக, ஒரு நிமிடம் கொடுங்கள், எங்கள் குழுவில் ஒருவரை தொடர்பில் வைக்கிறேன்.",
@@ -344,8 +344,8 @@
       wifi: "முழு இடத்திலும் வைஃபை இலவசம். நெட்வொர்க் பெயர் மற்றும் கடவுச்சொல் உங்கள் வெல்கம் கார்டில் உள்ளது, தொலைந்துவிட்டால், டெஸ்கில் யாரிடமாவது கேளுங்கள்."
     },
     'te-IN': {
-      greet: "నమస్కారం, {hotel}కి కాల్ చేసినందుకు ధన్యవాదాలు. నేను నిధి, ఫ్రంట్ డెస్క్ నుండి. రేట్లు చెప్పగలను, బుకింగ్ చేయగలను, లేదా మీ బస గురించిన ప్రశ్నలకు సమాధానం ఇవ్వగలను.",
-      greetReply: "నమస్కారం{name}! మీరు {hotel}ని సంప్రదించారు, నేను నిధి, ఫ్రంట్ డెస్క్‌లో. ఏమి సహాయం కావాలి, బుకింగ్, గది సమాచారం, లేదా ఇంకేదైనా?",
+      greet: "నమస్కారం, {hotel}కి కాల్ చేసినందుకు ధన్యవాదాలు. నేను సాని, ఫ్రంట్ డెస్క్ నుండి. రేట్లు చెప్పగలను, బుకింగ్ చేయగలను, లేదా మీ బస గురించిన ప్రశ్నలకు సమాధానం ఇవ్వగలను.",
+      greetReply: "నమస్కారం{name}! మీరు {hotel}ని సంప్రదించారు, నేను సాని, ఫ్రంట్ డెస్క్‌లో. ఏమి సహాయం కావాలి, బుకింగ్, గది సమాచారం, లేదా ఇంకేదైనా?",
       thanks: "ఎప్పుడైనా సంతోషమే! ఇంకేమైనా సహాయం కావాలా?",
       bye: "{hotel}కి కాల్ చేసినందుకు చాలా ధన్యవాదాలు{name}. జాగ్రత్తగా ఉండండి, మళ్ళీ కలుద్దాం.",
       escalate: "తప్పకుండా, ఒక నిమిషం ఇవ్వండి, మా బృందంలో ఒకరిని మాట్లాడిస్తాను.",
@@ -364,8 +364,8 @@
       wifi: "మొత్తం ప్రాపర్టీలో వైఫై ఉచితం. నెట్‌వర్క్ పేరు మరియు పాస్‌వర్డ్ మీ వెల్కమ్ కార్డ్‌పై ఉంది, పోయినట్లయితే, డెస్క్‌లో ఎవరినైనా అడగండి."
     },
     'ml-IN': {
-      greet: "നമസ്കാരം, {hotel} ലേക്ക് വിളിച്ചതിന് നന്ദി. ഞാൻ നിധിയാണ്, ഫ്രണ്ട് ഡെസ്കിൽ നിന്ന്. നിരക്കുകൾ പറയാം, ബുക്കിംഗ് ചെയ്യാം, അല്ലെങ്കിൽ നിങ്ങളുടെ താമസത്തെക്കുറിച്ചുള്ള ചോദ്യങ്ങൾക്ക് മറുപടി നൽകാം.",
-      greetReply: "നമസ്കാരം{name}! നിങ്ങൾ {hotel} യുമായി ബന്ധപ്പെട്ടിരിക്കുന്നു, ഞാൻ നിധിയാണ്, ഫ്രണ്ട് ഡെസ്കിൽ. എന്ത് സഹായം വേണം, ബുക്കിംഗ്, മുറി വിവരം, അതോ മറ്റെന്തെങ്കിലുമോ?",
+      greet: "നമസ്കാരം, {hotel} ലേക്ക് വിളിച്ചതിന് നന്ദി. ഞാൻ സാനിയാണ്, ഫ്രണ്ട് ഡെസ്കിൽ നിന്ന്. നിരക്കുകൾ പറയാം, ബുക്കിംഗ് ചെയ്യാം, അല്ലെങ്കിൽ നിങ്ങളുടെ താമസത്തെക്കുറിച്ചുള്ള ചോദ്യങ്ങൾക്ക് മറുപടി നൽകാം.",
+      greetReply: "നമസ്കാരം{name}! നിങ്ങൾ {hotel} യുമായി ബന്ധപ്പെട്ടിരിക്കുന്നു, ഞാൻ സാനിയാണ്, ഫ്രണ്ട് ഡെസ്കിൽ. എന്ത് സഹായം വേണം, ബുക്കിംഗ്, മുറി വിവരം, അതോ മറ്റെന്തെങ്കിലുമോ?",
       thanks: "എപ്പോഴും സന്തോഷം! വേറെ എന്തെങ്കിലും സഹായം വേണോ?",
       bye: "{hotel} ലേക്ക് വിളിച്ചതിന് വളരെ നന്ദി{name}. ശ്രദ്ധിക്കുക, വീണ്ടും കാണാം.",
       escalate: "തീർച്ചയായും, ഒരു നിമിഷം തരൂ, ഞങ്ങളുടെ ടീമിലെ ഒരാളെ ബന്ധപ്പെടുത്തട്ടെ.",
@@ -384,8 +384,8 @@
       wifi: "മുഴുവൻ പ്രോപ്പർട്ടിയിലും വൈഫൈ സൗജന്യമാണ്. നെറ്റ്‌വർക്ക് പേരും പാസ്‌വേഡും നിങ്ങളുടെ വെൽക്കം കാർഡിലുണ്ട്, നഷ്ടപ്പെട്ടെങ്കിൽ, ഡെസ്കിൽ ആരോടെങ്കിലും ചോദിക്കൂ."
     },
     'mr-IN': {
-      greet: "नमस्कार, {hotel} ला कॉल केल्याबद्दल धन्यवाद. मी निधी, फ्रंट डेस्कवरून. मी दर सांगू शकते, बुकिंग करू शकते, किंवा तुमच्या मुक्कामाबद्दलच्या प्रश्नांची उत्तरे देऊ शकते.",
-      greetReply: "नमस्कार{name}! तुम्ही {hotel} शी संपर्क साधला आहे, मी निधी, फ्रंट डेस्कवर. काय मदत हवी, बुकिंग, खोलीची माहिती, किंवा आणखी काही?",
+      greet: "नमस्कार, {hotel} ला कॉल केल्याबद्दल धन्यवाद. मी सानी, फ्रंट डेस्कवरून. मी दर सांगू शकते, बुकिंग करू शकते, किंवा तुमच्या मुक्कामाबद्दलच्या प्रश्नांची उत्तरे देऊ शकते.",
+      greetReply: "नमस्कार{name}! तुम्ही {hotel} शी संपर्क साधला आहे, मी सानी, फ्रंट डेस्कवर. काय मदत हवी, बुकिंग, खोलीची माहिती, किंवा आणखी काही?",
       thanks: "केव्हाही! आणखी काही मदत हवी आहे का?",
       bye: "{hotel} ला कॉल केल्याबद्दल खूप धन्यवाद{name}. काळजी घ्या, पुन्हा भेटू.",
       escalate: "नक्कीच, एक क्षण द्या, मी आमच्या टीममधील एखाद्याला बोलायला सांगते.",
@@ -404,8 +404,8 @@
       wifi: "संपूर्ण प्रॉपर्टीमध्ये वाय-फाय मोफत आहे. नेटवर्कचं नाव आणि पासवर्ड तुमच्या वेलकम कार्डवर आहे, हरवलं असेल तर डेस्कवर कोणालाही विचारा."
     },
     'bn-IN': {
-      greet: "নমস্কার, {hotel}-এ কল করার জন্য ধন্যবাদ। আমি নিধি, ফ্রন্ট ডেস্ক থেকে। আমি রেট বলতে পারি, বুকিং করতে পারি, অথবা আপনার থাকার বিষয়ে প্রশ্নের উত্তর দিতে পারি।",
-      greetReply: "নমস্কার{name}! আপনি {hotel}-এর সাথে যোগাযোগ করেছেন, আমি নিধি, ফ্রন্ট ডেস্কে। কী সাহায্য লাগবে, বুকিং, রুমের তথ্য, নাকি অন্য কিছু?",
+      greet: "নমস্কার, {hotel}-এ কল করার জন্য ধন্যবাদ। আমি সানি, ফ্রন্ট ডেস্ক থেকে। আমি রেট বলতে পারি, বুকিং করতে পারি, অথবা আপনার থাকার বিষয়ে প্রশ্নের উত্তর দিতে পারি।",
+      greetReply: "নমস্কার{name}! আপনি {hotel}-এর সাথে যোগাযোগ করেছেন, আমি সানি, ফ্রন্ট ডেস্কে। কী সাহায্য লাগবে, বুকিং, রুমের তথ্য, নাকি অন্য কিছু?",
       thanks: "যেকোনো সময়! আর কিছু সাহায্য লাগবে?",
       bye: "{hotel}-এ কল করার জন্য অনেক ধন্যবাদ{name}। ভালো থাকবেন, আবার দেখা হবে।",
       escalate: "অবশ্যই, একটু সময় দিন, আমাদের টিমের কাউকে লাইনে দিচ্ছি।",
@@ -424,8 +424,8 @@
       wifi: "পুরো প্রপার্টিতে ওয়াই-ফাই ফ্রি। নেটওয়ার্কের নাম আর পাসওয়ার্ড আপনার ওয়েলকাম কার্ডে আছে, হারিয়ে গেলে ডেস্কে যে কাউকে জিজ্ঞাসা করুন।"
     },
     'gu-IN': {
-      greet: "નમસ્તે, {hotel} ને કૉલ કરવા બદલ આભાર. હું નિધિ છું, ફ્રન્ટ ડેસ્ક પરથી. હું દર જણાવી શકું, બુકિંગ કરી શકું, અથવા તમારા રોકાણ વિશેના પ્રશ્નોના જવાબ આપી શકું.",
-      greetReply: "નમસ્તે{name}! તમે {hotel} નો સંપર્ક કર્યો છે, હું નિધિ છું, ફ્રન્ટ ડેસ્ક પર. શું મદદ જોઈએ, બુકિંગ, રૂમની માહિતી, કે બીજું કંઈક?",
+      greet: "નમસ્તે, {hotel} ને કૉલ કરવા બદલ આભાર. હું સાની છું, ફ્રન્ટ ડેસ્ક પરથી. હું દર જણાવી શકું, બુકિંગ કરી શકું, અથવા તમારા રોકાણ વિશેના પ્રશ્નોના જવાબ આપી શકું.",
+      greetReply: "નમસ્તે{name}! તમે {hotel} નો સંપર્ક કર્યો છે, હું સાની છું, ફ્રન્ટ ડેસ્ક પર. શું મદદ જોઈએ, બુકિંગ, રૂમની માહિતી, કે બીજું કંઈક?",
       thanks: "ગમે ત્યારે! બીજી કોઈ મદદ જોઈએ?",
       bye: "{hotel} ને કૉલ કરવા બદલ ખૂબ આભાર{name}. ધ્યાન રાખજો, ફરી મળીશું.",
       escalate: "ચોક્કસ, એક ક્ષણ આપો, હું અમારી ટીમમાંથી કોઈને વાત કરાવું છું.",
@@ -444,8 +444,8 @@
       wifi: "આખી પ્રોપર્ટીમાં વાઇ-ફાઇ મફત છે. નેટવર્કનું નામ અને પાસવર્ડ તમારા વેલકમ કાર્ડ પર છે, ખોવાઈ ગયું હોય તો ડેસ્ક પર કોઈને પૂછી લેજો."
     },
     'pa-IN': {
-      greet: "ਸਤ ਸ੍ਰੀ ਅਕਾਲ, {hotel} ਨੂੰ ਕਾਲ ਕਰਨ ਲਈ ਧੰਨਵਾਦ। ਮੈਂ ਨਿਧੀ ਹਾਂ, ਫਰੰਟ ਡੈਸਕ ਤੋਂ। ਮੈਂ ਰੇਟ ਦੱਸ ਸਕਦੀ ਹਾਂ, ਬੁਕਿੰਗ ਕਰ ਸਕਦੀ ਹਾਂ, ਜਾਂ ਤੁਹਾਡੇ ਠਹਿਰਨ ਬਾਰੇ ਸਵਾਲਾਂ ਦੇ ਜਵਾਬ ਦੇ ਸਕਦੀ ਹਾਂ।",
-      greetReply: "ਸਤ ਸ੍ਰੀ ਅਕਾਲ{name}! ਤੁਸੀਂ {hotel} ਨਾਲ ਸੰਪਰਕ ਕੀਤਾ ਹੈ, ਮੈਂ ਨਿਧੀ ਹਾਂ, ਫਰੰਟ ਡੈਸਕ ਤੇ। ਕੀ ਮਦਦ ਚਾਹੀਦੀ ਹੈ, ਬੁਕਿੰਗ, ਕਮਰੇ ਦੀ ਜਾਣਕਾਰੀ, ਜਾਂ ਕੁਝ ਹੋਰ?",
+      greet: "ਸਤ ਸ੍ਰੀ ਅਕਾਲ, {hotel} ਨੂੰ ਕਾਲ ਕਰਨ ਲਈ ਧੰਨਵਾਦ। ਮੈਂ ਸਾਨੀ ਹਾਂ, ਫਰੰਟ ਡੈਸਕ ਤੋਂ। ਮੈਂ ਰੇਟ ਦੱਸ ਸਕਦੀ ਹਾਂ, ਬੁਕਿੰਗ ਕਰ ਸਕਦੀ ਹਾਂ, ਜਾਂ ਤੁਹਾਡੇ ਠਹਿਰਨ ਬਾਰੇ ਸਵਾਲਾਂ ਦੇ ਜਵਾਬ ਦੇ ਸਕਦੀ ਹਾਂ।",
+      greetReply: "ਸਤ ਸ੍ਰੀ ਅਕਾਲ{name}! ਤੁਸੀਂ {hotel} ਨਾਲ ਸੰਪਰਕ ਕੀਤਾ ਹੈ, ਮੈਂ ਸਾਨੀ ਹਾਂ, ਫਰੰਟ ਡੈਸਕ ਤੇ। ਕੀ ਮਦਦ ਚਾਹੀਦੀ ਹੈ, ਬੁਕਿੰਗ, ਕਮਰੇ ਦੀ ਜਾਣਕਾਰੀ, ਜਾਂ ਕੁਝ ਹੋਰ?",
       thanks: "ਕਦੇ ਵੀ! ਕੀ ਹੋਰ ਮਦਦ ਚਾਹੀਦੀ ਹੈ?",
       bye: "{hotel} ਨੂੰ ਕਾਲ ਕਰਨ ਲਈ ਬਹੁਤ ਧੰਨਵਾਦ{name}। ਧਿਆਨ ਰੱਖਣਾ, ਫਿਰ ਮਿਲਾਂਗੇ।",
       escalate: "ਜ਼ਰੂਰ, ਇੱਕ ਪਲ ਦਿਓ, ਮੈਂ ਸਾਡੀ ਟੀਮ ਵਿੱਚੋਂ ਕਿਸੇ ਨਾਲ ਗੱਲ ਕਰਵਾਉਂਦੀ ਹਾਂ।",
@@ -569,7 +569,7 @@
   // loading, the older one is stale and must not play, otherwise you get the previous answer
   // talking over the new one.
   let speechTicket = 0;
-  let callOver = false;      // Nidhi has said goodbye; the next words start a fresh call
+  let callOver = false;      // Sani has said goodbye; the next words start a fresh call
   const history = [];     // the call so far, sent to the AI model each turn
 
   // Hard stop on everything that could be making noise, both channels.
@@ -623,7 +623,7 @@
   // The normal audio player waits for seconds of a clip before starting. Here each piece is
   // played as it arrives, so she starts talking almost as soon as the voice service does.
   let actx = null;
-  // Nidhi's voice has its own output, running at the rate her voice is made at. In the phone's usual
+  // Sani's voice has its own output, running at the rate her voice is made at. In the phone's usual
   // 48 kHz output the browser stretches every piece roughly, which dulls and roughens her.
   let vctx = null, voiceOut = null;
   const VOICE_RATE = 24000, LOUD = 1.25;
@@ -727,7 +727,7 @@
     }
   }
 
-  // Nidhi has one voice. If the cloud voice is slow we wait and try once more; if it still fails,
+  // Sani has one voice. If the cloud voice is slow we wait and try once more; if it still fails,
   // the reply stays on screen. It never swaps to the phone's built-in robot voice, except in
   // Malayalam and Punjabi, which have no cloud voice at all.
   async function speak(text, fixed){
@@ -740,7 +740,7 @@
     if (await playLive(text, ticket, fixed)) return;
     if (ticket !== speechTicket) return;
     if (bilingual()){
-      // Nidhi only ever has her own voice: one more try, then the words on screen have to do.
+      // Sani only ever has her own voice: one more try, then the words on screen have to do.
       if (await playLive(text, ticket, fixed) || ticket !== speechTicket) return;
       stopSpeaking();
       setStatus('idle', 'Voice unavailable, reply is on screen');
@@ -1045,7 +1045,7 @@
   // A short nudge back to whatever the guest was doing before they went off-topic, so the
   // conversation actually continues rather than just abandoning the booking or complaint
   // the moment something else gets asked.
-  // Pulls dates and guest count out of however the guest phrases it, so Nidhi never asks for
+  // Pulls dates and guest count out of however the guest phrases it, so Sani never asks for
   // something she has already been told.
   const NUM = { one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10 };
   const toNum = (w) => NUM[w] || parseInt(w, 10);
@@ -1435,7 +1435,7 @@
 
   muteBtn.addEventListener('click', () => {
     muted = !muted;
-    muteBtn.setAttribute('aria-label', muted ? "Turn Nidhi's voice on" : "Turn Nidhi's voice off");
+    muteBtn.setAttribute('aria-label', muted ? "Turn Sani's voice on" : "Turn Sani's voice off");
     muteBtn.classList.toggle('off', muted);
     if (call && call.out) call.out.gain.value = muted ? 0 : LOUD;
     if (muted) { const talking = !!currentAudio; stopSpeaking(); if (talking) afterSpeech(speechTicket); }
@@ -1495,7 +1495,7 @@
 
   async function startTalking(){
     if (opening || turn) return;
-    stopSpeaking();                       // tapping while Nidhi talks cuts in, as you would in person
+    stopSpeaking();                       // tapping while Sani talks cuts in, as you would in person
     setStatus('idle', 'Ready');
     talkHint.textContent = HINT;
     clearTimeout(helpTimer);
@@ -1585,7 +1585,7 @@
   }
 
   // ---------- The live call ----------
-  // One tap opens the line and it stays open: the guest talks whenever they like, Nidhi answers
+  // One tap opens the line and it stays open: the guest talks whenever they like, Sani answers
   // when they pause, and stops when they cut in. Another tap, or saying bye, ends it.
   // Malayalam and Punjabi have no voice for this, so they keep the tap-to-talk button.
   let call = null;
@@ -1609,7 +1609,7 @@
     }
   });`;
 
-  // Hearing a guest who talks over Nidhi. While she speaks, the browser turns the microphone down to
+  // Hearing a guest who talks over Sani. While she speaks, the browser turns the microphone down to
   // cancel her voice out, so the guest arrives faint. This learns how much of her own voice still
   // leaks back, and treats anything above that as the guest: a clear voice makes her lower her volume, and everything they say goes through, including the moment before it was noticed. She
   // stops completely as soon as the service hears speech.
@@ -1620,7 +1620,7 @@
     const ear = {
       open: false, since: 0, note: '',
       rest(){ run = 0; clear = 0; before = []; setLow(false); },
-      // level: how loud the microphone is. mine: how loud Nidhi has been in the last half second, 0 if silent.
+      // level: how loud the microphone is. mine: how loud Sani has been in the last half second, 0 if silent.
       hear(pcm, level, mine, talking, now){
         if (!talking){
           noise = Math.min(0.006, Math.max(0.0003, noise * (level > noise ? 1.02 : 0.9)));
@@ -1728,7 +1728,7 @@
       duck: (low) => me.out.gain.setTargetAtTime(muted ? 0 : low ? LOUD * 0.25 : LOUD, vctx.currentTime, 0.03)
     });
     me.ear = ear;
-    // How loud Nidhi has been over the last half second, from the sound already queued up.
+    // How loud Sani has been over the last half second, from the sound already queued up.
     me.loudness = () => {
       const t = vctx.currentTime;
       while (me.levels.length && me.levels[0].at < t - 0.6) me.levels.shift();
@@ -1749,7 +1749,7 @@
       if (talking) me.quietSince = Date.now();
       const label = talking ? 'Speaking…' : me.thinking ? 'Thinking…' : 'Listening…';
       if (statusText.textContent !== label) setStatus(talking ? 'speaking' : me.thinking ? 'idle' : 'listening', label);
-      const hint = talking ? 'Nidhi is speaking. You can cut in any time.' : 'Your turn, just talk.';
+      const hint = talking ? 'Sani is speaking. You can cut in any time.' : 'Your turn, just talk.';
       if (talkHint.textContent !== hint) talkHint.textContent = hint;
       if (me.hangUp && !talking && me.audioDone && Date.now() - me.hangUp > 400) me.end('bye');
       else if (me.hangUp && !talking && Date.now() - me.hangUp > 6000) me.end('bye');
@@ -1835,7 +1835,7 @@
       me.audioDone = false;
     }
 
-    // Nidhi's words arrive a sentence at a time and belong in one bubble.
+    // Sani's words arrive a sentence at a time and belong in one bubble.
     function showWords(m){
       const heard = (m.content || '').trim(), text = toLatin(heard);
       if (!text) return;
@@ -1876,7 +1876,7 @@
   });
   avaVoice.addEventListener('change', () => {
     if (call) endCall();
-    if (!muted){ unlockAudio(); askedAt.t = Date.now(); speak('Hi, this is Nidhi at the front desk. How can I help?', true); }
+    if (!muted){ unlockAudio(); askedAt.t = Date.now(); speak('Hi, this is Sani at the front desk. How can I help?', true); }
   });
 
   function freshCall(){

@@ -1,6 +1,6 @@
 # Hotel Receptionist Voice Agent
 
-Nidhi is a voice receptionist for Indian hotels and resorts. Tap once to call the front desk, then just talk. She answers in English, switches to Hindi when the guest speaks Hindi, takes bookings, handles room problems, and stops talking when you cut in.
+Sani is a voice receptionist for Indian hotels and resorts. Tap once to call the front desk, then just talk. She answers in English, switches to Hindi when the guest speaks Hindi, takes bookings, handles room problems, and stops talking when you cut in.
 
 **[Live demo](https://hotel-receptionist-voice-agent.vercel.app)**
 
@@ -37,7 +37,7 @@ All three models run through Deepgram, so one key covers them. The key stays on 
 |---|---|
 | Interface, microphone capture, audio playback | `index.html` |
 | Live call relay | `api/call.mjs`, `api/_call.mjs` |
-| Who Nidhi is, what she knows, how she talks | `api/_receptionist.mjs` |
+| Who Sani is, what she knows, how she talks | `api/_receptionist.mjs` |
 | Voices | `api/_voices.js` |
 | Language check, and numbers spelled out for speech | `api/_words.js` |
 | Typed replies and their speech | `api/chat.mjs`, `api/say.mjs`, `api/tts.js` |
@@ -51,7 +51,7 @@ All three models run through Deepgram, so one key covers them. The key stays on 
 | Replies under 1 s | 44 of 58 (76%) |
 | Slowest reply | 2.1 s |
 
-Time is from the end of the guest's speech to Nidhi's first audio, over 58 turns in eight scripted calls on 23 December 2026, in English, Hindi and a mix. The guest was a synthetic voice and the timing was taken on the server, so a real phone adds its own network delay.
+Time is from the end of the guest's speech to Sani's first audio, over 58 turns in eight scripted calls on 23 December 2026, in English, Hindi and a mix. The guest was a synthetic voice and the timing was taken on the server, so a real phone adds its own network delay.
 
 In a separate check, a simulated guest talked over her seven times, at normal and faint levels, with some of her voice leaking back into the microphone. She stopped all seven times, 0.35 to 0.8 seconds after the guest began, and never stopped without reason.
 

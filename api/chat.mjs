@@ -1,7 +1,7 @@
 import { LANGS, systemPrompt, cleanHotel } from './_receptionist.mjs';
 import { isHindi } from './_words.js';
 
-// Nidhi's brain. Takes the call so far and returns what she says next. The language model comes
+// Sani's brain. Takes the call so far and returns what she says next. The language model comes
 // with Deepgram's Voice Agent service, so it uses the same DEEPGRAM_API_KEY as her voice.
 // The page falls back to its built-in rules if this fails.
 
@@ -114,10 +114,10 @@ export async function POST(req){
     try {
       const answer = await askModel(key, provider, prompt, turns, said, 8000);
       const reply = String(answer.words).replace(/[*_#`]/g, '').replace(/\s+/g, ' ').trim();
-      console.log('Nidhi replied', provider.model, Date.now() - started, 'ms');
+      console.log('Sani replied', provider.model, Date.now() - started, 'ms');
       if (reply) return json(200, { reply, end: answer.end_call === true });
     } catch (err){
-      console.error('Nidhi model failed', provider.model, Date.now() - started, 'ms', String(err && err.message || err));
+      console.error('Sani model failed', provider.model, Date.now() - started, 'ms', String(err && err.message || err));
     }
   }
   return json(502, { error: 'AI reply failed' });
