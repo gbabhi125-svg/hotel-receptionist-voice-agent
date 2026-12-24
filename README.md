@@ -1,6 +1,6 @@
-# Hotel Receptionist Voice Agent
+# Sini, Hotel Receptionist Voice Agent
 
-Sani is a voice receptionist for Indian hotels and resorts. Tap once to call the front desk, then just talk. She answers in English, switches to Hindi when the guest speaks Hindi, takes bookings, handles room problems, and stops talking when you cut in.
+Sini is a voice receptionist for Indian hotels and resorts. Tap once to call the front desk, then just talk. She answers in English, switches to Hindi when the guest speaks Hindi, takes bookings, handles room problems, and stops talking when you cut in.
 
 **[Live demo](https://hotel-receptionist-voice-agent.vercel.app)**
 
@@ -8,8 +8,9 @@ Sani is a voice receptionist for Indian hotels and resorts. Tap once to call the
 
 - **Hands-free calls.** One connection stays open for the whole call. Turn-taking, interruptions and hanging up on "bye" need no button presses.
 - **English by default, Hindi when asked.** She replies in the language of the guest's last question and switches back just as easily. A "namaste" or "acha" in an English sentence doesn't flip her into Hindi. The transcript stays in English letters.
-- **An Indian voice.** Five to choose from in Settings, each speaking both languages. They run in Hindi mode throughout, which keeps the Indian accent in English.
+- **An Indian voice.** Seven to choose from in Settings, each speaking both languages. They run in Hindi mode throughout, which keeps the Indian accent in English.
 - **You can talk over her.** A browser turns the microphone down while its speaker is playing, so an interruption arrives faint. The page learns how much of her own voice leaks back and treats anything above that as the guest, so she stops and listens. It also measures how noisy the place is, so a crowd doesn't keep turning her volume down.
+- **Fast Hindi and noisy places.** The listener knows hotel words in both languages and follows the guest when other people are talking nearby. If she still isn't sure, she asks instead of guessing.
 - **Front desk rules.** She politely refuses to cut the rate, reads a booking back before confirming it, and says she'll check when she doesn't know something.
 - **Knows the time.** What's open right now is worked out in code and handed to her, because a language model can't tell the time.
 - **Her voice arrives untouched.** It plays through its own 24 kHz output, the rate it is made at, so the browser doesn't stretch and dull it.
@@ -37,7 +38,7 @@ All three models run through Deepgram, so one key covers them. The key stays on 
 |---|---|
 | Interface, microphone capture, audio playback | `index.html` |
 | Live call relay | `api/call.mjs`, `api/_call.mjs` |
-| Who Sani is, what she knows, how she talks | `api/_receptionist.mjs` |
+| Who Sini is, what she knows, how she talks | `api/_receptionist.mjs` |
 | Voices | `api/_voices.js` |
 | Language check, and numbers spelled out for speech | `api/_words.js` |
 | Typed replies and their speech | `api/chat.mjs`, `api/say.mjs`, `api/tts.js` |
@@ -47,13 +48,12 @@ All three models run through Deepgram, so one key covers them. The key stays on 
 
 | Measure | Result |
 |---|---|
-| Median reply | about 0.8 s |
-| Replies under 1 s | 44 of 58 (76%) |
-| Slowest reply | 2.1 s |
+| Median reply in a quiet place | about 1.1 s, 19 turns |
+| Median reply with people talking nearby | about 2.3 s, 10 turns |
 
-Time is from the end of the guest's speech to Sani's first audio, over 58 turns in eight scripted calls on 23 December 2026, in English, Hindi and a mix. The guest was a synthetic voice and the timing was taken on the server, so a real phone adds its own network delay.
+Time is from the end of the guest's speech to Sini's first audio, on 24 December 2026, in English, Hindi and a mix. The guest was a synthetic voice, sped up for the Hindi lines, and the timing was taken on the server, so a real phone adds its own network delay.
 
-In a separate check, a simulated guest talked over her seven times, at normal and faint levels, with some of her voice leaking back into the microphone. She stopped all seven times, 0.35 to 0.8 seconds after the guest began, and never stopped without reason.
+When a guest talks over her, the page lowers her voice within about 0.2 seconds. In ten test calls the service then recognised the guest and stopped her 0.7 to 1.9 seconds after they began.
 
 ## Running it
 

@@ -1,4 +1,4 @@
-// Speaks one line in Sani's voice, for typed questions outside a call. Her voice only exists
+// Speaks one line in Sini's voice, for typed questions outside a call. Her voice only exists
 // inside Voice Agent sessions, so this opens one with the line as its greeting and passes the
 // audio on as it arrives: 24 kHz, 16-bit, mono samples.
 
