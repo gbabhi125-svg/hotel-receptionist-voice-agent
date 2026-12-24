@@ -5,6 +5,7 @@
 // read Hindi written in English letters.
 export const AVA_MODEL = 'sonic-3.6';
 export const AVA_VOICES = {
+  meera: 'a81fccdc-5595-4dfc-ae76-4de6a515b8a2',
   diya: 'd2d3584d-1b44-428e-aab1-30255d28d978',
   narrator: 'c1abd502-9231-4558-a054-10ac950c356d',
   preeti: '92da9281-7cf3-4c61-be0f-face03a3312f',
@@ -22,6 +23,6 @@ export const isBilingual = (lang) => lang === 'en-IN' || lang === 'hi-IN';
 // has a full Indian accent in English too, so that is the normal way. The "light" accent speaks
 // English in English mode and only uses Hindi mode for Hindi.
 export function speakProvider(lang, name, { accent = 'full', hindi = lang === 'hi-IN' } = {}){
-  if (isBilingual(lang)) return { type: 'cartesia', model_id: AVA_MODEL, voice: { mode: 'id', id: AVA_VOICES[name] || AVA_VOICES.diya }, language: accent !== 'light' || hindi ? 'hi' : 'en' };
+  if (isBilingual(lang)) return { type: 'cartesia', model_id: AVA_MODEL, voice: { mode: 'id', id: AVA_VOICES[name] || AVA_VOICES.meera }, language: accent !== 'light' || hindi ? 'hi' : 'en' };
   return VOICES[lang] ? { type: 'deepgram', version: 'v2', model: VOICES[lang] } : null;
 }
