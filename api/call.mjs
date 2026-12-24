@@ -1,5 +1,5 @@
 // The live call. The page opens one connection here for the whole conversation: the guest's
-// voice goes up, Ava's voice and the transcript come down. This relays to Deepgram's Voice Agent
+// voice goes up, Nidhi's voice and the transcript come down. This relays to Deepgram's Voice Agent
 // so the API key stays on the server.
 
 import http from 'node:http';

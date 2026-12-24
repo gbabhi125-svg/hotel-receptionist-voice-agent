@@ -1,4 +1,4 @@
-// The call service sends each line Ava says here, in the format it uses for OpenAI voices, and gets
+// The call service sends each line Nidhi says here, in the format it uses for OpenAI voices, and gets
 // Roopa's voice back.
 
 import { ROOPA, hasRoopa, speakToken, askSarvam } from './_roopa.js';
