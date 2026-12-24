@@ -19,7 +19,7 @@ const make = (v, text, speed) => new Promise((res) => {
 });
 const rms = (a) => { let s = 0, n = 0; for (const x of a) if (Math.abs(x) > 0.004){ s += x * x; n++; } return Math.sqrt(s / Math.max(1, n)); };
 let crowd;
-const chatter = async (n, off) => { crowd ||= Promise.all(CROWD.map(([v, t]) => make(v, t, 1.1))); const c = await crowd, o = new Float32Array(n); c.forEach((a, k) => { if (a.length) for (let i = 0; i < n; i++) o[i] += a[(i + off * 9000 + k * 21000) % a.length] / (rms(a) || 1); }); return o; };
+const chatter = async (n, off) => { crowd ||= Promise.all(CROWD.map(([v, t]) => make(v, t, 1.1))); const c = await crowd, o = new Float32Array(n); c.forEach((a, k) => { const g = 1 / (rms(a) || 1); if (a.length) for (let i = 0; i < n; i++) o[i] += a[(i + off * 9000 + k * 21000) % a.length] * g; }); return o; };
 const street = (n) => { const o = new Float32Array(n); let b = 0, p = 0; for (let i = 0; i < n; i++){ b = 0.985 * b + 0.17 * (Math.random() * 2 - 1); p = 0.6 * p + 0.4 * (Math.random() * 2 - 1); const t = i / 16000, horn = (t % 2.3) < 0.35 ? 0.5 * (Math.sin(2 * Math.PI * 420 * t) + Math.sin(2 * Math.PI * 510 * t)) : 0; o[i] = b + 0.35 * p + horn; } return o; };
 const mix = (a, noise, snr) => { const n = a.length + 28800, o = Buffer.alloc(n * 2), g = noise ? rms(a) / Math.pow(10, snr / 20) / rms(noise) : 0; for (let i = 0; i < n; i++){ const s = (i >= 4800 && i - 4800 < a.length ? a[i - 4800] : 0) + (noise ? noise[i] * g : 0); o.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(s * 24000))), i * 2); } return o; };
 const flux = (pcm, q) => new Promise((res) => {
@@ -33,10 +33,12 @@ const kt = TERMS.map(t => '&keyterm=' + encodeURIComponent(t)).join('');
 const SETUPS = { now: p => flux(p, '&language_hint=en&language_hint=hi'), words: p => flux(p, '&language_hint=en&language_hint=hi' + kt), hindi: p => flux(p, '&language_hint=hi' + kt), free: p => flux(p, kt), nova_multi: p => nova(p, '&language=multi' + kt), nova_hi: p => nova(p, '&language=hi' + kt) };
 export async function GET(req){
   const u = new URL(req.url).searchParams, out = [];
-  await Promise.all(u.get('n').split(',').map(async (n) => {
+  const t0 = Date.now(), stop = new Promise(r => setTimeout(r, 100000));
+  await Promise.race([stop, Promise.all(u.get('n').split(',').map(async (n) => {
     const [v, text] = LINES[+n], a = await make(v, text, +(u.get('s') || 1.5)), len = a.length + 28800, cr = await chatter(len, +n), st = street(len);
     const conds = { quiet: mix(a), crowd10: mix(a, cr, 10), crowd3: mix(a, cr, 3), street3: mix(a, st, 3) };
     await Promise.all(Object.entries(conds).map(async ([c, pcm]) => { const r = await Promise.all(Object.entries(SETUPS).map(async ([k, f]) => [k, await f(pcm).catch(e => 'ERR ' + e.message)])); out.push({ n: +n, cond: c, secs: +(a.length / 16000).toFixed(1), ...Object.fromEntries(r) }); }));
-  }));
+  }))]);
+  console.log('done in', Date.now() - t0, out.length);
   return new Response(JSON.stringify(out), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
