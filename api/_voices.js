@@ -1,4 +1,4 @@
-// Which voice speaks for Sani.
+// Which voice speaks for Sini.
 
 // English, Hindi and any mix: Cartesia Sonic, run through Deepgram's Voice Agent, so it needs no
 // extra key. These are Indian voices that move between the two languages inside a sentence and
