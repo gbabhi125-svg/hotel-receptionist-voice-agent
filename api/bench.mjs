@@ -1,22 +1,42 @@
-import { ROOPA, askSarvam } from './_roopa.js';
-export const maxDuration = 120;
-const LINES = {
-  greet: 'Hi, good afternoon! Grand Horizon Hotel, this is Ava. How can I help you?',
-  rooms: 'Good evening! Yes, rooms are available for tomorrow. Deluxe Room is four thousand five hundred rupees per night, with breakfast. How many nights will you be staying?',
-  fixed: "Haha, I wish! The rates are fixed, but breakfast and wifi are on us.",
-  sorry: "Oh no, I'm so sorry about that. Which room are you in, and what's going wrong?",
-  hinrom: 'Haan ji, Deluxe Room hai. Kab ke liye chahiye? Breakfast subah saat se saadhe das tak milta hai.',
-  hindev: 'हाँ जी, Deluxe Room है। कब के लिए चाहिए? Breakfast सुबह सात से साढ़े दस तक मिलता है।'
-};
-const hear = async (b, lang) => { const j = await (await fetch('https://api.deepgram.com/v1/listen?model=nova-3&language=' + lang + '&encoding=linear16&sample_rate=24000&channels=1', { method: 'POST', headers: { Authorization: 'Token ' + process.env.DEEPGRAM_API_KEY }, body: b })).json(); const a = j.results?.channels[0].alternatives[0]; return a ? a.confidence.toFixed(3) + ' ' + a.transcript : JSON.stringify(j).slice(0, 120); };
+import { WebSocket } from 'ws';
+export const maxDuration = 300;
+const H = () => ({ Authorization: 'Token ' + process.env.DEEPGRAM_API_KEY });
+const V = { rahul: '393dd459-f8d8-4c3e-a86b-ec43a1113d0b', aarav: '39d518b7-fd0b-4676-9b8b-29d64ff31e12', man: '638efaaa-4d0c-442e-b701-3fae16aad012', preeti: '92da9281-7cf3-4c61-be0f-face03a3312f', diya: 'd2d3584d-1b44-428e-aab1-30255d28d978' };
+const LINES = [
+  ['rahul', 'भैया कल के लिए एक कमरा चाहिए, दो लोग हैं, कितना लगेगा?'], ['preeti', 'अरे सुनो, AC काम नहीं कर रहा है, किसी को जल्दी भेजो ना'],
+  ['aarav', 'परसों सुबह आठ बजे airport से pickup हो जाएगा क्या?'], ['man', 'Deluxe room का rate थोड़ा कम कर दो ना, तीन रात रुकना है'],
+  ['diya', 'हम लोग रात को ग्यारह बजे पहुंचेंगे, check-in हो जाएगा ना?'], ['rahul', 'नाश्ता included है या अलग से पैसे देने पड़ेंगे?'],
+  ['aarav', 'मेरी booking cancel करनी है, पैसे वापस कब मिलेंगे?'], ['man', 'बच्चों के लिए extra bed मिल सकता है क्या?'],
+  ['rahul', 'Do you have any rooms free for the twenty-sixth, for two adults and one child?'], ['preeti', 'What time is breakfast, and is it included in the price?'] ];
+const CROWD = [['diya', 'मैंने उसको बोला था कि शाम को बाज़ार चलेंगे, लेकिन वो आया ही नहीं, फिर हम लोग घर चले गए और खाना खा लिया।'], ['aarav', 'Yesterday the match was so good, last over mein six maara, everybody was shouting and we stayed till the end.'], ['man', 'गाड़ी यहाँ मत लगाओ, आगे जाकर left में parking है, वहाँ जगह मिल जाएगी, जल्दी करो पीछे line लगी है।'], ['preeti', 'हाँ मम्मी, मैं पहुँच गई, ट्रेन थोड़ी late थी, अभी चाय पी रही हूँ, बाद में phone करती हूँ।']];
+const TERMS = ['room', 'Deluxe Room', 'Premier Suite', 'Executive Suite', 'booking', 'check-in', 'check-out', 'breakfast', 'extra bed', 'airport pickup', 'wifi password', 'parking', 'swimming pool', 'cancel', 'refund', 'AC', 'कमरा', 'किराया', 'नाश्ता', 'खाना', 'रुकना', 'कितना', 'रात', 'कल', 'परसों', 'खाली', 'बच्चा', 'पैसे'];
+const make = (v, text, speed) => new Promise((res) => {
+  const pcm = []; const ws = new WebSocket('wss://agent.deepgram.com/v1/agent/converse', { headers: H() }), end = setTimeout(() => ws.close(), 40000);
+  ws.on('message', (d, b) => { if (b) return pcm.push(d); const m = JSON.parse(d.toString());
+    if (m.type === 'Welcome') ws.send(JSON.stringify({ type: 'Settings', audio: { input: { encoding: 'linear16', sample_rate: 16000 }, output: { encoding: 'linear16', sample_rate: 16000, container: 'none' } }, agent: { greeting: text, listen: { provider: { type: 'deepgram', model: 'nova-3', version: 'v1' } }, think: { provider: { type: 'google', model: 'gemini-3.5-flash-lite' }, prompt: 'Stay silent.' }, speak: { provider: { type: 'cartesia', model_id: 'sonic-3.6', voice: { mode: 'id', id: V[v] }, language: 'hi', speed } } } }));
+    if (m.type === 'Error'){ console.error(m.description); ws.close(); } if (m.type === 'AgentAudioDone') ws.close(); });
+  ws.on('close', () => { clearTimeout(end); const b = Buffer.concat(pcm), a = new Int16Array(b.length >> 1); for (let i = 0; i < a.length; i++) a[i] = b.readInt16LE(i * 2); res(Float32Array.from(a, x => x / 32768)); }); ws.on('error', () => {});
+});
+const rms = (a) => { let s = 0, n = 0; for (const x of a) if (Math.abs(x) > 0.004){ s += x * x; n++; } return Math.sqrt(s / Math.max(1, n)); };
+let crowd;
+const chatter = async (n, off) => { crowd ||= Promise.all(CROWD.map(([v, t]) => make(v, t, 1.1))); const c = await crowd, o = new Float32Array(n); c.forEach((a, k) => { if (a.length) for (let i = 0; i < n; i++) o[i] += a[(i + off * 9000 + k * 21000) % a.length] / (rms(a) || 1); }); return o; };
+const street = (n) => { const o = new Float32Array(n); let b = 0, p = 0; for (let i = 0; i < n; i++){ b = 0.985 * b + 0.17 * (Math.random() * 2 - 1); p = 0.6 * p + 0.4 * (Math.random() * 2 - 1); const t = i / 16000, horn = (t % 2.3) < 0.35 ? 0.5 * (Math.sin(2 * Math.PI * 420 * t) + Math.sin(2 * Math.PI * 510 * t)) : 0; o[i] = b + 0.35 * p + horn; } return o; };
+const mix = (a, noise, snr) => { const n = a.length + 28800, o = Buffer.alloc(n * 2), g = noise ? rms(a) / Math.pow(10, snr / 20) / rms(noise) : 0; for (let i = 0; i < n; i++){ const s = (i >= 4800 && i - 4800 < a.length ? a[i - 4800] : 0) + (noise ? noise[i] * g : 0); o.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(s * 24000))), i * 2); } return o; };
+const flux = (pcm, q) => new Promise((res) => {
+  const ws = new WebSocket('wss://api.deepgram.com/v2/listen?model=flux-general-multi&encoding=linear16&sample_rate=16000' + q, { headers: H() }), done = [], got = {}; const end = setTimeout(() => ws.close(), 45000);
+  ws.on('open', async () => { for (let i = 0; i < pcm.length && ws.readyState === 1; i += 2560){ ws.send(pcm.subarray(i, i + 2560)); await new Promise(r => setTimeout(r, 40)); } if (ws.readyState === 1) ws.send('{"type":"CloseStream"}'); setTimeout(() => ws.close(), 1500); });
+  ws.on('message', (d) => { const m = JSON.parse(d.toString()); if (m.type === 'TurnInfo' && m.transcript) got[m.turn_index] = m.transcript; if (m.type === 'TurnInfo' && m.event === 'EndOfTurn') done.push(m.turn_index); if (m.type === 'Error') got.err = m.description; });
+  ws.on('unexpected-response', (r, s) => { res('REFUSED ' + s.statusCode); }); ws.on('error', () => {}); ws.on('close', () => { clearTimeout(end); res(Object.values(got).join(' / ')); });
+});
+const nova = async (pcm, q) => { const j = await (await fetch('https://api.deepgram.com/v1/listen?model=nova-3&encoding=linear16&sample_rate=16000&channels=1' + q, { method: 'POST', headers: H(), body: pcm })).json(); return j.results?.channels[0].alternatives[0].transcript ?? JSON.stringify(j).slice(0, 120); };
+const kt = TERMS.map(t => '&keyterm=' + encodeURIComponent(t)).join('');
+const SETUPS = { now: p => flux(p, '&language_hint=en&language_hint=hi'), words: p => flux(p, '&language_hint=en&language_hint=hi' + kt), hindi: p => flux(p, '&language_hint=hi' + kt), free: p => flux(p, kt), nova_multi: p => nova(p, '&language=multi' + kt), nova_hi: p => nova(p, '&language=hi' + kt) };
 export async function GET(req){
   const u = new URL(req.url).searchParams, out = [];
-  if (!process.env.SARVAM_API_KEY) return new Response('SARVAM_API_KEY is not set here');
-  const list = u.getAll('t').length ? u.getAll('t').map((t, i) => ['t' + i, t]) : u.get('j').split(',').map(k => [k, LINES[k]]);
-  for (const [k, t] of list) for (const v of (u.get('v') || 'roopa-companion').split(',')) {
-    const t0 = Date.now(), r = await askSarvam(t, ROOPA[v] || v); if (!r.ok) { out.push({ job: v + '_' + k, status: r.status, err: (await r.text()).slice(0, 300) }); continue; }
-    let first = 0; const parts = []; for await (const c of r.body) { first ||= Date.now() - t0; parts.push(Buffer.from(c)); }
-    const b = Buffer.concat(parts); out.push({ job: v + '_' + k, type: r.headers.get('content-type'), first, all: Date.now() - t0, secs: +(b.length / 48000).toFixed(2), head: b.subarray(0, 4).toString('latin1') === 'RIFF' ? 'wav' : 'raw', heard: await hear(b.subarray(0, b.length & ~1), 'multi'), ...(u.get('quiet') ? {} : { pcm: b.toString('base64') }) });
-  }
+  await Promise.all(u.get('n').split(',').map(async (n) => {
+    const [v, text] = LINES[+n], a = await make(v, text, +(u.get('s') || 1.5)), len = a.length + 28800, cr = await chatter(len, +n), st = street(len);
+    const conds = { quiet: mix(a), crowd10: mix(a, cr, 10), crowd3: mix(a, cr, 3), street3: mix(a, st, 3) };
+    await Promise.all(Object.entries(conds).map(async ([c, pcm]) => { const r = await Promise.all(Object.entries(SETUPS).map(async ([k, f]) => [k, await f(pcm).catch(e => 'ERR ' + e.message)])); out.push({ n: +n, cond: c, secs: +(a.length / 16000).toFixed(1), ...Object.fromEntries(r) }); }));
+  }));
   return new Response(JSON.stringify(out), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
 }

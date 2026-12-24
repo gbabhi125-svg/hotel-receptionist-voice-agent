@@ -1,4 +1,4 @@
-// Who Ava is and what she knows. Shared by the live call and the typed chat.
+// Who Sani is and what she knows. Shared by the live call and the typed chat.
 
 export const LANGS = {
   'en-IN': 'Indian English', 'hi-IN': 'Hindi in Devanagari script', 'kn-IN': 'Kannada in Kannada script',
@@ -31,7 +31,7 @@ function rightNow(){
 // recorded turn, answered through the reply_to_guest function.
 export function systemPrompt(hotel, type, lang, live){
   const today = new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  return `You are Ava, the receptionist at ${hotel}, a ${type} in India, on a live phone call with a guest. Today is ${today}. ${rightNow()}
+  return `You are Sani, the receptionist at ${hotel}, a ${type} in India, on a live phone call with a guest. Today is ${today}. ${rightNow()}
 
 HOW YOU TALK
 - Everything you write is spoken aloud. Plain sentences only: no lists, symbols, emojis, markdown or stage directions.

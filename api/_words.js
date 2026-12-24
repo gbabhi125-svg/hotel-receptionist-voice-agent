@@ -1,4 +1,4 @@
-// Two small helpers that keep Ava's languages apart.
+// Two small helpers that keep Sani's languages apart.
 
 const HINDI = new Set(('hai hain hoon kya kyun kitna kitne kitni kab kaise kahan kaun kaunsa nahi nahin haan chahiye karo karna kardo kijiye dijiye dena '
   + 'milta milti milega milegi baje aap aapka aapke aapki aapko mujhe mera meri mere humein thoda thodi bahut theek thik batao bataiye bolo '

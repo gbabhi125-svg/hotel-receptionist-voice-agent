@@ -1,6 +1,6 @@
 // Roopa, an Indian voice from Sarvam. Sarvam isn't one of the voices the call service runs itself,
 // so the call service is pointed at /api/speak, which asks Sarvam and passes the sound back.
-// Used only when SARVAM_API_KEY is set; without it Ava keeps her usual voice.
+// Used only when SARVAM_API_KEY is set; without it Sani keeps her usual voice.
 
 import { createHash } from 'node:crypto';
 import { englishNumbers, isHindi } from './_words.js';
