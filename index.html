@@ -609,10 +609,14 @@
   const player = new Audio();
   player.preload = 'auto';
 
+  // Her name is said "Saani". Written in Hindi letters the voice gets the long "aa" right; the
+  // screen turns it back into English letters.
+  const sayName = (text) => text.replace(/\bSani\b/g, 'सानी');
+
   // What is written and what is said differ: nobody says "rupee sign 4,500 slash night".
   function toSpeech(text){
     if (LANG !== 'en-IN') return text;
-    return text
+    return sayName(text)
       .replace(/₹\s?(\d[\d,]*\d)/g, (m, n) => n.replace(/,/g, '') + ' rupees')
       .replace(/\/night/g, ' a night')
       .replace(/ & /g, ' and ')
@@ -823,7 +827,7 @@
   // ---------- Hindi in English letters ----------
   // The listener writes Hindi in Hindi script. On screen everything stays in English letters, the
   // way people text: "नमस्ते, room का rate क्या है" becomes "namaste, room ka rate kya hai".
-  const HINDI_WORDS = { 'आ':'aa','जा':'jaa','गाड़ी':'gaadi','मैनेजर':'manager','फ्री':'free','टैक्सी':'taxi','एयरपोर्ट':'airport','है':'hai','हैं':'hain','में':'mein','मैं':'main','नहीं':'nahi','क्या':'kya','और':'aur','यह':'yeh','ये':'ye','वह':'woh','वो':'woh','हाँ':'haan','हां':'haan','जी':'ji','की':'ki','के':'ke','का':'ka','को':'ko','से':'se','तो':'toh','ही':'hi','भी':'bhi','पर':'par','ना':'na','न':'na','हो':'ho','हूँ':'hoon','हूं':'hoon','थोड़ा':'thoda','थोड़ी':'thodi','बहुत':'bahut','रहना':'rehna','रहे':'rahe','रहा':'raha','रही':'rahi','पहले':'pehle','कहाँ':'kahan','कहां':'kahan','यहाँ':'yahan','यहां':'yahan','वहाँ':'wahan','वहां':'wahan','लिए':'liye','चाहिए':'chahiye','दीजिए':'dijiye','कीजिए':'kijiye','बताइए':'bataiye','रुपये':'rupaye','रुपए':'rupaye','रूपए':'rupaye','नमस्ते':'namaste','नमस्कार':'namaskar','धन्यवाद':'dhanyavaad','शुक्रिया':'shukriya','मुझे':'mujhe','मेरा':'mera','मेरी':'meri','मेरे':'mere','आप':'aap','आपका':'aapka','आपके':'aapke','आपकी':'aapki','आपको':'aapko','हम':'hum','हमें':'humein','कब':'kab','कितना':'kitna','कितने':'kitne','कितनी':'kitni','कौन':'kaun','कैसे':'kaise','ठीक':'theek','अच्छा':'accha','अच्छी':'acchi','बजे':'baje','तारीख':'tareekh','तारीख़':'tareekh','दिन':'din','रात':'raat','सुबह':'subah','शाम':'shaam','आज':'aaj','कल':'kal','लोग':'log','नाम':'naam','कम':'kam','ज़्यादा':'zyada','ज्यादा':'zyada','एक':'ek','दो':'do','तीन':'teen','चार':'chaar','पांच':'paanch','पाँच':'paanch','छह':'chhe','छः':'chhe','सात':'saat','आठ':'aath','नौ':'nau','दस':'dus','सौ':'sau','हजार':'hazaar','हज़ार':'hazaar','शून्य':'zero','सर':'sir','मैडम':'madam','बाय':'bye','ओके':'okay','ओक':'okay','हैलो':'hello','हेलो':'hello','थैंक':'thank','यू':'you','रूम':'room','रेट':'rate','प्राइस':'price','बुक':'book','बुकिंग':'booking','होटल':'hotel','ब्रेकफास्ट':'breakfast','ब्रेकफ़ास्ट':'breakfast','डीलक्स':'deluxe','डिलक्स':'deluxe','सुइट':'suite','पूल':'pool','वाईफाई':'Wi-Fi','डिस्काउंट':'discount','चेक':'check','इन':'in','आउट':'out','नंबर':'number','नम्बर':'number','एसी':'AC','पार्किंग':'parking','प्लीज':'please','प्लीज़':'please','राहुल':'Rahul' };
+  const HINDI_WORDS = { 'सानी':'Sani','आ':'aa','जा':'jaa','गाड़ी':'gaadi','मैनेजर':'manager','फ्री':'free','टैक्सी':'taxi','एयरपोर्ट':'airport','है':'hai','हैं':'hain','में':'mein','मैं':'main','नहीं':'nahi','क्या':'kya','और':'aur','यह':'yeh','ये':'ye','वह':'woh','वो':'woh','हाँ':'haan','हां':'haan','जी':'ji','की':'ki','के':'ke','का':'ka','को':'ko','से':'se','तो':'toh','ही':'hi','भी':'bhi','पर':'par','ना':'na','न':'na','हो':'ho','हूँ':'hoon','हूं':'hoon','थोड़ा':'thoda','थोड़ी':'thodi','बहुत':'bahut','रहना':'rehna','रहे':'rahe','रहा':'raha','रही':'rahi','पहले':'pehle','कहाँ':'kahan','कहां':'kahan','यहाँ':'yahan','यहां':'yahan','वहाँ':'wahan','वहां':'wahan','लिए':'liye','चाहिए':'chahiye','दीजिए':'dijiye','कीजिए':'kijiye','बताइए':'bataiye','रुपये':'rupaye','रुपए':'rupaye','रूपए':'rupaye','नमस्ते':'namaste','नमस्कार':'namaskar','धन्यवाद':'dhanyavaad','शुक्रिया':'shukriya','मुझे':'mujhe','मेरा':'mera','मेरी':'meri','मेरे':'mere','आप':'aap','आपका':'aapka','आपके':'aapke','आपकी':'aapki','आपको':'aapko','हम':'hum','हमें':'humein','कब':'kab','कितना':'kitna','कितने':'kitne','कितनी':'kitni','कौन':'kaun','कैसे':'kaise','ठीक':'theek','अच्छा':'accha','अच्छी':'acchi','बजे':'baje','तारीख':'tareekh','तारीख़':'tareekh','दिन':'din','रात':'raat','सुबह':'subah','शाम':'shaam','आज':'aaj','कल':'kal','लोग':'log','नाम':'naam','कम':'kam','ज़्यादा':'zyada','ज्यादा':'zyada','एक':'ek','दो':'do','तीन':'teen','चार':'chaar','पांच':'paanch','पाँच':'paanch','छह':'chhe','छः':'chhe','सात':'saat','आठ':'aath','नौ':'nau','दस':'dus','सौ':'sau','हजार':'hazaar','हज़ार':'hazaar','शून्य':'zero','सर':'sir','मैडम':'madam','बाय':'bye','ओके':'okay','ओक':'okay','हैलो':'hello','हेलो':'hello','थैंक':'thank','यू':'you','रूम':'room','रेट':'rate','प्राइस':'price','बुक':'book','बुकिंग':'booking','होटल':'hotel','ब्रेकफास्ट':'breakfast','ब्रेकफ़ास्ट':'breakfast','डीलक्स':'deluxe','डिलक्स':'deluxe','सुइट':'suite','पूल':'pool','वाईफाई':'Wi-Fi','डिस्काउंट':'discount','चेक':'check','इन':'in','आउट':'out','नंबर':'number','नम्बर':'number','एसी':'AC','पार्किंग':'parking','प्लीज':'please','प्लीज़':'please','राहुल':'Rahul' };
   const CONS = { 'क':'k','ख':'kh','ग':'g','घ':'gh','ङ':'n','च':'ch','छ':'chh','ज':'j','झ':'jh','ञ':'n','ट':'t','ठ':'th','ड':'d','ढ':'dh','ण':'n','त':'t','थ':'th','द':'d','ध':'dh','न':'n','प':'p','फ':'ph','ब':'b','भ':'bh','म':'m','य':'y','र':'r','ल':'l','व':'v','श':'sh','ष':'sh','स':'s','ह':'h','ळ':'l','क़':'q','ख़':'kh','ग़':'g','ज़':'z','ड़':'d','ढ़':'dh','फ़':'f' };
   const SIGNS = { 'ा':'aa','ि':'i','ी':'ee','ु':'u','ू':'oo','े':'e','ै':'ai','ो':'o','ौ':'au','ृ':'ri','ॉ':'o','ॅ':'e' };
   const VOWELS = { 'अ':'a','आ':'aa','इ':'i','ई':'ee','उ':'u','ऊ':'oo','ए':'e','ऐ':'ai','ओ':'o','औ':'au','ऋ':'ri','ऑ':'o','ऍ':'e' };
@@ -1774,7 +1778,7 @@
       const slow = setTimeout(() => { if (live() && !me.ready) me.end('slow connect', "Couldn't connect. Check your internet and tap again."); }, 12000);
       ws.onopen = () => ws.send(JSON.stringify({
         type: 'Start', hotel: HOTEL, property: TYPE, lang: LANG, voice: avaVoice.value, messages: (unanswered ? history.slice(0, -1) : history).slice(-30),
-        greeting: again ? '' : fresh ? t('callGreet', { hotel: HOTEL, daypart: daypart() }) : t('callBack')
+        greeting: again ? '' : fresh ? sayName(t('callGreet', { hotel: HOTEL, daypart: daypart() })) : t('callBack')
       }));
       ws.onmessage = ({ data }) => {
         if (!live() || me.ws !== ws) return;
