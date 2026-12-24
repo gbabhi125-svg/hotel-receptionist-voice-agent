@@ -9,7 +9,7 @@ Sani is a voice receptionist for Indian hotels and resorts. Tap once to call the
 - **Hands-free calls.** One connection stays open for the whole call. Turn-taking, interruptions and hanging up on "bye" need no button presses.
 - **English by default, Hindi when asked.** She replies in the language of the guest's last question and switches back just as easily. A "namaste" or "acha" in an English sentence doesn't flip her into Hindi. The transcript stays in English letters.
 - **An Indian voice.** Five to choose from in Settings, each speaking both languages. They run in Hindi mode throughout, which keeps the Indian accent in English.
-- **You can talk over her.** A browser turns the microphone down while its speaker is playing, so an interruption arrives faint. The page learns how much of her own voice leaks back and treats anything above that as the guest, so she stops and listens.
+- **You can talk over her.** A browser turns the microphone down while its speaker is playing, so an interruption arrives faint. The page learns how much of her own voice leaks back and treats anything above that as the guest, so she stops and listens. It also measures how noisy the place is, so a crowd doesn't keep turning her volume down.
 - **Front desk rules.** She politely refuses to cut the rate, reads a booking back before confirming it, and says she'll check when she doesn't know something.
 - **Knows the time.** What's open right now is worked out in code and handed to her, because a language model can't tell the time.
 - **Her voice arrives untouched.** It plays through its own 24 kHz output, the rate it is made at, so the browser doesn't stretch and dull it.
@@ -22,12 +22,12 @@ Sani is a voice receptionist for Indian hotels and resorts. Tap once to call the
 flowchart LR
   A[Guest's browser<br/>mic and speaker] <-->|one WebSocket| B[Relay on Vercel<br/>holds the API key]
   B <--> C[Deepgram Voice Agent]
-  C --- D[Listens<br/>Deepgram Flux multilingual]
+  C --- D[Listens<br/>Deepgram Nova-3, Hindi and English]
   C --- E[Thinks<br/>Gemini 3.5 Flash-Lite]
   C --- F[Speaks<br/>Cartesia Sonic 3.6]
 ```
 
-- **Listening:** Deepgram Flux multilingual, which also decides when the guest has finished speaking
+- **Listening:** Deepgram Nova-3 in Hindi mode, which also understands English. In a test of ten fast guest lines with people talking nearby, it let her answer all ten, against two with Flux multilingual
 - **Thinking:** Gemini 3.5 Flash-Lite
 - **Speaking:** Cartesia Sonic 3.6
 
