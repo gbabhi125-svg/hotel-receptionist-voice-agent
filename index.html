@@ -1619,7 +1619,7 @@
   // stops completely as soon as the service hears speech.
   function makeEar({ send, duck }){
     const quiet = new Int16Array(800);
-    let leak = 0.06, learned = 0, noise = 0.001, run = 0, clear = 0, openUntil = 0, before = [], low = false, loud = 0, after = [];
+    let leak = 0.06, learned = 0, noise = 0.001, run = 0, clear = 0, openUntil = 0, before = [], low = false, loud = 0, after = [], room = [], lowAt = 0, patience = 0;
     const setLow = (on) => { if (low !== on){ low = on; after = []; duck(on); } };
     const ear = {
       open: false, since: 0, note: '',
@@ -1627,10 +1627,14 @@
       // level: how loud the microphone is. mine: how loud Sani has been in the last half second, 0 if silent.
       hear(pcm, level, mine, talking, now){
         if (!talking){
-          noise = Math.min(0.006, Math.max(0.0003, noise * (level > noise ? 1.02 : 0.9)));
+          // How noisy the place is: the quieter moments of the last six seconds, so the guest's own
+          // talking doesn't count.
+          room.push(level);
+          if (room.length > 120) room.shift();
+          if (room.length >= 8) noise = Math.min(0.03, Math.max(0.0003, [...room].sort((a, b) => a - b)[Math.floor(room.length / 5)]));
           ear.open = false; openUntil = 0; ear.rest(); send(pcm); return;
         }
-        const bar = Math.min(0.08, Math.max(0.006, noise * 3, mine * leak * 2)), voice = level > bar;
+        const bar = Math.min(0.08, Math.max(0.006, noise * 2, mine * leak * 2)), voice = level > bar;
         // Faint sound is passed on for the service to judge. Only a clear voice lowers hers.
         clear = level > Math.max(0.02, bar * 1.5) ? Math.min(6, clear + 1) : Math.max(0, clear - 1);
         if (mine > 0.02 && !low && now > openUntil){
@@ -1652,7 +1656,9 @@
           after.push(level);
           if (after.length === 6 && (after[2] + after[3] + after[4] + after[5]) / 4 < loud * 0.4){ leak = Math.min(0.2, leak * 1.4); run = 0; clear = 0; setLow(false); }
           else if (now > openUntil) setLow(false);
-        } else if (clear >= 4){ loud = level; setLow(true); }
+          // Loud, but the service heard no words in it: a noisy room, so she carries on as normal.
+          else if (now - lowAt > 2500){ patience = now + 4000; setLow(false); }
+        } else if (clear >= 4 && now > patience){ loud = level; lowAt = now; setLow(true); }
         ear.open = now < openUntil;
         if (ear.open) send(pcm);
         else { before.push(pcm); if (before.length > 3) before.shift(); send(quiet); }
@@ -1729,7 +1735,7 @@
 
     const ear = makeEar({
       send: (pcm) => me.ws.send(pcm.buffer),
-      duck: (low) => me.out.gain.setTargetAtTime(muted ? 0 : low ? LOUD * 0.25 : LOUD, vctx.currentTime, 0.03)
+      duck: (low) => me.out.gain.setTargetAtTime(muted ? 0 : low ? LOUD * 0.12 : LOUD, vctx.currentTime, 0.03)
     });
     me.ear = ear;
     // How loud Sani has been over the last half second, from the sound already queued up.

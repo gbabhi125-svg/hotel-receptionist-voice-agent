@@ -3,12 +3,14 @@ import { callSettings } from './_call.mjs';
 export const maxDuration = 300;
 const H = () => ({ Authorization: 'Token ' + process.env.DEEPGRAM_API_KEY });
 const V = { rahul: '393dd459-f8d8-4c3e-a86b-ec43a1113d0b', aarav: '39d518b7-fd0b-4676-9b8b-29d64ff31e12', man: '638efaaa-4d0c-442e-b701-3fae16aad012', preeti: '92da9281-7cf3-4c61-be0f-face03a3312f', diya: 'd2d3584d-1b44-428e-aab1-30255d28d978' };
-const LINES = [
+const ENGLISH = [['rahul', 'Hi, is there a swimming pool for kids?'], ['preeti', 'Can I get a late check-out tomorrow?'], ['man', "My name is Abhilash and my number is nine eight four five zero one two three four five."], ['aarav', "Okay, what's your cancellation policy?"], ['diya', 'I need two rooms from the thirtieth for three nights.'], ['rahul', "That's too expensive, can you give me some discount?"], ['preeti', "The shower in my room is not working, room two zero four."], ['man', "No, that's all. Thank you, bye."], ['aarav', 'Do you allow pets?'], ['diya', 'How far is it from the airport?']];
+const LINES0 = [
   ['rahul', 'भैया कल के लिए एक कमरा चाहिए, दो लोग हैं, कितना लगेगा?'], ['preeti', 'अरे सुनो, AC काम नहीं कर रहा है, किसी को जल्दी भेजो ना'],
   ['aarav', 'परसों सुबह आठ बजे airport से pickup हो जाएगा क्या?'], ['man', 'Deluxe room का rate थोड़ा कम कर दो ना, तीन रात रुकना है'],
   ['diya', 'हम लोग रात को ग्यारह बजे पहुंचेंगे, check-in हो जाएगा ना?'], ['rahul', 'नाश्ता included है या अलग से पैसे देने पड़ेंगे?'],
   ['aarav', 'मेरी booking cancel करनी है, पैसे वापस कब मिलेंगे?'], ['man', 'बच्चों के लिए extra bed मिल सकता है क्या?'],
   ['rahul', 'Do you have any rooms free for the twenty-sixth, for two adults and one child?'], ['preeti', 'What time is breakfast, and is it included in the price?'] ];
+let LINES = LINES0;
 const CROWD = [['diya', 'मैंने उसको बोला था कि शाम को बाज़ार चलेंगे, लेकिन वो आया ही नहीं, फिर हम लोग घर चले गए और खाना खा लिया।'], ['aarav', 'Yesterday the match was so good, last over mein six maara, everybody was shouting and we stayed till the end.'], ['man', 'गाड़ी यहाँ मत लगाओ, आगे जाकर left में parking है, वहाँ जगह मिल जाएगी, जल्दी करो पीछे line लगी है।'], ['preeti', 'हाँ मम्मी, मैं पहुँच गई, ट्रेन थोड़ी late थी, अभी चाय पी रही हूँ, बाद में phone करती हूँ।']];
 const TERMS = ['room', 'Deluxe Room', 'Premier Suite', 'Executive Suite', 'booking', 'check-in', 'check-out', 'breakfast', 'extra bed', 'airport pickup', 'wifi password', 'parking', 'swimming pool', 'cancel', 'refund', 'AC', 'कमरा', 'किराया', 'नाश्ता', 'खाना', 'रुकना', 'कितना', 'रात', 'कल', 'परसों', 'खाली', 'बच्चा', 'पैसे'];
 const make = (v, text, speed) => new Promise((res) => {
@@ -39,7 +41,7 @@ const live = (ear, pcm, endMs, greeting) => new Promise((res) => {
   const at = () => t0 ? Date.now() - t0 - endMs : 0;
   const go = async () => { if (on) return; on = true; t0 = Date.now(); for (let i = 0, k = 0; i < pcm.length && ws.readyState === 1; i += 3200, k++){ ws.send(pcm.subarray(i, i + 3200)); const w = t0 + (k + 1) * 100 - Date.now(); if (w > 0) await new Promise(r => setTimeout(r, w)); } setTimeout(() => ws.close(), 300); };
   ws.on('message', (d, b) => { if (b){ if (!on && greeting) return go(); if (!first && t0 && !greeting){ first = 1; log.push('SPEAKS ' + at()); } return; } const m = JSON.parse(d.toString());
-    if (m.type === 'Welcome'){ const st = callSettings({ hotel: 'Grand Horizon Hotel', type: 'hotel', lang: 'en-IN', voice: 'meera', greeting }); st.agent.listen.provider = EARS[ear]; ws.send(JSON.stringify(st)); }
+    if (m.type === 'Welcome'){ const st = callSettings({ hotel: 'Grand Horizon Hotel', type: 'hotel', lang: 'en-IN', voice: 'meera', greeting }); if (EARS[ear]) st.agent.listen.provider = EARS[ear]; ws.send(JSON.stringify(st)); }
     if (m.type === 'SettingsApplied' && !greeting) go();
     if (m.type === 'UserStartedSpeaking') log.push('HEARS SPEECH ' + at()); if (m.type === 'AgentAudioDone') first = 0;
     if (m.type === 'ConversationText' && (m.role === 'user' || t0)) log.push((m.role === 'user' ? 'GUEST ' : 'SANI ') + at() + ' ' + m.content);
@@ -47,6 +49,7 @@ const live = (ear, pcm, endMs, greeting) => new Promise((res) => {
   ws.on('error', e => log.push('ERR ' + e.message)); ws.on('close', () => { clearTimeout(end); res(log); });
 });
 export async function GET(req){
+  LINES = new URL(req.url).searchParams.get('en') ? ENGLISH : LINES0;
   const u = new URL(req.url).searchParams, ear = u.get('ear'), out = {}, c = u.get('c') || 'quiet', cut = u.get('cut');
   await Promise.all((u.get('n') || '0,1,2,3,4,5,6,7,8,9').split(',').map(async (n) => {
     const [v, text] = LINES[+n], a = u.get('noise') ? new Float32Array(16000) : await make(v, text, +(u.get('s') || 1.5)), b = new Float32Array(a.length + 16000 * (cut ? 4 : 7)); b.set(a);
