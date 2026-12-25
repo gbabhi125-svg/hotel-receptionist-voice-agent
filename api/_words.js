@@ -47,3 +47,8 @@ export function englishNumbers(text){
     })
     .replace(/%/g, ' percent');
 }
+
+// The guest is done: a goodbye or thanks anywhere, or just "no" to "anything else?".
+const DONE = /\b(bye|goodbye|good ?night|thanks|thank you|that'?s (all|it)|nothing else|hang up|dhanyavaad|shukriya|alvida)\b|बाय|धन्यवाद|शुक्रिया|अलविदा|थैंक|बस इतना/i;
+const NO = /^(no|nope|nahi|nahin|नहीं|जी नहीं|नहीं जी|बस)[\s.,!।]*$/i;
+export const saidBye = (heard) => DONE.test(heard) || NO.test(heard.trim());
