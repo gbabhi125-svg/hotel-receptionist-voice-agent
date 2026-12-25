@@ -1,0 +1,106 @@
+// A phone call with Sini, whichever phone company carries it. Each company wraps the sound in its
+// own messages ("way" describes those); the conversation is the same one the website uses.
+
+import { WebSocket } from 'ws';
+import { callSettings } from './_call.mjs';
+import { saidBye } from './_words.js';
+
+const LIMIT_MS = 280000;          // Vercel closes a connection at five minutes
+const AHEAD_MS = 4000;            // how much of her speech to hand over in advance
+const VOICE = 'meera', HOTEL = process.env.PHONE_HOTEL || 'Grand Horizon Hotel';
+const BYE = /\b(bye|goodbye|good ?night|have a (great|good|nice|lovely|wonderful)|alvida|shubh)\b/i;
+
+const daypart = () => { const h = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Kolkata' }).format(new Date())); return h < 12 ? 'good morning' : h < 17 ? 'good afternoon' : 'good evening'; };
+
+export function phoneCall(phone, way){
+  let agent = null, id = '', lastHeard = '', lastSaid = '', leaving = false, busyAt = Date.now(), early = [], turns = 0;
+  let rest = Buffer.alloc(0), queue = [], playedTo = 0, pump = null;
+  const began = Date.now();
+  const tell = (m) => { if (phone.readyState === 1 && id) phone.send(JSON.stringify(m)); };
+  const close = () => {
+    clearInterval(idle); clearTimeout(limit); clearTimeout(warn); clearTimeout(bye); clearTimeout(pump);
+    if (agent && agent.readyState < 2) agent.close();
+    if (phone.readyState < 2) phone.close(1000);
+  };
+
+  // Her speech arrives faster than she speaks. Hand it over a few seconds at a time, so the phone
+  // company's buffer never overflows and an interruption has little to throw away.
+  const send = () => {
+    clearTimeout(pump); pump = null;
+    while (queue.length && playedTo - Date.now() < AHEAD_MS){
+      const next = queue.shift();
+      if (typeof next === 'string'){ tell(way.mark(id, next)); continue; }
+      tell(way.play(id, next));
+      playedTo = Math.max(playedTo, Date.now()) + next.length / way.perMs;
+    }
+    if (queue.length) pump = setTimeout(send, 200);
+  };
+  const play = (sound) => {
+    rest = rest.length ? Buffer.concat([rest, sound]) : sound;
+    while (rest.length >= way.chunk){ queue.push(rest.subarray(0, way.chunk)); rest = rest.subarray(way.chunk); }
+    send();
+  };
+  const flush = () => {
+    if (rest.length) queue.push(way.padTail ? Buffer.concat([rest, Buffer.alloc(way.chunk - rest.length)]) : rest);
+    rest = Buffer.alloc(0); send();
+  };
+  const hush = () => { queue = []; rest = Buffer.alloc(0); playedTo = Date.now(); tell(way.clear(id)); };
+
+  // Hang up once the goodbye has been heard: the phone company reports back when playback reaches
+  // the mark. If the guest speaks again first, the call carries on.
+  let bye = null;
+  const finish = () => { clearTimeout(bye); if (leaving){ flush(); queue.push('bye'); send(); bye = setTimeout(close, 12000); } };
+  const leave = () => { leaving = true; clearTimeout(bye); bye = setTimeout(finish, 3000); };
+  const stay = () => { leaving = false; clearTimeout(bye); };
+  const warn = setTimeout(() => { if (agent && agent.readyState === 1) agent.send(JSON.stringify({ type: 'InjectAgentMessage', message: 'Sorry, this demo line has a five minute limit, so the call will end now. Please ring again if you need anything else.' })); }, LIMIT_MS - 18000);
+  const limit = setTimeout(close, LIMIT_MS);
+  // Not a real call, or someone put the phone down without hanging up: don't keep the line open.
+  const idle = setInterval(() => { if (Date.now() - busyAt > (agent ? 60000 : 10000)) close(); }, 5000);
+
+  phone.on('message', (data) => {
+    let m;
+    try { m = JSON.parse(data.toString()); } catch (e) { return; }
+    if (m.event === 'start' && !agent){ id = way.id(m); if (!id) return close(); console.log(way.name, 'phone call started'); connect(); }
+    else if (m.event === 'media' && m.media && m.media.payload){
+      const sound = Buffer.from(m.media.payload, 'base64');
+      if (agent && agent.ready && agent.readyState === 1) agent.send(sound, { binary: true });
+      else if (early.length < 250) early.push(sound);
+    }
+    else if (m.event === 'stop') close();
+    else if (leaving && way.marked(m) === 'bye') close();
+  });
+  phone.on('close', () => { console.log(way.name, 'phone call ended after', Math.round((Date.now() - began) / 1000), 's, guest turns', turns); close(); });
+  phone.on('error', close);
+
+  function connect(){
+    const settings = callSettings({ hotel: HOTEL, type: 'hotel', lang: 'en-IN', voice: VOICE, greeting: `Hi, ${daypart()}! ${HOTEL}, this is Sini. How can I help you?` });
+    settings.audio = { input: { encoding: way.encoding, sample_rate: 8000 }, output: { encoding: way.encoding, sample_rate: 8000, container: 'none' } };
+    agent = new WebSocket('wss://agent.deepgram.com/v1/agent/converse', { headers: { Authorization: `Token ${process.env.DEEPGRAM_API_KEY}` } });
+    agent.on('message', (data, binary) => {
+      if (binary){ busyAt = Math.max(busyAt, Date.now()) + data.length / way.perMs; play(data); return; }
+      let m;
+      try { m = JSON.parse(data.toString()); } catch (e) { return; }
+      if (m.type === 'Welcome') agent.send(JSON.stringify(settings));
+      else if (m.type === 'SettingsApplied'){ agent.ready = true; early.forEach(s => agent.send(s, { binary: true })); early = []; }
+      else if (m.type === 'UserStartedSpeaking'){ stay(); hush(); }
+      else if (m.type === 'AgentAudioDone'){
+        flush();
+        // Both have said goodbye, even if she forgot to hang up.
+        if (saidBye(lastHeard) && BYE.test(lastSaid)) leaving = true;
+        if (leaving) finish();
+      }
+      else if (m.type === 'ConversationText' && m.role === 'user' && m.content){ lastHeard = m.content; lastSaid = ''; busyAt = Date.now(); turns++; }
+      else if (m.type === 'ConversationText' && m.role === 'assistant') lastSaid += ' ' + m.content;
+      else if (m.type === 'FunctionCallRequest'){
+        for (const f of m.functions || []){
+          if (f.name !== 'end_call') continue;
+          if (saidBye(lastHeard)) leave();
+          else agent.send(JSON.stringify({ type: 'FunctionCallResponse', id: f.id, name: f.name, content: "Not hung up. The guest hasn't said goodbye yet, so ask if they need anything else." }));
+        }
+      }
+      else if (m.type === 'Error'){ console.error('Phone call error', m.code, m.description); close(); }
+    });
+    agent.on('close', () => { if (!leaving) close(); });
+    agent.on('error', (e) => { console.error('Phone call connection failed', e.message); close(); });
+  }
+}
