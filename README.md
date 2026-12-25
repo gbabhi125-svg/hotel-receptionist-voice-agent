@@ -14,6 +14,7 @@ Sini is a voice receptionist for Indian hotels and resorts. Tap once to call the
 - **Front desk rules.** She politely refuses to cut the rate, reads a booking back before confirming it, and says she'll check when she doesn't know something.
 - **Knows the time.** What's open right now is worked out in code and handed to her, because a language model can't tell the time.
 - **Her voice arrives untouched.** It plays through its own 24 kHz output, the rate it is made at, so the browser doesn't stretch and dull it.
+- **A real phone number.** The same receptionist can answer an Indian phone number through Vobiz. The number's answer URL points at `/api/phone`, and calls run up to five minutes.
 - **Typing works too,** during a call or without one.
 - **Six more languages for calls:** Kannada, Tamil, Telugu, Marathi, Bengali and Gujarati. Malayalam and Punjabi use tap-to-talk with the browser's voice.
 
@@ -38,6 +39,7 @@ All three models run through Deepgram, so one key covers them. The key stays on 
 |---|---|
 | Interface, microphone capture, audio playback | `index.html` |
 | Live call relay | `api/call.mjs`, `api/_call.mjs` |
+| Phone number line | `api/phone.mjs` |
 | Who Sini is, what she knows, how she talks | `api/_receptionist.mjs` |
 | Voices | `api/_voices.js` |
 | Language check, and numbers spelled out for speech | `api/_words.js` |
@@ -62,7 +64,7 @@ npm install
 npx vercel dev
 ```
 
-Set `DEEPGRAM_API_KEY` in the environment. The page needs microphone permission for calls.
+Set `DEEPGRAM_API_KEY` in the environment. The page needs microphone permission for calls. `PHONE_HOTEL` sets the hotel name used on the phone line.
 
 ## Current limits
 

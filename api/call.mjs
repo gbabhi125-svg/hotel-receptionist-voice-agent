@@ -6,11 +6,7 @@ import http from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
 import { callSettings } from './_call.mjs';
 import { speakProvider, isBilingual } from './_voices.js';
-import { hasHindi } from './_words.js';
-
-// The guest is done: a goodbye or thanks anywhere, or just "no" to "anything else?".
-const DONE = /\b(bye|goodbye|good ?night|thanks|thank you|that'?s (all|it)|nothing else|hang up|dhanyavaad|shukriya|alvida)\b|बाय|धन्यवाद|शुक्रिया|अलविदा|थैंक|बस इतना/i;
-const NO = /^(no|nope|nahi|nahin|नहीं|जी नहीं|नहीं जी|बस)[\s.,!।]*$/i;
+import { hasHindi, saidBye } from './_words.js';
 
 export const maxDuration = 300;
 const LIMIT_MS = 285000;          // the page reconnects with the history if a call runs longer
@@ -70,7 +66,7 @@ wss.on('connection', (guest, req) => {
       else if (m.type === 'FunctionCallRequest'){
         for (const f of m.functions || []){
           if (f.name !== 'end_call') continue;
-          if (DONE.test(lastHeard) || NO.test(lastHeard.trim())) say({ type: 'HangUp' });
+          if (saidBye(lastHeard)) say({ type: 'HangUp' });
           else agent.send(JSON.stringify({ type: 'FunctionCallResponse', id: f.id, name: f.name, content: "Not hung up. The guest hasn't said goodbye yet, so ask if they need anything else." }));
         }
       }
