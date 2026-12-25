@@ -36,11 +36,11 @@ const wss = new WebSocketServer({
 });
 
 wss.on('connection', (phone) => {
-  let agent = null, id = '', lastHeard = '', leaving = false, early = [], turns = 0;
+  let agent = null, id = '', lastHeard = '', lastSaid = '', leaving = false, busyAt = Date.now(), early = [], turns = 0;
   const began = Date.now();
   const tell = (m) => { if (phone.readyState === 1 && id) phone.send(JSON.stringify({ streamId: id, ...m })); };
   const close = () => {
-    clearTimeout(limit); clearTimeout(warn); clearTimeout(bye);
+    clearInterval(idle); clearTimeout(limit); clearTimeout(warn); clearTimeout(bye);
     if (agent && agent.readyState < 2) agent.close();
     if (phone.readyState < 2) phone.close(1000);
   };
@@ -52,6 +52,8 @@ wss.on('connection', (phone) => {
   const stay = () => { leaving = false; clearTimeout(bye); };
   const warn = setTimeout(() => { if (agent && agent.readyState === 1) agent.send(JSON.stringify({ type: 'InjectAgentMessage', message: 'Sorry, this demo line has a five minute limit, so the call will end now. Please ring again if you need anything else.' })); }, LIMIT_MS - 18000);
   const limit = setTimeout(close, LIMIT_MS);
+  // Someone put the phone down without hanging up: don't keep an empty line open.
+  const idle = setInterval(() => { if (Date.now() - busyAt > 60000) close(); }, 5000);
 
   phone.on('message', (data) => {
     let m;
@@ -73,6 +75,7 @@ wss.on('connection', (phone) => {
     agent = new WebSocket('wss://agent.deepgram.com/v1/agent/converse', { headers: { Authorization: `Token ${process.env.DEEPGRAM_API_KEY}` } });
     agent.on('message', (data, binary) => {
       if (binary){
+        busyAt = Date.now() + data.length / 8;
         for (let i = 0; i < data.length; i += 480) tell({ event: 'playAudio', media: { contentType: 'audio/x-mulaw', sampleRate: 8000, payload: data.subarray(i, i + 480).toString('base64') } });
         return;
       }
@@ -81,8 +84,13 @@ wss.on('connection', (phone) => {
       if (m.type === 'Welcome') agent.send(JSON.stringify(settings));
       else if (m.type === 'SettingsApplied'){ agent.ready = true; early.forEach(s => agent.send(s, { binary: true })); early = []; }
       else if (m.type === 'UserStartedSpeaking'){ stay(); tell({ event: 'clearAudio' }); }
-      else if (m.type === 'AgentAudioDone' && leaving) finish();
-      else if (m.type === 'ConversationText' && m.role === 'user' && m.content){ lastHeard = m.content; turns++; }
+      else if (m.type === 'AgentAudioDone'){
+        // Both have said goodbye, even if she forgot to hang up.
+        if (saidBye(lastHeard) && /\b(bye|goodbye|good ?night|have a (great|good|nice|lovely|wonderful)|alvida|shubh)\b/i.test(lastSaid)) leaving = true;
+        if (leaving) finish();
+      }
+      else if (m.type === 'ConversationText' && m.role === 'user' && m.content){ lastHeard = m.content; lastSaid = ''; busyAt = Date.now(); turns++; }
+      else if (m.type === 'ConversationText' && m.role === 'assistant') lastSaid += ' ' + m.content;
       else if (m.type === 'FunctionCallRequest'){
         for (const f of m.functions || []){
           if (f.name !== 'end_call') continue;
