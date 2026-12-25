@@ -1,6 +1,6 @@
 # Sini, Hotel Receptionist Voice Agent
 
-Sini is a voice receptionist for Indian hotels and resorts. Tap once to call the front desk, then just talk. She answers in English, switches to Hindi when the guest speaks Hindi, takes bookings, handles room problems, and stops talking when you cut in.
+Sini is a voice receptionist for Indian hotels and resorts. Tap once on the website, or ring a real phone number, then just talk. She answers in English, switches to Hindi when the guest speaks Hindi, takes bookings, handles room problems, and stops talking when you cut in.
 
 **[Live demo](https://hotel-receptionist-voice-agent.vercel.app)**
 
@@ -14,7 +14,7 @@ Sini is a voice receptionist for Indian hotels and resorts. Tap once to call the
 - **Front desk rules.** She politely refuses to cut the rate, reads a booking back before confirming it, and says she'll check when she doesn't know something.
 - **Knows the time.** What's open right now is worked out in code and handed to her, because a language model can't tell the time.
 - **Her voice arrives untouched.** It plays through its own 24 kHz output, the rate it is made at, so the browser doesn't stretch and dull it.
-- **A real phone number.** The same receptionist can answer an Indian phone number, through Exotel (a Voicebot applet pointing at `wss://<site>/api/exotel`) or Vobiz (the number's answer URL pointing at `https://<site>/api/phone`). Calls run up to five minutes.
+- **A real phone number.** The same receptionist can answer an Indian phone number, through Exotel (a Voicebot applet pointing at `wss://<site>/api/exotel`) or Vobiz (the number's answer URL pointing at `https://<site>/api/phone`). Calls run up to five minutes. First live calls through Exotel were on 25 December 2026.
 - **Typing works too,** during a call or without one.
 - **Six more languages for calls:** Kannada, Tamil, Telugu, Marathi, Bengali and Gujarati. Malayalam and Punjabi use tap-to-talk with the browser's voice.
 
@@ -23,6 +23,7 @@ Sini is a voice receptionist for Indian hotels and resorts. Tap once to call the
 ```mermaid
 flowchart LR
   A[Guest's browser<br/>mic and speaker] <-->|one WebSocket| B[Relay on Vercel<br/>holds the API key]
+  P[Guest's phone] <-->|Exotel or Vobiz| B
   B <--> C[Deepgram Voice Agent]
   C --- D[Listens<br/>Deepgram Nova-3, Hindi and English]
   C --- E[Thinks<br/>Gemini 3.5 Flash-Lite]
@@ -64,11 +65,19 @@ npm install
 npx vercel dev
 ```
 
-Set `DEEPGRAM_API_KEY` in the environment. The page needs microphone permission for calls. `PHONE_HOTEL` sets the hotel name used on the phone line.
+Set `DEEPGRAM_API_KEY` in the environment. The page needs microphone permission for calls. 
+### Putting her on a phone number
+
+1. In Exotel's App Bazaar, create a flow with **Voicebot**, then **Hangup** after it.
+2. Set the Voicebot URL to `wss://<site>/api/exotel`.
+3. Under ExoPhones, assign that flow to your number.
+
+`PHONE_HOTEL` sets the hotel name she answers with.
 
 ## Current limits
 
 - Rooms, prices and bookings are sample data. Nothing is sent to a real booking system.
+- The phone line isn't always on. It is a trial number, so the website is the way to try her.
 - Names and numbers can be misheard, which is why bookings are read back first.
 - Typed and quick questions outside a call can take 1 to 2.5 seconds to start speaking.
 
