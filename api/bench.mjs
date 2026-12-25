@@ -15,7 +15,11 @@ export async function GET(req){
   const clips = await Promise.all(lines.map(l => make(v, Array.isArray(l) ? l[1] : l, enc)));
   if (!line.listening) await new Promise(r => line.listen(port, '127.0.0.1', r));
   let ws;
-  if (EX){ log.push(await (await fetch('http://127.0.0.1:' + port + '/api/exotel')).text()); ws = new WebSocket('ws://127.0.0.1:' + port + '/api/exotel'); }
+  if (u.get('live')){ const t = Date.now(), site = 'hotel-receptionist-voice-agent.vercel.app';
+    if (EX){ log.push(await (await fetch('https://' + site + '/api/exotel')).text()); ws = new WebSocket('wss://' + site + '/api/exotel?sample-rate=8000'); }
+    else { const xml = await (await fetch('https://' + site + '/api/phone', { method: 'POST' })).text(); log.push(xml.replace(/pass=[^<]*/, 'pass=...')); ws = new WebSocket(xml.match(/>(wss:[^<]*)</)[1]); }
+    ws.on('open', () => log.push('LIVE site answered in ' + (Date.now() - t) + ' ms')); ws.on('unexpected-response', (q, r) => log.push('LIVE site refused ' + r.statusCode)); }
+  else if (EX){ log.push(await (await fetch('http://127.0.0.1:' + port + '/api/exotel')).text()); ws = new WebSocket('ws://127.0.0.1:' + port + '/api/exotel'); }
   else { const xml = await (await fetch('http://127.0.0.1:' + port + '/api/phone', { method: 'POST' })).text(); const bad = await new Promise(r => { const w = new WebSocket('ws://127.0.0.1:' + port + '/api/phone?pass=1.x'); w.on('open', () => r('LET IN')); w.on('error', e => r('refused')); }); log.push('stranger without a pass ' + bad); ws = new WebSocket('ws://127.0.0.1:' + port + '/api/phone?' + xml.match(/\?(pass=[^<]*)</)[1]); }
   const t0 = Date.now(), at = () => ((Date.now() - t0) / 1000).toFixed(1); let over = 0, queueEnd = 0, said = [], turn = 0, sending = null, pos = 0, spokeEnd = 0, waitFirst = false, big = 0, cutAt = 0, closed = false;
   await new Promise((done) => {
