@@ -15,7 +15,7 @@ import { toPhone, unpack, pack } from './_sound.js';
 
 const URL_ = process.env.GEMINI_URL || 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
 export const hasLive = () => Boolean(process.env.GEMINI_API_KEY);
-export const LIVE_VOICE = process.env.LIVE_VOICE || 'en-in-commercial-5';
+export const LIVE_VOICE = process.env.LIVE_VOICE || 'hi-in-tutor-7';
 
 const MOVE_AFTER = 400;       // sound tokens held by the connection, about 14 seconds of talk
 const REPLAY_MS = 1000;       // sound heard again by the new connection, so no first word is lost
@@ -75,7 +75,7 @@ export class LiveAgent extends EventEmitter {
       generationConfig: { responseModalities: ['AUDIO'], thinkingConfig: { thinkingLevel: 'MINIMAL' }, speechConfig: { languageCode: this.#language === 'Hindi' ? 'hi-IN' : 'en-IN', voiceConfig: { prebuiltVoiceConfig: { voiceName: s.live.voice || LIVE_VOICE } } } },
       systemInstruction: { parts: [{ text: (s.live.prompts ? s.live.prompts[this.#language] : s.live.prompt) + soFar(this.#calls) }] },
       tools: [{ functionDeclarations: [{ name: 'end_call', behavior: 'BLOCKING', description: 'Hang up the phone. Only when the guest has just said bye or thank you and has nothing more to ask, after you have said goodbye.' }] }],
-      realtimeInputConfig: { automaticActivityDetection: { prefixPaddingMs: 40, silenceDurationMs: 500 }, activityHandling: 'START_OF_ACTIVITY_INTERRUPTS' },
+      realtimeInputConfig: { automaticActivityDetection: { startOfSpeechSensitivity: 'START_SENSITIVITY_LOW', endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH', prefixPaddingMs: 60, silenceDurationMs: 500 }, activityHandling: 'START_OF_ACTIVITY_INTERRUPTS' },
       inputAudioTranscription: {}, outputAudioTranscription: {}
     } }, ws));
     ws.on('message', (data) => {
@@ -147,6 +147,7 @@ export class LiveAgent extends EventEmitter {
         if (sound.length) this.emit('message', sound, true);
       }
       if (c.turnComplete){
+        if (!this.hello) this.hello = this.#line.trim();
         this.#passOn(); this.#sentences(true); this.#keep(false);
         done = this.#talking && !this.#cut; this.#cut = false;
         if (this.#talking){ this.#talking = false; this.#tell({ type: 'AgentAudioDone' }); }
@@ -166,7 +167,7 @@ export class LiveAgent extends EventEmitter {
     const last = this.timeline[this.timeline.length - 1];
     if (last && last.k === k) last.n++; else if (this.timeline.length < 500) this.timeline.push({ k, t: Date.now() - this.#began, n: 1 });
   }
-  report(){ return `Gemini $${this.cost.toFixed(4)} ${JSON.stringify({ ...this.usage, moves: this.moves })} ${this.timeline.map(x => x.k + (x.n > 1 ? '*' + x.n : '') + '@' + (x.t / 1000).toFixed(1)).join(' ')}`; }
+  report(){ return `Gemini $${this.cost.toFixed(4)} ${JSON.stringify({ ...this.usage, moves: this.moves })} "${this.hello || ''}" ${this.timeline.map(x => x.k + (x.n > 1 ? '*' + x.n : '') + '@' + (x.t / 1000).toFixed(1)).join(' ')}`; }
 
   #count(u){
     const by = (list, kind) => (list || []).filter(x => (x.modality || '').toUpperCase() === kind).reduce((a, x) => a + (x.tokenCount || 0), 0);
