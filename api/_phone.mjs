@@ -13,11 +13,11 @@ const daypart = () => { const h = Number(new Intl.DateTimeFormat('en-GB', { hour
 export function phoneCall(phone, way, live = false){
   live = live && canLive('en-IN') && live;
   let agent = null, id = '', lastHeard = '', lastSaid = '', leaving = false, busyAt = Date.now(), early = [], turns = 0;
-  let rest = Buffer.alloc(0), queue = [], playedTo = 0, pump = null;
+  let rest = Buffer.alloc(0), queue = [], playedTo = 0, pump = null, tail = null;
   const began = Date.now(), language = followLanguage({ hotel: HOTEL, type: 'hotel', lang: 'en-IN' });
   const tell = (m) => { if (phone.readyState === 1 && id) phone.send(JSON.stringify(m)); };
   const close = () => {
-    clearInterval(idle); clearTimeout(limit); clearTimeout(warn); clearTimeout(bye); clearTimeout(pump);
+    clearInterval(idle); clearTimeout(limit); clearTimeout(warn); clearTimeout(bye); clearTimeout(pump); clearTimeout(tail);
     if (agent && agent.readyState < 2) agent.close();
     if (phone.readyState < 2) phone.close(1000);
   };
@@ -38,12 +38,16 @@ export function phoneCall(phone, way, live = false){
     rest = rest.length ? Buffer.concat([rest, sound]) : sound;
     while (rest.length >= way.chunk){ queue.push(rest.subarray(0, way.chunk)); rest = rest.subarray(way.chunk); }
     send();
+    if (live){ clearTimeout(tail); if (rest.length >= 320) tail = setTimeout(trickle, Math.max(0, playedTo - Date.now() - 80)); }
   };
+  // Gemini speaks at talking speed, so there may be less than a full piece left when the line is about
+  // to run dry. Pass on what there is, so the end of a sentence never hangs.
+  const trickle = () => { const n = rest.length - rest.length % 320; if (!n || queue.length) return; queue.push(rest.subarray(0, n)); rest = rest.subarray(n); send(); };
   const flush = () => {
     if (rest.length) queue.push(way.padTail ? Buffer.concat([rest, Buffer.alloc(way.chunk - rest.length)]) : rest);
     rest = Buffer.alloc(0); send();
   };
-  const hush = () => { queue = []; rest = Buffer.alloc(0); playedTo = Date.now(); tell(way.clear(id)); };
+  const hush = () => { clearTimeout(tail); queue = []; rest = Buffer.alloc(0); playedTo = Date.now(); tell(way.clear(id)); };
 
   // Hang up once the goodbye has been heard: the phone company reports back when playback reaches
   // the mark. If the guest speaks again first, the call carries on.
@@ -68,7 +72,7 @@ export function phoneCall(phone, way, live = false){
     else if (m.event === 'stop') close();
     else if (leaving && way.marked(m) === 'bye') close();
   });
-  phone.on('close', () => { console.log(way.name, 'phone call ended after', Math.round((Date.now() - began) / 1000), 's, guest turns', turns, agent && agent.usage ? `| Gemini $${agent.cost.toFixed(4)} ${JSON.stringify(agent.usage)}` : ''); close(); });
+  phone.on('close', () => { console.log(way.name, 'phone call ended after', Math.round((Date.now() - began) / 1000), 's, guest turns', turns, agent && agent.usage ? `| Gemini $${agent.cost.toFixed(4)} ${JSON.stringify(agent.usage)} ${agent.timeline.map(x => x.k + (x.n > 1 ? '*' + x.n : '') + '@' + (x.t / 1000).toFixed(1)).join(' ')}` : ''); close(); });
   phone.on('error', close);
 
   function connect(){
