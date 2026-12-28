@@ -6,7 +6,7 @@
 //
 // Google charges for the whole call again with every reply, and past speech costs 20 times more kept
 // as sound than as text. So every few replies, in a quiet moment, she moves to a fresh connection
-// that has the call so far in writing. The guest hears nothing of it.
+// that has the call so far in writing (set GEMINI_PAID to turn this on). The guest hears nothing of it.
 
 import { EventEmitter } from 'node:events';
 import { WebSocket } from 'ws';
@@ -17,7 +17,9 @@ const URL_ = process.env.GEMINI_URL || 'wss://generativelanguage.googleapis.com/
 export const hasLive = () => Boolean(process.env.GEMINI_API_KEY);
 export const LIVE_VOICE = process.env.LIVE_VOICE || 'hi-in-tutor-7';
 
-const MOVE_AFTER = 400;       // sound tokens held by the connection, about 14 seconds of talk
+// Sound tokens held before moving, 400 being about 14 seconds of talk. The free plan costs nothing but
+// allows few connections a minute, so there she moves only when the guest changes language.
+const MOVE_AFTER = process.env.GEMINI_PAID ? 400 : Infinity;
 const REPLAY_MS = 1000;       // sound heard again by the new connection, so no first word is lost
 
 // Dollars per million tokens. "Again" is Google's price for what it recognises from the last reply.
