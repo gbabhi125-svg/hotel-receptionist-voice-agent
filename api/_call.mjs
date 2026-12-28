@@ -1,4 +1,6 @@
-import { LANGS, systemPrompt, cleanHotel } from './_receptionist.mjs';
+import { WebSocket } from 'ws';
+import { LANGS, systemPrompt, voicePrompt, cleanHotel } from './_receptionist.mjs';
+import { LiveAgent, hasLive } from './_live.mjs';
 import { speakProvider, isBilingual } from './_voices.js';
 import { hasRoopa, speakToken } from './_roopa.js';
 import { callLanguage } from './_words.js';
@@ -39,10 +41,11 @@ export function followLanguage({ hotel, type, lang, messages }){
 }
 
 // Everything the voice service needs to run the call: ears, brain, voice.
-export function callSettings({ hotel, type, lang, voice, accent, greeting, messages, site }){
+export function callSettings({ hotel, type, lang, voice, accent, greeting, messages, site, live }){
   lang = LANGS[lang] ? lang : 'en-IN';
   type = type === 'resort' ? 'resort' : 'hotel';
   return {
+    ...(live ? { live: { prompt: voicePrompt(cleanHotel(hotel), type, messages), voice: live === true ? '' : live } } : {}),
     type: 'Settings',
     audio: { input: { encoding: 'linear16', sample_rate: 16000 }, output: { encoding: 'linear16', sample_rate: 24000, container: 'none' } },
     agent: {
@@ -60,3 +63,9 @@ export function callSettings({ hotel, type, lang, voice, accent, greeting, messa
     }
   };
 }
+
+// Which engine runs the call. Gemini Live needs its key and speaks English and Hindi; everything else
+// stays on Deepgram.
+export const canLive = (lang) => hasLive() && isBilingual(lang);
+export const openAgent = (live) => live ? new LiveAgent()
+  : new WebSocket('wss://agent.deepgram.com/v1/agent/converse', { headers: { Authorization: `Token ${process.env.DEEPGRAM_API_KEY}` } });

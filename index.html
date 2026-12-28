@@ -243,6 +243,7 @@
   const AGENT_NAME = "Sini";
   let HOTEL = hotelNameInput.value.trim() || "our hotel";
   let TYPE = propertyType.value; // 'hotel' or 'resort'
+  const LIVE = new URLSearchParams(location.search).get('live') || '';   // ?live=1 tries the new voice engine
   let LANG = langSelect.value;   // BCP-47 code, e.g. 'hi-IN'
 
   function daypart(){
@@ -1779,7 +1780,7 @@
       let renewed = false;
       const slow = setTimeout(() => { if (live() && !me.ready) me.end('slow connect', "Couldn't connect. Check your internet and tap again."); }, 12000);
       ws.onopen = () => ws.send(JSON.stringify({
-        type: 'Start', hotel: HOTEL, property: TYPE, lang: LANG, voice: avaVoice.value, messages: (unanswered ? history.slice(0, -1) : history).slice(-30),
+        type: 'Start', live: LIVE, hotel: HOTEL, property: TYPE, lang: LANG, voice: avaVoice.value, messages: (unanswered ? history.slice(0, -1) : history).slice(-30),
         greeting: again ? '' : fresh ? t('callGreet', { hotel: HOTEL, daypart: daypart() }) : t('callBack')
       }));
       ws.onmessage = ({ data }) => {

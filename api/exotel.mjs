@@ -7,7 +7,7 @@ import { phoneCall } from './_phone.mjs';
 
 export const maxDuration = 300;
 
-const EXOTEL = {
+export const EXOTEL = {
   name: 'Exotel', encoding: 'linear16', perMs: 16, chunk: 3200, padTail: true,
   id: (m) => m.stream_sid || m.start && m.start.stream_sid || '',
   play: (id, sound) => ({ event: 'media', stream_sid: id, media: { payload: sound.toString('base64') } }),

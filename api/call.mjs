@@ -3,8 +3,8 @@
 // so the API key stays on the server.
 
 import http from 'node:http';
-import { WebSocketServer, WebSocket } from 'ws';
-import { callSettings, followLanguage, NOT_YET } from './_call.mjs';
+import { WebSocketServer } from 'ws';
+import { callSettings, followLanguage, openAgent, canLive, NOT_YET } from './_call.mjs';
 import { speakProvider, isBilingual } from './_voices.js';
 import { hasHindi, saidBye, bothSaidBye } from './_words.js';
 
@@ -44,7 +44,7 @@ wss.on('connection', (guest, req) => {
       agent.send(JSON.stringify({ type: 'InjectUserMessage', content: m.text.slice(0, 600) }));
     }
   });
-  guest.on('close', () => { console.log('Call ended after', Math.round((Date.now() - began) / 1000), 's'); close('guest left'); });
+  guest.on('close', () => { console.log('Call ended after', Math.round((Date.now() - began) / 1000), 's', agent && agent.usage ? `| Gemini $${agent.cost.toFixed(4)} ${JSON.stringify(agent.usage)}` : ''); close('guest left'); });
   guest.on('error', () => close('guest error'));
 
   function connect(start){
@@ -52,10 +52,12 @@ wss.on('connection', (guest, req) => {
     const messages = (Array.isArray(start.messages) ? start.messages : [])
       .filter(h => h && (h.role === 'user' || h.role === 'assistant') && typeof h.content === 'string' && h.content.trim())
       .slice(-30).map(h => ({ role: h.role, content: h.content.slice(0, 600) }));
-    const settings = callSettings({ hotel: start.hotel, type: start.property, lang: start.lang, voice: start.voice, accent: start.accent, greeting: String(start.greeting || '').slice(0, 300) || undefined, messages, site });
+    // "1" means the usual new voice; anything else is a voice to try.
+    const asked = String(start.live || '').replace(/[^\w-]/g, '').slice(0, 80), live = asked && canLive(start.lang) ? asked === '1' || asked : false;
+    const settings = callSettings({ live, hotel: start.hotel, type: start.property, lang: start.lang, voice: start.voice, accent: start.accent, greeting: String(start.greeting || '').slice(0, 300) || undefined, messages, site });
     hindi = start.lang === 'hi-IN';
     language = followLanguage({ hotel: start.hotel, type: start.property, lang: start.lang, messages });
-    agent = new WebSocket('wss://agent.deepgram.com/v1/agent/converse', { headers: { Authorization: `Token ${process.env.DEEPGRAM_API_KEY}` } });
+    agent = openAgent(live);
     agent.on('message', (data, binary) => {
       if (guest.readyState !== 1) return;
       if (binary){ guest.send(data, { binary: true }); return; }

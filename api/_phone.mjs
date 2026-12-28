@@ -1,8 +1,7 @@
 // A phone call with Sini, whichever phone company carries it. Each company wraps the sound in its
 // own messages ("way" describes those); the conversation is the same one the website uses.
 
-import { WebSocket } from 'ws';
-import { callSettings, followLanguage, NOT_YET } from './_call.mjs';
+import { callSettings, followLanguage, openAgent, canLive, NOT_YET } from './_call.mjs';
 import { saidBye, bothSaidBye } from './_words.js';
 
 const LIMIT_MS = 280000;          // Vercel closes a connection at five minutes
@@ -11,7 +10,8 @@ const VOICE = 'meera', HOTEL = process.env.PHONE_HOTEL || 'Grand Horizon Hotel';
 
 const daypart = () => { const h = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Kolkata' }).format(new Date())); return h < 12 ? 'good morning' : h < 17 ? 'good afternoon' : 'good evening'; };
 
-export function phoneCall(phone, way){
+export function phoneCall(phone, way, live = false){
+  live = live && canLive('en-IN') && live;
   let agent = null, id = '', lastHeard = '', lastSaid = '', leaving = false, busyAt = Date.now(), early = [], turns = 0;
   let rest = Buffer.alloc(0), queue = [], playedTo = 0, pump = null;
   const began = Date.now(), language = followLanguage({ hotel: HOTEL, type: 'hotel', lang: 'en-IN' });
@@ -68,13 +68,13 @@ export function phoneCall(phone, way){
     else if (m.event === 'stop') close();
     else if (leaving && way.marked(m) === 'bye') close();
   });
-  phone.on('close', () => { console.log(way.name, 'phone call ended after', Math.round((Date.now() - began) / 1000), 's, guest turns', turns); close(); });
+  phone.on('close', () => { console.log(way.name, 'phone call ended after', Math.round((Date.now() - began) / 1000), 's, guest turns', turns, agent && agent.usage ? `| Gemini $${agent.cost.toFixed(4)} ${JSON.stringify(agent.usage)}` : ''); close(); });
   phone.on('error', close);
 
   function connect(){
-    const settings = callSettings({ hotel: HOTEL, type: 'hotel', lang: 'en-IN', voice: VOICE, greeting: `Hi, ${daypart()}! ${HOTEL}, this is Sini. How can I help you?` });
+    const settings = callSettings({ hotel: HOTEL, type: 'hotel', lang: 'en-IN', voice: VOICE, live, greeting: `Hi, ${daypart()}! ${HOTEL}, this is Sini. How can I help you?` });
     settings.audio = { input: { encoding: way.encoding, sample_rate: 8000 }, output: { encoding: way.encoding, sample_rate: 8000, container: 'none' } };
-    agent = new WebSocket('wss://agent.deepgram.com/v1/agent/converse', { headers: { Authorization: `Token ${process.env.DEEPGRAM_API_KEY}` } });
+    agent = openAgent(live);
     agent.on('message', (data, binary) => {
       if (binary){ busyAt = Math.max(busyAt, Date.now()) + data.length / way.perMs; play(data); return; }
       let m;
