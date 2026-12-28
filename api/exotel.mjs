@@ -18,6 +18,6 @@ export const EXOTEL = {
 
 const server = http.createServer((req, res) => { res.setHeader('Content-Type', 'text/plain'); res.end('Sini is ready. Put this address in an Exotel Voicebot applet, starting with wss:// instead of https://'); });
 
-new WebSocketServer({ server, maxPayload: 128 * 1024 }).on('connection', (phone) => phoneCall(phone, EXOTEL));
+new WebSocketServer({ server, maxPayload: 128 * 1024 }).on('connection', (phone) => phoneCall(phone, EXOTEL, true));
 
 export default server;

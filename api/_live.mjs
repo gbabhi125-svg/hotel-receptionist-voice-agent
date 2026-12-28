@@ -14,7 +14,7 @@ import { soFar } from './_receptionist.mjs';
 import { toPhone, unpack, pack } from './_sound.js';
 
 const URL_ = process.env.GEMINI_URL || 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent';
-export const hasLive = () => Boolean(process.env.GEMINI_API_KEY);
+export const hasLive = () => Boolean(process.env.GEMINI_API_KEY) && !process.env.LIVE_OFF;   // LIVE_OFF puts every call back on the other engine
 export const LIVE_VOICE = process.env.LIVE_VOICE || 'hi-in-tutor-7';
 
 // Sound tokens held before moving, 400 being about 14 seconds of talk. The free plan costs nothing but
@@ -28,7 +28,7 @@ const PRICE = { hearing: 3, speaking: 12, reading: 0.75, writing: 4.5, hearingAg
 export class LiveAgent extends EventEmitter {
   readyState = 0;
   #ws = null; #next = null; #settings = null; #calls = []; #recent = []; #closing = false; #stuck = false; #rescues = 0;
-  #heard = ''; #said = ''; #line = ''; #talking = false; #guest = false; #cut = false; #tool = false; #held = 0; #language = 'open'; #using = 'open';
+  #heard = ''; #said = ''; #line = ''; #talking = false; #guest = false; #cut = false; #tool = false; #hushed = false; #held = 0; #language = 'open'; #using = 'open';
   #toLine = (b) => b; #fromLine = (b) => b; #rate = 16000; #began = Date.now();
   timeline = []; cost = 0; moves = 0; usage = { turns: 0, input: 0, again: 0, output: 0, thinking: 0 };
 
@@ -51,7 +51,11 @@ export class LiveAgent extends EventEmitter {
     }
     const m = JSON.parse(data);
     if (m.type === 'Settings') this.#start(m);
-    else if (m.type === 'InjectUserMessage'){ this.#heard = m.content; this.#ask(m.content); }
+    else if (m.type === 'InjectUserMessage'){
+      // Typed or tapped during the call. If she is talking, the rest of that is not wanted any more.
+      if (this.#talking){ this.#cutIn(); this.#hushed = true; }
+      this.#heard = m.content; this.#passOn(); this.#ask(m.content);
+    }
     else if (m.type === 'InjectAgentMessage') this.#ask(`(Tell the guest this now, in the language of the call: "${m.message}")`);
     else if (m.type === 'FunctionCallResponse'){ this.#tool = false; this.#put({ toolResponse: { functionResponses: [{ id: m.id, name: m.name, response: { result: m.content } }] } }); }
     else if (m.type === 'UpdateThink') this.#language = m.language;   // taken up at the next quiet moment
@@ -108,7 +112,7 @@ export class LiveAgent extends EventEmitter {
       if (!this.#next || this.#next.ws !== ws) return;
       const old = this.#ws;
       this.#ws = ws; this.#next = null; this.#held = 0; this.#using = language; this.moves++;
-      this.#heard = ''; this.#said = ''; this.#line = ''; this.#guest = false; this.#tool = false;
+      this.#heard = ''; this.#said = ''; this.#line = ''; this.#guest = false; this.#tool = false; this.#hushed = false;
       for (const [t, b] of this.#recent) if (t >= from - REPLAY_MS) this.#sound(b, ws);
       this.#note('moved-' + language);
       if (old && old.readyState < 2) old.close(1000);
@@ -128,8 +132,11 @@ export class LiveAgent extends EventEmitter {
   }
 
   #got(m){
-    const c = m.serverContent;
-    let done = false;
+    let c = m.serverContent, done = false;
+    if (c && this.#hushed){
+      if (c.interrupted || c.turnComplete) this.#hushed = false;
+      this.#note('hushed'); c = null;
+    }
     if (c){
       this.#note(c.interrupted ? 'CUT' : c.inputTranscription ? 'heard' : c.modelTurn ? 'voice' : c.outputTranscription ? 'text' : c.generationComplete ? 'made' : c.turnComplete ? 'done' : Object.keys(c)[0]);
       if (c.interrupted || c.inputTranscription || c.modelTurn) this.#stay();

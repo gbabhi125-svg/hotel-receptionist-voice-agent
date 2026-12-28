@@ -210,7 +210,7 @@ OUTPUT: Every time, reply only by calling the reply_to_guest function once, with
 const n = (x) => x.toLocaleString('en-IN');
 const HINDI_VOICE = `Your Hindi is everyday front-desk Hindi with the usual English words left in (room, booking, breakfast, check-in, rate, tax), never bookish: "shukriya", not "dhanyavaad"; "mil jayega", not "uplabdh hai". Always "aap", and "karti hoon".`;
 const VOICE_LANGUAGE = {
-  open: `Answer in the language of the guest's sentence, English or Hindi. If it's only a hello, English. ${HINDI_VOICE}`,
+  open: `Answer in the language of the guest's sentence, English or Hindi. If it's only a hello, English. Then stay in that language for the whole call: short answers or English words in a Hindi call ("two nights", "Deluxe", "yes, book it", a name, a number) still get Hindi ("Theek hai, do raat. Aapka naam bataiye?"). Change only when they say a whole new sentence in the other language, or ask you to. ${HINDI_VOICE}`,
   English: `THIS CALL IS IN ENGLISH. Everything you say is Indian English, no Hindi words, even after "achha", "haan" or "theek hai" from them. Only if they say a whole sentence in Hindi, or ask for Hindi, answer in Hindi. ${HINDI_VOICE}`,
   Hindi: `THIS CALL IS IN HINDI. Everything you say is in Hindi: questions, prices, reading the booking back, goodbye. ${HINDI_VOICE} Guests often give short answers in English words; you still answer in Hindi:
   "Two nights, two people." - "Theek hai, do raat, do log. Aapka naam bataiye?"
