@@ -47,25 +47,26 @@ wss.on('connection', (guest, req) => {
   guest.on('close', () => { console.log('Call ended after', Math.round((Date.now() - began) / 1000), 's', agent && agent.report ? '| ' + agent.report() : ''); close('guest left'); });
   guest.on('error', () => close('guest error'));
 
-  function connect(start){
+  function connect(start, usual = false){
     if (!speakProvider(start.lang, start.voice)){ say({ type: 'Failed', reason: 'language' }); close('language'); return; }
     const messages = (Array.isArray(start.messages) ? start.messages : [])
       .filter(h => h && (h.role === 'user' || h.role === 'assistant') && typeof h.content === 'string' && h.content.trim())
       .slice(-30).map(h => ({ role: h.role, content: h.content.slice(0, 600) }));
     // "1" means the usual new voice; anything else is a voice to try.
-    const asked = String(start.live || '').replace(/[^\w-]/g, '').slice(0, 80), live = asked && canLive(start.lang) ? asked === '1' || asked : false;
+    const asked = String(start.live || '').replace(/[^\w-]/g, '').slice(0, 80), live = !usual && asked && canLive(start.lang) ? asked === '1' || asked : false;
     const settings = callSettings({ live, hotel: start.hotel, type: start.property, lang: start.lang, voice: start.voice, accent: start.accent, greeting: String(start.greeting || '').slice(0, 300) || undefined, messages, site });
     hindi = start.lang === 'hi-IN';
     language = followLanguage({ hotel: start.hotel, type: start.property, lang: start.lang, messages });
     agent = openAgent(live);
+    let spoke = false;
     agent.on('message', (data, binary) => {
       if (guest.readyState !== 1) return;
-      if (binary){ guest.send(data, { binary: true }); return; }
+      if (binary){ spoke = true; guest.send(data, { binary: true }); return; }
       const text = data.toString();
       let m;
       try { m = JSON.parse(text); } catch (e) { return; }
       if (m.type === 'Welcome') agent.send(JSON.stringify(settings));
-      else if (m.type === 'SettingsApplied'){ ready = true; say({ type: 'Ready' }); }
+      else if (m.type === 'SettingsApplied'){ if (!ready) say({ type: 'Ready' }); ready = true; }
       else if (m.type === 'FunctionCallRequest'){
         for (const f of m.functions || []){
           if (f.name !== 'end_call') continue;
@@ -89,7 +90,11 @@ wss.on('connection', (guest, req) => {
       }
       if (['ConversationText', 'UserStartedSpeaking', 'AgentThinking', 'AgentAudioDone', 'InjectionRefused'].includes(m.type)) guest.send(text);
     });
-    agent.on('close', () => close('agent closed'));
+    agent.on('close', () => {
+      // Google wouldn't take the call (its daily limit, say): the other engine answers instead.
+      if (live && !spoke && guest.readyState === 1){ console.error('New engine unavailable, using the other one'); connect(start, true); return; }
+      close('agent closed');
+    });
     agent.on('error', (e) => { console.error('Call connection failed', e.message); say({ type: 'Failed', reason: 'connect' }); close('agent error'); });
   }
 });

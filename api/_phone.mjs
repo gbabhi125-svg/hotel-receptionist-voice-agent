@@ -12,7 +12,7 @@ const daypart = () => { const h = Number(new Intl.DateTimeFormat('en-GB', { hour
 
 export function phoneCall(phone, way, live = false){
   live = live && canLive('en-IN') && live;
-  let agent = null, id = '', lastHeard = '', lastSaid = '', leaving = false, busyAt = Date.now(), early = [], turns = 0;
+  let agent = null, id = '', lastHeard = '', lastSaid = '', leaving = false, spoke = false, busyAt = Date.now(), early = [], turns = 0;
   let rest = Buffer.alloc(0), queue = [], playedTo = 0, pump = null, tail = null;
   const began = Date.now(), language = followLanguage({ hotel: HOTEL, type: 'hotel', lang: 'en-IN' });
   const tell = (m) => { if (phone.readyState === 1 && id) phone.send(JSON.stringify(m)); };
@@ -78,9 +78,9 @@ export function phoneCall(phone, way, live = false){
   function connect(){
     const settings = callSettings({ hotel: HOTEL, type: 'hotel', lang: 'en-IN', voice: VOICE, live, greeting: `Hi, ${daypart()}! ${HOTEL}, this is Sini. How can I help you?` });
     settings.audio = { input: { encoding: way.encoding, sample_rate: 8000 }, output: { encoding: way.encoding, sample_rate: 8000, container: 'none' } };
-    agent = openAgent(live);
+    const mine = agent = openAgent(live);
     agent.on('message', (data, binary) => {
-      if (binary){ busyAt = Math.max(busyAt, Date.now()) + data.length / way.perMs; play(data); return; }
+      if (binary){ spoke = true; busyAt = Math.max(busyAt, Date.now()) + data.length / way.perMs; play(data); return; }
       let m;
       try { m = JSON.parse(data.toString()); } catch (e) { return; }
       if (m.type === 'Welcome') agent.send(JSON.stringify(settings));
@@ -104,7 +104,11 @@ export function phoneCall(phone, way, live = false){
       }
       else if (m.type === 'Error'){ console.error('Phone call error', m.code, m.description); close(); }
     });
-    agent.on('close', () => { if (!leaving) close(); });
+    agent.on('close', () => {
+      // Google wouldn't take the call (its daily limit, say): the other engine answers instead.
+      if (live && !spoke && mine === agent && phone.readyState === 1){ console.error('New engine unavailable, using the other one'); live = false; connect(); return; }
+      if (!leaving) close();
+    });
     agent.on('error', (e) => { console.error('Phone call connection failed', e.message); close(); });
   }
 }
