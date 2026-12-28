@@ -35,7 +35,7 @@ export function followLanguage({ hotel, type, lang, messages }){
     tell(agent){
       if (now === told) return;
       told = now;
-      agent.send(JSON.stringify({ type: 'UpdateThink', think: think(hotel, type, lang, now) }));
+      agent.send(JSON.stringify({ type: 'UpdateThink', ...(agent.report ? { language: now } : { think: think(hotel, type, lang, now) }) }));
     }
   };
 }
@@ -45,7 +45,7 @@ export function callSettings({ hotel, type, lang, voice, accent, greeting, messa
   lang = LANGS[lang] ? lang : 'en-IN';
   type = type === 'resort' ? 'resort' : 'hotel';
   return {
-    ...(live ? { live: { prompt: voicePrompt(cleanHotel(hotel), type), messages: messages || [], voice: live === true ? '' : live } } : {}),
+    ...(live ? { live: { prompts: Object.fromEntries(['open', 'English', 'Hindi'].map(now => [now, voicePrompt(cleanHotel(hotel), type, now)])), language: languageSoFar(messages, lang), messages: messages || [], voice: live === true ? '' : live } } : {}),
     type: 'Settings',
     audio: { input: { encoding: 'linear16', sample_rate: 16000 }, output: { encoding: 'linear16', sample_rate: 24000, container: 'none' } },
     agent: {

@@ -26,7 +26,7 @@ const PRICE = { hearing: 3, speaking: 12, reading: 0.75, writing: 4.5, hearingAg
 export class LiveAgent extends EventEmitter {
   readyState = 0;
   #ws = null; #next = null; #settings = null; #calls = []; #recent = []; #closing = false; #stuck = false; #rescues = 0;
-  #heard = ''; #said = ''; #line = ''; #talking = false; #guest = false; #cut = false; #tool = false; #held = 0;
+  #heard = ''; #said = ''; #line = ''; #talking = false; #guest = false; #cut = false; #tool = false; #held = 0; #language = 'open'; #using = 'open';
   #toLine = (b) => b; #fromLine = (b) => b; #rate = 16000; #began = Date.now();
   timeline = []; cost = 0; moves = 0; usage = { turns: 0, input: 0, again: 0, output: 0, thinking: 0 };
 
@@ -52,11 +52,11 @@ export class LiveAgent extends EventEmitter {
     else if (m.type === 'InjectUserMessage'){ this.#heard = m.content; this.#ask(m.content); }
     else if (m.type === 'InjectAgentMessage') this.#ask(`(Tell the guest this now, in the language of the call: "${m.message}")`);
     else if (m.type === 'FunctionCallResponse'){ this.#tool = false; this.#put({ toolResponse: { functionResponses: [{ id: m.id, name: m.name, response: { result: m.content } }] } }); }
-    // UpdateThink isn't needed: she hears which language the guest is speaking.
+    else if (m.type === 'UpdateThink') this.#language = m.language;   // taken up at the next quiet moment
   }
 
   #start(s){
-    this.#settings = s; this.#calls = (s.live.messages || []).slice();
+    this.#settings = s; this.#language = this.#using = s.live.language || 'open'; this.#calls = (s.live.messages || []).slice();
     const { input, output } = s.audio;
     this.#rate = input.sample_rate;
     if (input.encoding === 'mulaw') this.#fromLine = unpack;
@@ -64,7 +64,7 @@ export class LiveAgent extends EventEmitter {
     this.#ws = this.#connect(() => {
       this.#tell({ type: 'SettingsApplied' });
       const hello = s.agent.greeting;
-      if (hello) this.#ask(`(The guest is on the line. Greet them now, warmly, with exactly these words: "${hello}")`);
+      if (hello) this.#ask(`(The call has just connected. Say your opening line, these exact words and nothing else: "${hello}")`);
     });
   }
 
@@ -72,8 +72,8 @@ export class LiveAgent extends EventEmitter {
     const s = this.#settings, ws = new WebSocket(URL_, { headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY || '' } });
     ws.on('open', () => this.#put({ setup: {
       model: 'models/gemini-live-1',
-      generationConfig: { responseModalities: ['AUDIO'], thinkingConfig: { thinkingLevel: 'MINIMAL' }, speechConfig: { languageCode: 'en-IN', voiceConfig: { prebuiltVoiceConfig: { voiceName: s.live.voice || LIVE_VOICE } } } },
-      systemInstruction: { parts: [{ text: s.live.prompt + soFar(this.#calls) }] },
+      generationConfig: { responseModalities: ['AUDIO'], thinkingConfig: { thinkingLevel: 'MINIMAL' }, speechConfig: { languageCode: this.#language === 'Hindi' ? 'hi-IN' : 'en-IN', voiceConfig: { prebuiltVoiceConfig: { voiceName: s.live.voice || LIVE_VOICE } } } },
+      systemInstruction: { parts: [{ text: (s.live.prompts ? s.live.prompts[this.#language] : s.live.prompt) + soFar(this.#calls) }] },
       tools: [{ functionDeclarations: [{ name: 'end_call', behavior: 'BLOCKING', description: 'Hang up the phone. Only when the guest has just said bye or thank you and has nothing more to ask, after you have said goodbye.' }] }],
       realtimeInputConfig: { automaticActivityDetection: { prefixPaddingMs: 40, silenceDurationMs: 500 }, activityHandling: 'START_OF_ACTIVITY_INTERRUPTS' },
       inputAudioTranscription: {}, outputAudioTranscription: {}
@@ -100,15 +100,15 @@ export class LiveAgent extends EventEmitter {
   // on answers.
   #move(rescue){
     if (this.#next) return;
-    const from = Date.now();
+    const from = Date.now(), language = this.#language;
     this.#note('move');
     this.#next = { ws: this.#connect((ws) => {
       if (!this.#next || this.#next.ws !== ws) return;
       const old = this.#ws;
-      this.#ws = ws; this.#next = null; this.#held = 0; this.moves++;
+      this.#ws = ws; this.#next = null; this.#held = 0; this.#using = language; this.moves++;
       this.#heard = ''; this.#said = ''; this.#line = ''; this.#guest = false; this.#tool = false;
       for (const [t, b] of this.#recent) if (t >= from - REPLAY_MS) this.#sound(b, ws);
-      this.#note('moved');
+      this.#note('moved-' + language);
       if (old && old.readyState < 2) old.close(1000);
       if (rescue){ this.#talking = false; this.#ask('(The line dropped for a second. Say a quick sorry and ask them to say that again, in the language of the call.)'); }
     }) };
@@ -158,7 +158,7 @@ export class LiveAgent extends EventEmitter {
     }
     if (m.usageMetadata) this.#count(m.usageMetadata);
     if (m.goAway) this.#held = 1e9;
-    if (done && !this.#tool && !this.#stuck && !this.#next && this.#held > MOVE_AFTER && this.readyState === 1) this.#move();
+    if (done && !this.#tool && !this.#stuck && !this.#next && (this.#held > MOVE_AFTER || this.#language !== this.#using) && this.readyState === 1) this.#move();
   }
 
   // What happened when, for checking her timing in the logs.
