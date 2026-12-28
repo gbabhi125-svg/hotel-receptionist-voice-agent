@@ -1,5 +1,5 @@
 import { LANGS, systemPrompt, cleanHotel } from './_receptionist.mjs';
-import { isHindi } from './_words.js';
+import { callLanguage } from './_words.js';
 
 // Sini's brain. Takes the call so far and returns what she says next. The language model comes
 // with Deepgram's Voice Agent service, so it uses the same DEEPGRAM_API_KEY as her voice.
@@ -106,9 +106,8 @@ export async function POST(req){
   if (!turns.length || turns[turns.length - 1].role !== 'user') return json(400, { error: 'Missing message' });
 
   const said = turns.pop().content;
-  const prompt = systemPrompt(hotel, type, lang) + (lang !== 'en-IN' && lang !== 'hi-IN' ? '' : isHindi(said)
-    ? '\n\nThe guest\'s latest message is in Hindi, so reply in Hindi mix, in English letters.'
-    : '\n\nThe guest\'s latest message is in English, so reply only in English, with no Hindi words.');
+  const now = [...turns.filter(t => t.role === 'user').map(t => t.content), said].reduce((l, text) => callLanguage(text, l), lang === 'hi-IN' ? 'Hindi' : 'open');
+  const prompt = systemPrompt(hotel, type, lang, false, now);
   for (const provider of MODELS){
     const started = Date.now();
     try {

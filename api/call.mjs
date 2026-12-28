@@ -4,9 +4,9 @@
 
 import http from 'node:http';
 import { WebSocketServer, WebSocket } from 'ws';
-import { callSettings } from './_call.mjs';
+import { callSettings, followLanguage, NOT_YET } from './_call.mjs';
 import { speakProvider, isBilingual } from './_voices.js';
-import { hasHindi, saidBye } from './_words.js';
+import { hasHindi, saidBye, bothSaidBye } from './_words.js';
 
 export const maxDuration = 300;
 const LIMIT_MS = 285000;          // the page reconnects with the history if a call runs longer
@@ -23,7 +23,7 @@ const wss = new WebSocketServer({
 
 wss.on('connection', (guest, req) => {
   const site = req.headers['x-forwarded-host'] || req.headers.host;
-  let agent = null, ready = false, lastHeard = '', hindi = false;
+  let agent = null, ready = false, lastHeard = '', lastSaid = '', hindi = false, language = null;
   const began = Date.now();
   const say = (m) => { if (guest.readyState === 1) guest.send(JSON.stringify(m)); };
   const close = (why) => {
@@ -54,6 +54,7 @@ wss.on('connection', (guest, req) => {
       .slice(-30).map(h => ({ role: h.role, content: h.content.slice(0, 600) }));
     const settings = callSettings({ hotel: start.hotel, type: start.property, lang: start.lang, voice: start.voice, accent: start.accent, greeting: String(start.greeting || '').slice(0, 300) || undefined, messages, site });
     hindi = start.lang === 'hi-IN';
+    language = followLanguage({ hotel: start.hotel, type: start.property, lang: start.lang, messages });
     agent = new WebSocket('wss://agent.deepgram.com/v1/agent/converse', { headers: { Authorization: `Token ${process.env.DEEPGRAM_API_KEY}` } });
     agent.on('message', (data, binary) => {
       if (guest.readyState !== 1) return;
@@ -67,12 +68,17 @@ wss.on('connection', (guest, req) => {
         for (const f of m.functions || []){
           if (f.name !== 'end_call') continue;
           if (saidBye(lastHeard)) say({ type: 'HangUp' });
-          else agent.send(JSON.stringify({ type: 'FunctionCallResponse', id: f.id, name: f.name, content: "Not hung up. The guest hasn't said goodbye yet, so ask if they need anything else." }));
+          else agent.send(JSON.stringify({ type: 'FunctionCallResponse', id: f.id, name: f.name, content: NOT_YET }));
         }
       }
       else if (m.type === 'Error' || m.type === 'Warning'){ console.error('Call', m.type, m.code, m.description); if (m.type === 'Error'){ say({ type: 'Failed', reason: m.code }); close('error'); } }
+      if (m.type === 'AgentAudioDone' || m.type === 'UserStartedSpeaking') language.tell(agent);
+      if (m.type === 'ConversationText' && m.role === 'assistant') lastSaid += ' ' + m.content;
+      if (m.type === 'AgentAudioDone' && bothSaidBye(lastHeard, lastSaid)) say({ type: 'HangUp' });
       if (m.type === 'ConversationText' && m.role === 'user'){
         lastHeard = String(m.content || '');
+        lastSaid = '';
+        language.heard(lastHeard);
         // Same voice, but Hindi and English each spoken properly. This lands before her reply is ready.
         if (start.accent === 'light' && isBilingual(start.lang) && hasHindi(lastHeard) !== hindi){
           hindi = !hindi;

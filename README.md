@@ -1,18 +1,18 @@
 # Sini, Hotel Receptionist Voice Agent
 
-Sini is a voice receptionist for Indian hotels and resorts. Tap once on the website, or ring a real phone number, then just talk. She answers in English, switches to Hindi when the guest speaks Hindi, takes bookings, handles room problems, and stops talking when you cut in.
+Sini is a voice receptionist for Indian hotels and resorts. Tap once on the website, or ring a real phone number, then just talk. She speaks the guest's language, English or Hindi, takes bookings, handles room problems, and stops talking when you cut in.
 
 **[Live demo](https://hotel-receptionist-voice-agent.vercel.app)**
 
 ## What it does
 
 - **Hands-free calls.** One connection stays open for the whole call. Turn-taking, interruptions and hanging up on "bye" need no button presses.
-- **English by default, Hindi when asked.** She replies in the language of the guest's last question and switches back just as easily. A "namaste" or "acha" in an English sentence doesn't flip her into Hindi. The transcript stays in English letters.
+- **The guest's language, all the way through.** A call in Hindi stays in Hindi, even when the guest answers "Deluxe", "two nights" or "yes". It moves to English when they ask something in English, or ask for English. The code follows the language and hands her a fresh set of instructions when it changes, because left to decide for herself she drifted back to English after short answers. The transcript stays in English letters.
 - **An Indian voice.** Seven to choose from in Settings, each speaking both languages. They run in Hindi mode throughout, which keeps the Indian accent in English.
 - **You can talk over her.** A browser turns the microphone down while its speaker is playing, so an interruption arrives faint. The page learns how much of her own voice leaks back and treats anything above that as the guest, so she stops and listens. It also measures how noisy the place is, so a crowd doesn't keep turning her volume down.
 - **Fast Hindi and noisy places.** The listener knows hotel words in both languages and follows the guest when other people are talking nearby. If she still isn't sure, she asks instead of guessing.
 - **Front desk rules.** She politely refuses to cut the rate, reads a booking back before confirming it, and says she'll check when she doesn't know something.
-- **Knows the time.** What's open right now is worked out in code and handed to her, because a language model can't tell the time.
+- **Sums and dates worked out in code.** Room totals with GST, two-room prices, tomorrow's date and what's open right now are handed to her in words, in both languages, because a language model gets them wrong.
 - **Her voice arrives untouched.** It plays through its own 24 kHz output, the rate it is made at, so the browser doesn't stretch and dull it.
 - **A real phone number.** The same receptionist can answer an Indian phone number, through Exotel (a Voicebot applet pointing at `wss://<site>/api/exotel`) or Vobiz (the number's answer URL pointing at `https://<site>/api/phone`). Calls run up to five minutes. First live calls through Exotel were on 25 December 2026.
 - **Typing works too,** during a call or without one.
@@ -43,7 +43,7 @@ All three models run through Deepgram, so one key covers them. The key stays on 
 | Phone number line | `api/_phone.mjs`, with `api/exotel.mjs` and `api/phone.mjs` (Vobiz) |
 | Who Sini is, what she knows, how she talks | `api/_receptionist.mjs` |
 | Voices | `api/_voices.js` |
-| Language check, and numbers spelled out for speech | `api/_words.js` |
+| Which language the call is in, prices in English and Hindi words | `api/_words.js` |
 | Typed replies and their speech | `api/chat.mjs`, `api/say.mjs`, `api/tts.js` |
 | Tap-to-talk transcription | `api/stt.mjs` |
 
@@ -76,7 +76,7 @@ Set `DEEPGRAM_API_KEY` in the environment. The page needs microphone permission 
 
 ## Current limits
 
-- Rooms, prices and bookings are sample data. Nothing is sent to a real booking system.
+- Rooms, prices, hotel rules and bookings are sample data. Nothing is sent to a real booking system.
 - The phone line isn't always on. It is a trial number, so the website is the way to try her.
 - Names and numbers can be misheard, which is why bookings are read back first.
 - Typed and quick questions outside a call can take 1 to 2.5 seconds to start speaking.
