@@ -37,9 +37,8 @@ function sample(voice, rate){
       if (binary) return sound.push(d);
       const m = JSON.parse(d.toString());
       if (m.type === 'Welcome') line.send(JSON.stringify({ type: 'Settings', live: { prompt: HOW, voice }, audio: { input: { encoding: 'linear16', sample_rate: 16000 }, output: { encoding: 'linear16', sample_rate: rate } }, agent: { greeting: LINES } }));
-      if (m.type === 'AgentAudioDone'){ clearTimeout(end); console.log('Sample', voice, rate, '$' + line.cost.toFixed(5), JSON.stringify(line.usage), JSON.stringify(line.timeline)); line.close(); done(Buffer.concat(sound)); }
+      if (m.type === 'AgentAudioDone'){ clearTimeout(end); console.log('Sample', voice, line.report()); line.close(); done(Buffer.concat(sound)); }
     });
-    line.on('error', fail);
     line.on('close', () => fail(new Error('Google closed the line: ' + line.why)));
   });
 }

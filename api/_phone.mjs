@@ -72,7 +72,7 @@ export function phoneCall(phone, way, live = false){
     else if (m.event === 'stop') close();
     else if (leaving && way.marked(m) === 'bye') close();
   });
-  phone.on('close', () => { console.log(way.name, 'phone call ended after', Math.round((Date.now() - began) / 1000), 's, guest turns', turns, agent && agent.usage ? `| Gemini $${agent.cost.toFixed(4)} ${JSON.stringify(agent.usage)} ${agent.timeline.map(x => x.k + (x.n > 1 ? '*' + x.n : '') + '@' + (x.t / 1000).toFixed(1)).join(' ')}` : ''); close(); });
+  phone.on('close', () => { console.log(way.name, 'phone call ended after', Math.round((Date.now() - began) / 1000), 's, guest turns', turns, agent && agent.report ? '| ' + agent.report() : ''); close(); });
   phone.on('error', close);
 
   function connect(){

@@ -45,7 +45,7 @@ export function callSettings({ hotel, type, lang, voice, accent, greeting, messa
   lang = LANGS[lang] ? lang : 'en-IN';
   type = type === 'resort' ? 'resort' : 'hotel';
   return {
-    ...(live ? { live: { prompt: voicePrompt(cleanHotel(hotel), type, messages), voice: live === true ? '' : live } } : {}),
+    ...(live ? { live: { prompt: voicePrompt(cleanHotel(hotel), type), messages: messages || [], voice: live === true ? '' : live } } : {}),
     type: 'Settings',
     audio: { input: { encoding: 'linear16', sample_rate: 16000 }, output: { encoding: 'linear16', sample_rate: 24000, container: 'none' } },
     agent: {

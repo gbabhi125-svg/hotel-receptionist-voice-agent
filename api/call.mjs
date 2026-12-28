@@ -44,7 +44,7 @@ wss.on('connection', (guest, req) => {
       agent.send(JSON.stringify({ type: 'InjectUserMessage', content: m.text.slice(0, 600) }));
     }
   });
-  guest.on('close', () => { console.log('Call ended after', Math.round((Date.now() - began) / 1000), 's', agent && agent.usage ? `| Gemini $${agent.cost.toFixed(4)} ${JSON.stringify(agent.usage)}` : ''); close('guest left'); });
+  guest.on('close', () => { console.log('Call ended after', Math.round((Date.now() - began) / 1000), 's', agent && agent.report ? '| ' + agent.report() : ''); close('guest left'); });
   guest.on('error', () => close('guest error'));
 
   function connect(start){
