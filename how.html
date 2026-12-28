@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>How Sini works and what a call costs</title>
+<meta name="description" content="The models behind Sini, the hotel phone receptionist: what each one does, where it runs, and the cost per minute.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap">
+<style>
+  :root{--ink:#0c1420; --text:#eef3f8; --muted:#a9b8c8; --line:rgba(255,255,255,0.14); --glass:rgba(255,255,255,0.07); --teal:#7fd0d8; --sand:#e2bd84;}
+  *{box-sizing:border-box;}
+  html{background:var(--ink);}
+  body{margin:0; color:var(--text); font-family:'Figtree',system-ui,sans-serif; font-size:17px; line-height:1.6;}
+  .stage{position:fixed; inset:0; z-index:-1; background:radial-gradient(48vmax 42vmax at 12% 8%, rgba(46,120,132,0.5), transparent 70%), radial-gradient(46vmax 46vmax at 96% 28%, rgba(64,82,150,0.42), transparent 70%), var(--ink);}
+  main{max-width:720px; margin:0 auto; padding:40px 20px 64px;}
+  h1{margin:0 0 12px; font-size:clamp(28px, 6vw, 38px); font-weight:600; line-height:1.15; letter-spacing:-0.015em; text-wrap:balance;}
+  h2{margin:48px 0 12px; font-size:22px; font-weight:600; line-height:1.3;}
+  p{margin:0 0 14px; max-width:66ch;}
+  .lead{font-size:19px;}
+  a{color:var(--teal); text-underline-offset:3px;}
+  a:focus-visible{outline:2px solid var(--sand); outline-offset:3px;}
+  .go{display:flex; flex-wrap:wrap; gap:8px 22px; margin:18px 0 0;}
+  .glass{border:1px solid var(--line); border-radius:18px; background:var(--glass); overflow:hidden; margin:16px 0;}
+  table{width:100%; border-collapse:collapse; font-size:16px; line-height:1.45;}
+  th,td{padding:12px 16px; text-align:left; vertical-align:top;}
+  tr + tr > *, tbody tr:first-child > *{border-top:1px solid var(--line);}
+  thead th{color:var(--muted); font-weight:500;}
+  tbody th{font-weight:500;}
+  .n{font-variant-numeric:tabular-nums; white-space:nowrap;}
+  .now{color:var(--sand); font-weight:600;}
+  .total > *{font-weight:600; background:rgba(255,255,255,0.05);}
+  ol,ul{margin:0 0 14px; padding-left:22px; max-width:66ch;}
+  li{margin:0 0 8px;}
+  li::marker{color:var(--sand);}
+  .path{display:grid; grid-template-columns:repeat(4,1fr); gap:0; margin:16px 0; padding:0; list-style:none; max-width:none;}
+  .path li{position:relative; margin:0; padding:14px 14px 16px; border:1px solid var(--line); background:var(--glass);}
+  .path li + li{border-left:0;}
+  .path li:first-child{border-radius:18px 0 0 18px;} .path li:last-child{border-radius:0 18px 18px 0;}
+  .path b{display:block; font-weight:600;}
+  .path span{display:block; color:var(--muted); font-size:15px; line-height:1.4;}
+  .path li:nth-child(3){background:rgba(127,208,216,0.16);}
+  .small{color:var(--muted); font-size:15px;}
+  @media (max-width:620px){
+    .path{grid-template-columns:1fr;}
+    .path li + li{border-left:1px solid var(--line); border-top:0;}
+    .path li:first-child{border-radius:18px 18px 0 0;} .path li:last-child{border-radius:0 0 18px 18px;}
+    th,td{padding:11px 12px;} table{font-size:15px;}
+    .models thead{display:none;} .models tr,.models th,.models td{display:block;} .models tr{padding:12px 0; border-top:1px solid var(--line);} .models tbody tr:first-child{border-top:0;} .models th,.models td{border:0 !important; padding:1px 14px;} .models td{color:var(--muted);} .models th{font-weight:600;}
+  }
+</style>
+</head>
+<body>
+<div class="stage"></div>
+<main>
+  <h1>How Sini works and what a call costs</h1>
+  <p class="lead">Sini answers a hotel's phone in English and Hindi. She now runs on one voice model instead of three separate services, which brings a call to about ₹3 a minute and makes her faster and easier to interrupt.</p>
+  <p class="go"><a href="/">Talk to her on the website</a> <a href="https://github.com/gbabhi125-svg/hotel-receptionist-voice-agent">See the code</a></p>
+
+  <h2>What changed</h2>
+  <div class="glass"><table>
+    <thead><tr><th></th><th>First version</th><th>Now</th></tr></thead>
+    <tbody>
+      <tr><th>Voice and brain, per minute</th><td class="n">₹7.00</td><td class="n now">₹2.20 to ₹2.80</td></tr>
+      <tr><th>Starts replying after the guest stops</th><td class="n">about 1.2 s</td><td class="n now">about 0.8 s</td></tr>
+      <tr><th>Stops when the guest cuts in</th><td class="n">about 0.9 s</td><td class="n now">about 0.3 s</td></tr>
+      <tr><th>Services in the chain</th><td>3</td><td class="now">1</td></tr>
+    </tbody>
+  </table></div>
+  <p class="small">Measured on test calls to the live phone address on 29 December 2026. Middle value of 26 replies and average of 5 interruptions for the new version.</p>
+
+  <h2>What happens in a call</h2>
+  <ol class="path">
+    <li><b>Guest calls</b><span>A normal Indian phone number, from Exotel</span></li>
+    <li><b>Our server</b><span>Passes the sound both ways, live, on Vercel</span></li>
+    <li><b>Gemini Live 1</b><span>Hears the guest, decides, and speaks</span></li>
+    <li><b>Guest hears Sini</b><span>The reply starts in under a second</span></li>
+  </ol>
+  <p>The first version turned speech into text, sent the text to a language model, and turned the answer back into speech. Each step added delay, and the tone of the guest's voice was lost on the way. Gemini Live 1 works on the sound itself, so nothing is lost in between, and it notices by itself when someone cuts in.</p>
+
+  <h2>Models used</h2>
+  <div class="glass"><table class="models">
+    <thead><tr><th>Model</th><th>What it does</th><th>Price</th></tr></thead>
+    <tbody>
+      <tr><th>Gemini Live 1 (Google)</th><td>The whole conversation: listening, understanding, speaking, interruptions. Her voice is one of Google's Indian voices, chosen by ear from eight.</td><td>Per million tokens: sound in $3, sound out $12, text in $0.75, text out $4.50</td></tr>
+      <tr><th>Gemini 3.8 Flash TTS (Google)</th><td>The same voice for typed questions on the website, outside a call.</td><td>Not used on phone calls</td></tr>
+      <tr><th>Backup: Deepgram Nova-3, Gemini 3.5 Flash-Lite, Cartesia Sonic 3.6</th><td>The first version. It answers by itself if Google can't take a call, so the phone never goes unanswered.</td><td>$0.075 a minute, only when used</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>How the cost came down without touching the voice</h2>
+  <ul>
+    <li><b>One model instead of three.</b> The first version ran listening, thinking and speaking as separate models, bundled at $0.075 a minute.</li>
+    <li><b>The call is remembered as text.</b> Google charges for the whole call again on every reply, and past speech costs far more kept as sound than as text. Every few replies, in a quiet moment, she moves to a fresh connection that has the call so far in writing. The guest hears nothing. This is for the paid plan; the free demo doesn't need it.</li>
+    <li><b>Prices are worked out in code.</b> Room totals with GST are calculated beforehand and given to her, so she never does sums and her instructions stay short.</li>
+    <li><b>Nothing was cut from the sound.</b> She speaks at 24 kHz on the website. A phone line only carries 8 kHz, so for calls the sound is filtered properly before it is converted, which keeps it clear.</li>
+  </ul>
+
+  <h2>Cost for real use</h2>
+  <p>For 1,000 minutes of calls a month, at ₹93.50 to the dollar and before GST:</p>
+  <div class="glass"><table>
+    <tbody>
+      <tr><th>Gemini Live 1, ₹2.20 to ₹2.80 a minute</th><td class="n">₹2,200 to ₹2,800</td></tr>
+      <tr><th>Incoming call, about ₹0.42 a minute</th><td class="n">₹420</td></tr>
+      <tr class="total"><th>Per minute</th><td class="n">₹2.60 to ₹3.20</td></tr>
+      <tr><th>Phone number, monthly rent</th><td class="n">₹499</td></tr>
+      <tr><th>Small server, monthly</th><td class="n">about ₹650</td></tr>
+      <tr class="total"><th>Month in total</th><td class="n">₹3,800 to ₹4,400</td></tr>
+    </tbody>
+  </table></div>
+  <p class="small">The higher Gemini figure is what five quick back-and-forth test calls cost, worked out from Google's own token counts and list prices. The lower one is the same cost per reply at the pace of a real 2.5-minute call with 14 questions. The call rate is Vobiz's published price; Exotel quotes its rate per customer.</p>
+
+  <h2>Using it for a hotel</h2>
+  <ol>
+    <li>Get an Indian number from Exotel. In its call flow, add a Voicebot step and give it Sini's address.</li>
+    <li>Put the hotel's name, rooms, rates, timings and policies in one file. Totals and GST follow from the rates.</li>
+    <li>Pick her voice from Google's 117 Indian women's voices.</li>
+    <li>Turn on Google's paid plan before real guests call.</li>
+  </ol>
+
+  <h2>What was tested</h2>
+  <div class="glass"><table>
+    <tbody>
+      <tr><th>Hindi booking where the guest answers in English words</th><td>Stayed in Hindi to the end</td></tr>
+      <tr><th>Guest asks to change from English to Hindi</th><td>Changed at the next reply</td></tr>
+      <tr><th>Cutting in twice in one call</th><td>Stopped and answered the new question both times</td></tr>
+      <tr><th>People talking and noise behind the guest</th><td>Answered only the guest. Replies after an interruption slowed to about 2 seconds</td></tr>
+      <tr><th>Prices, tax and a 10-digit number</th><td>Correct</td></tr>
+      <tr><th>Google refuses the call</th><td>The backup answered and finished the booking</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>Limits to know about</h2>
+  <ul>
+    <li>This demo runs on Google's free plan, which allows only a small number of calls a day. After that the backup answers, in a different voice. The paid plan removes this.</li>
+    <li>On the free plan Google may use call content to improve its products, so it is for demos only, not real guests.</li>
+    <li>The hotel, its rates and its policies are samples. Bookings are spoken, not yet saved to a hotel's booking system.</li>
+    <li>If a guest asks, she says honestly that she is the hotel's AI receptionist.</li>
+  </ul>
+
+  <p class="small" style="margin-top:40px">Built by G B Abhilash. <a href="https://gbabhilash-portfolio.vercel.app">Portfolio</a></p>
+</main>
+</body>
+</html>
