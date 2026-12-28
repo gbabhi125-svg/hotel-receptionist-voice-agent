@@ -10,14 +10,14 @@ let known = null;
 async function voices(){
   if (known) return known;
   const all = [];
-  for (let page = '', i = 0; i < 10; i++){
+  for (let page = '', i = 0; i < 60; i++){
     const r = await fetch(api + (page && '&pageToken=' + encodeURIComponent(page)), { headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY } });
     const j = await r.json();
     if (!r.ok) throw new Error('Google said ' + r.status + ' ' + JSON.stringify(j).slice(0, 300));
     all.push(...(j.voices || []));
-    if (!(page = j.nextPageToken)) break;
+    if (!(page = j.nextPageToken || j.next_page_token)) break;
   }
-  return known = all.filter(v => /(en|hi)[-_]IN/i.test(JSON.stringify(v)) && !/"male"/i.test(JSON.stringify(v)));
+  return known = all.filter(v => /^(en|hi)-IN$/.test(v.language_code) && v.gender === 'female');
 }
 
 const wav = (sound, rate) => {
@@ -47,8 +47,11 @@ function sample(voice, rate){
 export async function GET(req){
   if (!hasLive()) return Response.json({ error: 'GEMINI_API_KEY is not set here.' }, { status: 503 });
   try {
-    const q = new URL(req.url).searchParams, list = await voices(), id = v => (v.name || v.id || '').replace(/^voices\//, '');
-    if (!q.get('voice')) return Response.json({ count: list.length, voices: list }, { headers: { 'Cache-Control': 'public, s-maxage=86400' } });
+    const q = new URL(req.url).searchParams, list = await voices(), id = v => v.id;
+    if (!q.get('voice')) {
+      const lang = q.get('lang') || 'hi';
+      return new Response(list.length + ' voices\n' + list.filter(v => v.language_code.startsWith(lang)).map(v => [v.id, v.pitch, v.description].join(' | ')).join('\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    }
     if (!list.some(v => id(v) === q.get('voice'))) return Response.json({ error: 'Not one of the Indian voices.' }, { status: 404 });
     const rate = q.get('phone') ? 8000 : 24000;
     return new Response(wav(await sample(q.get('voice'), rate), rate), { headers: { 'Content-Type': 'audio/wav', 'Cache-Control': 'public, max-age=86400, s-maxage=2592000' } });
