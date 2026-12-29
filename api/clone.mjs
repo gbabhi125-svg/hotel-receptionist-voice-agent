@@ -15,8 +15,31 @@ const LINES = [
   "शुक्रिया राहुल जी, कल मिलते हैं। नमस्ते!"
 ];
 
+// What does a listener hear? The sample goes to speech recognition and the words come back.
+async function check(by, req){
+  const said = await Promise.all(LINES.map(async (line, n) => {
+    const sound = Buffer.from(await (await fetch(new URL(`/clone/${by === 'sarvam' ? 'sarvam' : 'fish'}-${n}.mp3`, req.url))).arrayBuffer());
+    const r = await fetch('https://api.deepgram.com/v1/listen?model=nova-3&language=multi&punctuate=true', { method: 'POST', headers: { Authorization: 'Token ' + process.env.DEEPGRAM_API_KEY, 'Content-Type': 'audio/mpeg' }, body: sound });
+    const d = await r.json(); return { line, heard: d.results?.channels[0].alternatives[0].transcript ?? d };
+  }));
+  return Response.json(said);
+}
+// How soon does she start speaking when the sound is asked for the way a call needs it?
+async function speed(){
+  await herClips(); const out = [];
+  for (const [n, rate] of [[1, 24000], [2, 24000], [6, 8000], [3, 8000], [1, 8000]]){
+    const t = Date.now(), r = await speakSarvam(LINES[n], { rate }), a = Date.now() - t; let first = 0, size = 0, pieces = 0;
+    for await (const b of r.body){ first = first || Date.now() - t; size += b.length; pieces++; }
+    out.push({ n, rate, answered: a, first, all: Date.now() - t, pieces, seconds: +(size / 2 / rate).toFixed(2) });
+  }
+  console.log('Sarvam clone speed ' + JSON.stringify(out)); return Response.json({ region: process.env.VERCEL_REGION, out });
+}
+
 export async function GET(req){
-  const n = new URL(req.url).searchParams.get('line');
+  const n = new URL(req.url).searchParams.get('line'), ask = new URL(req.url).searchParams;
+  if (ask.get('her') !== null) return new Response(Buffer.from((await herClips())[ask.get('her')].audio).toString('base64'), { headers: { 'Content-Type': 'text/plain' } });
+  if (ask.get('check')) return check(ask.get('check'), req);
+  if (ask.get('speed')) return speed();
   if (n === null) return Response.json({ ready: hasClone(), lines: LINES }, { headers: { 'Cache-Control': 'no-store' } });
   if (!LINES[n]) return Response.json({ error: 'No such line' }, { status: 404 });
   if (!hasClone()) return Response.json({ error: 'FISH_API_KEY is not set' }, { status: 503 });
