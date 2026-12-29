@@ -217,8 +217,8 @@ const FOLLOW = `- You speak English and Hindi equally well. Every reply is wholl
 - ${HINDI_VOICE}`;
 const VOICE_LANGUAGE = {
   open: FOLLOW,
-  English: `${FOLLOW}\n- Just now the call is in English.`,
-  Hindi: `${FOLLOW}\n- Just now the call is in Hindi, so short answers in English words still get Hindi.`
+  English: `${FOLLOW}\n- JUST NOW THE CALL IS IN ENGLISH. "Achha", "haan", "theek hai", a room or a name doesn't change that: reply in English. A real Hindi sentence does.`,
+  Hindi: `${FOLLOW}\n- JUST NOW THE CALL IS IN HINDI. "Two nights, two people", "Deluxe", "yes, book it", a name and phone number, or "okay, thank you, bye" said in English are answers, not a change: your reply to each is in Hindi, and so is reading the booking back. A whole question or request in English does change it.`
 };
 export function voicePrompt(hotel, type, now = 'open'){
   const R = RATES[type];

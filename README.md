@@ -30,8 +30,8 @@ flowchart LR
 
 - **One model for English and Hindi calls.** Gemini Live 1 works on the sound itself: it hears the guest, answers in speech, and notices when they cut in.
 - **A backup that needs nobody.** If Gemini refuses or drops the call before speaking, the same call carries on with Deepgram, Gemini 3.5 Flash-Lite and Cartesia Sonic 3.6. Other languages and the other voices always use this.
-- **The language is held by code.** When the guest changes language, she moves to a fresh connection with instructions for it and the call so far in writing, in a quiet moment. The last second of sound is replayed to it, so no word is lost.
-- **Cheaper memory.** Google charges for the whole call again with every reply, and past speech costs far more as sound than as text. With `GEMINI_PAID` set, she makes the same move every few replies, which keeps the history in text.
+- **The language is held by code.** When the guest changes language, her instructions are swapped in the middle of the call, on the same connection, so a short answer in the other language doesn't pull her back.
+- **Cheaper memory.** Google charges for the whole call again with every reply, and past speech costs far more as sound than as text. With `GEMINI_PAID` set, she moves to a fresh connection every few replies, in a quiet moment, with the call so far in writing. The last second of sound is replayed to it, so no word is lost.
 
 The keys stay on the server. A call that drops in the middle is picked up again where it was.
 

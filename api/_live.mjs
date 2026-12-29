@@ -18,7 +18,7 @@ export const hasLive = () => Boolean(process.env.GEMINI_API_KEY) && !process.env
 export const LIVE_VOICE = process.env.LIVE_VOICE || 'hi-in-tutor-7';
 
 // Sound tokens held before moving, 400 being about 14 seconds of talk. The free plan costs nothing but
-// allows few connections a minute, so there she moves only when the guest changes language.
+// allows few connections a day, so there she never moves.
 const MOVE_AFTER = process.env.GEMINI_PAID ? 400 : Infinity;
 // Now and then the model adds a remark about its own reply ("--- (Note: the user asked in Hindi...)") and
 // starts to read it out. From that point on nothing more of the reply is played or shown.
@@ -62,7 +62,7 @@ export class LiveAgent extends EventEmitter {
     }
     else if (m.type === 'InjectAgentMessage') this.#ask(`(Tell the guest this now, in the language of the call: "${m.message}")`);
     else if (m.type === 'FunctionCallResponse'){ this.#tool = false; this.#put({ toolResponse: { functionResponses: [{ id: m.id, name: m.name, response: { result: m.content } }] } }); }
-    else if (m.type === 'UpdateThink') this.#language = m.language;   // taken up at the next quiet moment
+    else if (m.type === 'UpdateThink'){ this.#language = m.language; this.#tune(); }
   }
 
   #start(s){
@@ -81,10 +81,11 @@ export class LiveAgent extends EventEmitter {
 
   #connect(ready){
     const s = this.#settings, ws = new WebSocket(URL_, { headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY || '' } });
+    ws.past = soFar(this.#calls);
     ws.on('open', () => this.#put({ setup: {
       model: 'models/gemini-live-1',
       generationConfig: { responseModalities: ['AUDIO'], thinkingConfig: { thinkingLevel: 'MINIMAL' }, speechConfig: { languageCode: this.#language === 'Hindi' ? 'hi-IN' : 'en-IN', voiceConfig: { prebuiltVoiceConfig: { voiceName: s.live.voice || LIVE_VOICE } } } },
-      systemInstruction: { parts: [{ text: (s.live.prompts ? s.live.prompts[this.#language] : s.live.prompt) + soFar(this.#calls) }] },
+      systemInstruction: this.#rules(ws),
       tools: [{ functionDeclarations: [{ name: 'end_call', behavior: 'BLOCKING', description: 'Hang up the phone. Only when the guest has just said bye or thank you and has nothing more to ask, after you have said goodbye.' }] }],
       realtimeInputConfig: { automaticActivityDetection: { startOfSpeechSensitivity: 'START_SENSITIVITY_LOW', endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH', prefixPaddingMs: 60, silenceDurationMs: 500 }, activityHandling: 'START_OF_ACTIVITY_INTERRUPTS' },
       inputAudioTranscription: {}, outputAudioTranscription: {}
@@ -127,8 +128,14 @@ export class LiveAgent extends EventEmitter {
     this.#next = { ready };
     this.#next.ws = this.#connect(ready);
   }
-  // Her instructions already cover both languages, so on the free plan a change needs no new connection.
-  #changed(){ return MOVE_AFTER !== Infinity && this.#language !== this.#using; }
+  #rules(ws){ const s = this.#settings; return { parts: [{ text: (s.live.prompts ? s.live.prompts[this.#language] : s.live.prompt) + ws.past }] }; }
+  // The guest has changed language: her instructions are swapped in the middle of the call, so a short
+  // answer in the other language ("two nights") doesn't pull her back.
+  #tune(){
+    if (this.#language === this.#using || this.#next || !this.#ws || this.#ws.readyState !== 1) return;
+    this.#using = this.#language; this.#note('now-' + this.#language);
+    this.#put({ contextUpdate: { systemInstruction: this.#rules(this.#ws) } });
+  }
   #stay(){ if (this.#next){ const w = this.#next.ws; this.#next = null; w.close(1000); this.#note('stayed'); } }
 
   // Everything the guest said this turn, passed on the moment she starts to answer.
@@ -184,7 +191,7 @@ export class LiveAgent extends EventEmitter {
     }
     if (m.usageMetadata) this.#count(m.usageMetadata);
     if (m.goAway) this.#held = 1e9;
-    if (done && !this.#tool && !this.#stuck && !this.#next && (this.#held > MOVE_AFTER || this.#changed()) && this.readyState === 1) this.#move();
+    if (done && !this.#tool && !this.#stuck && !this.#next && this.#held > MOVE_AFTER && this.readyState === 1) this.#move();
   }
 
   // What happened when, for checking her timing in the logs.
