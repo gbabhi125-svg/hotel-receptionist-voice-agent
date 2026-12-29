@@ -5,7 +5,8 @@
 import http from 'node:http';
 import { WebSocketServer } from 'ws';
 import { callSettings, followLanguage, openAgent, canLive, NOT_YET } from './_call.mjs';
-import { speakProvider, isBilingual } from './_voices.js';
+import { speakProvider, isBilingual, AVA_VOICES } from './_voices.js';
+import { easeMeera } from './_sound.js';
 import { hasHindi, saidBye, bothSaidBye } from './_words.js';
 
 export const maxDuration = 300;
@@ -59,9 +60,10 @@ wss.on('connection', (guest, req) => {
     language = followLanguage({ hotel: start.hotel, type: start.property, lang: start.lang, messages });
     agent = openAgent(live);
     let spoke = false;
+    const ease = !live && isBilingual(start.lang) && !(start.voice in AVA_VOICES && start.voice !== 'meera') ? easeMeera(24000) : null;
     agent.on('message', (data, binary) => {
       if (guest.readyState !== 1) return;
-      if (binary){ spoke = true; guest.send(data, { binary: true }); return; }
+      if (binary){ spoke = true; guest.send(ease ? ease(data) : data, { binary: true }); return; }
       const text = data.toString();
       let m;
       try { m = JSON.parse(text); } catch (e) { return; }

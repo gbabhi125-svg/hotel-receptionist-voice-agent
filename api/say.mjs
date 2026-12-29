@@ -3,7 +3,8 @@
 // audio on as it arrives: 24 kHz, 16-bit, mono samples.
 
 import { WebSocket } from 'ws';
-import { speakProvider, isBilingual } from './_voices.js';
+import { speakProvider, isBilingual, AVA_VOICES } from './_voices.js';
+import { easeMeera } from './_sound.js';
 import { englishNumbers, isHindi } from './_words.js';
 import { ROOPA, hasRoopa, askSarvam } from './_roopa.js';
 
@@ -24,6 +25,7 @@ export async function GET(req){
 
   const ws = new WebSocket('wss://agent.deepgram.com/v1/agent/converse', { headers: { Authorization: `Token ${process.env.DEEPGRAM_API_KEY}` } });
   let push = null, over = false, sent = false;
+  const ease = q.get('voice') in AVA_VOICES && q.get('voice') !== 'meera' ? null : easeMeera(24000);
   const body = new ReadableStream({
     start(c){ push = c; },
     cancel(){ over = true; ws.close(); }
@@ -33,7 +35,7 @@ export async function GET(req){
     const limit = setTimeout(() => finish(false), 50000);
     ws.on('message', (data, binary) => {
       if (over) return;
-      if (binary){ sent = true; push.enqueue(new Uint8Array(data)); resolve(true); return; }
+      if (binary){ sent = true; push.enqueue(new Uint8Array(ease ? ease(data) : data)); resolve(true); return; }
       const m = JSON.parse(data.toString());
       if (m.type === 'Welcome') ws.send(JSON.stringify({
         type: 'Settings',

@@ -3,6 +3,7 @@
 
 import { callSettings, followLanguage, openAgent, canLive, NOT_YET } from './_call.mjs';
 import { saidBye, bothSaidBye } from './_words.js';
+import { easeMeera, unpack, pack } from './_sound.js';
 
 const LIMIT_MS = 280000;          // Vercel closes a connection at five minutes
 const AHEAD_MS = 4000;            // how much of her speech to hand over in advance
@@ -14,6 +15,7 @@ export function phoneCall(phone, way, live = false){
   live = live && canLive('en-IN') && live;
   let agent = null, id = '', lastHeard = '', lastSaid = '', leaving = false, spoke = false, busyAt = Date.now(), early = [], turns = 0;
   let rest = Buffer.alloc(0), queue = [], playedTo = 0, pump = null, tail = null;
+  const ease = easeMeera(8000);
   const began = Date.now(), language = followLanguage({ hotel: HOTEL, type: 'hotel', lang: 'en-IN' });
   const tell = (m) => { if (phone.readyState === 1 && id) phone.send(JSON.stringify(m)); };
   const close = () => {
@@ -87,7 +89,7 @@ export function phoneCall(phone, way, live = false){
     settings.audio = { input: { encoding: way.encoding, sample_rate: 8000 }, output: { encoding: way.encoding, sample_rate: 8000, container: 'none' } };
     const mine = agent = openAgent(live);
     agent.on('message', (data, binary) => {
-      if (binary){ spoke = true; busyAt = Math.max(busyAt, Date.now()) + data.length / way.perMs; play(data); return; }
+      if (binary){ if (!live) data = way.encoding === 'mulaw' ? pack(ease(unpack(data))) : ease(data); spoke = true; busyAt = Math.max(busyAt, Date.now()) + data.length / way.perMs; play(data); return; }
       let m;
       try { m = JSON.parse(data.toString()); } catch (e) { return; }
       if (m.type === 'Welcome') agent.send(JSON.stringify(settings));

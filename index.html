@@ -627,7 +627,7 @@
   // Sini's voice has its own output, running at the rate her voice is made at. In the phone's usual
   // 48 kHz output the browser stretches every piece roughly, which dulls and roughens her.
   let vctx = null, voiceOut = null;
-  const VOICE_RATE = 24000, LOUD = 1.25;
+  const VOICE_RATE = 24000, LOUD = 1;      // any louder and her loudest words break up
   const onSample = (t) => Math.ceil(t * VOICE_RATE) / VOICE_RATE;
   const askedAt = { t: 0 };
   function unlockAudio(){
@@ -705,7 +705,7 @@
       if (!begun){ begun = true; clearTimeout(slow); started(ticket, 'live'); }
     };
     try {
-      const r = await fetch((bilingual() ? '/api/say?v=6&voice=' + voiceNow() + (fixed ? '&keep=1' : '') : '/api/tts?fmt=pcm') + '&lang=' + encodeURIComponent(LANG) + '&text=' + encodeURIComponent(toSpeech(text)), { signal: abort.signal });
+      const r = await fetch((bilingual() ? '/api/say?v=8&voice=' + voiceNow() + (fixed ? '&keep=1' : '') : '/api/tts?fmt=pcm') + '&lang=' + encodeURIComponent(LANG) + '&text=' + encodeURIComponent(toSpeech(text)), { signal: abort.signal });
       if (!r.ok || !r.body) throw new Error('status ' + r.status);
       const reader = r.body.getReader();
       for (;;){
