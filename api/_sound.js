@@ -92,12 +92,12 @@ export function onlyGuest(rate, first = 1640){
       let sum = 0; for (let i = 0; i < f.length; i += 2){ const x = f.readInt16LE(i); sum += x * x; }
       const r = Math.sqrt(sum / F);
       if (r > near) near = Math.min(9000, near + (r - near) * 0.1);
-      if (r > near * 0.2){ open = AHEAD + KEEP; shut = 0; }
+      if (r > near * 0.28){ open = AHEAD + KEEP; shut = 0; }
       else { if (open) open--; if (quiet && ++shut > 200) near = Math.max(400, near * 0.9954); }
       held.push(f);
       if (held.length <= AHEAD) continue;
       const g = held.shift();
-      if (!open) for (let i = 0; i < g.length; i += 2) g.writeInt16LE(Math.round(g.readInt16LE(i) * 0.03), i);
+      if (!open) g.fill(0);
       out.push(g);
     }
     return out.length === 1 ? out[0] : Buffer.concat(out);

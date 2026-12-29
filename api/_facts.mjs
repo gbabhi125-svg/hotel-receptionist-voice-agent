@@ -111,6 +111,7 @@ export function runs(text){
   return out;
 }
 const PHONE = /(?<!\d)(?:\+?91[\s-]?)?((?:\d[\s-]?){9}\d)(?!\d)/g;
+const theirsIn = (text) => /\d{5} \d{5}/.test(text);
 export function phoneOf(guest){ const all = guest.flatMap(t => runs(t)).filter(r => r.length >= 3).join(''); return all.length >= 10 ? all.slice(-10) : ''; }
 
 // ---- What the hotel has and charges
@@ -221,6 +222,9 @@ export function check(text, { type = 'hotel', guest = [], her = [] } = {}){
   if (!clear && /whats ?app|\bsms\b|\be-?mail|व्हाट्स ?ऐ?प|वॉट्स ?ऐ?प|ईमेल|एसएमएस/i.test(text)) wrong.push('You cannot send WhatsApp, SMS or email from this call. Say so.');
   if (/\b(?:i can|i'll|let me|we can) (?:give|offer|do|get) you (?:a |some )?(?:small |special )?(?:discount|better (?:rate|price))|discount (?:दे दूँ|कर देती|मिल जाएगा)/i.test(text)) wrong.push('Never promise a discount. The rates are fixed.');
 
+  // Said in one breath, except the three rates and reading a booking back.
+  if (text.split(/\s+/).length > 24 && !theirsIn(text) && (text.match(/\d,\d{3}/g) || []).length < 2) wrong.push('Too long. Say only the answer, in under twelve words.');
+
   // "It's booked" only after she has read it back and the guest has said yes.
   if (BOOKED.test(text) && !/\?\s*$/.test(text) && !clear && !her.some(h => BOOKED.test(h) && !/\?/.test(h))){
     if (!theirs) wrong.push('It is not booked yet: you still need the ten-digit phone number. Ask for it.');
@@ -234,22 +238,55 @@ export function check(text, { type = 'hotel', guest = [], her = [] } = {}){
 const NIGHT = { ek: 1, 'एक': 1, 'वन': 1, do: 2, 'दो': 2, 'टू': 2, teen: 3, 'तीन': 3, 'थ्री': 3, chaar: 4, 'चार': 4, 'फोर': 4, paanch: 5, 'पांच': 5, 'पाँच': 5, 'फाइव': 5, 'छह': 6, 'सात': 7 };
 export function notes(guest, her, type){
   const last = guest[guest.length - 1] || '', all = guest.join(' . '), out = [];
-  let nights = 0; for (const t of [...guest, ...her.slice(-1)]) for (const m of t.toLowerCase().matchAll(/([\p{L}\p{M}]+|\d{1,2}) (?:nights?|raat|रातें|रात|नाइट्स?|नाईट)/gu)) nights = +m[1] || ENGLISH[m[1]] || NIGHT[m[1]] || nights;
+  const nights = nightsSaid([...guest, ...her.slice(-1)]);
   const asked = ROOM[type].map((r, i) => r.test(last) ? i : -1).filter(i => i >= 0), before = ROOM[type].map((r, i) => r.test(all) || her.slice(-1).some(h => r.test(h)) ? i : -1).filter(i => i >= 0);
   const price = /tax|gst|total|how much|cost|price|rate|amount|टैक्स|जीएसटी|टोटल|कितन|रेट|प्राइस|पैसे|बिल|bill/i.test(last), rooms = asked.length ? asked : before.length < 3 ? before : [];
   if (price && nights > 1 && nights <= NIGHTS) for (const i of rooms.length ? rooms : [0, 1, 2]){ const [room, rate] = RATES[type][i]; out.push(`${room}, ${nights} nights: ${comma(rate * nights)}, with GST ${comma(taxed(rate * nights, rate))}`); }
   if (price && /\b(two|2) rooms|both|दो (?:रूम|कमरे|room)|दोनों/i.test(all)) RATES[type].forEach(([p, x], i) => RATES[type].slice(i).forEach(([q, y]) => { const k = nights || 1; out.push(`${p === q ? 'two ' + p + 's' : p + ' and ' + q}, ${k} night${k > 1 ? 's' : ''}: ${comma((x + y) * k)}, with GST ${comma(taxed(x * k, x) + taxed(y * k, y))}`); }));
   // What the guest has already told her, so she never asks twice.
-  const has = [], on = [], said = guest.map(t => dates(figures(t), on)).join(' . '), date = on.filter(Boolean).pop(), word = [[2, /day after tomorrow|parso|परसों|परसो/i], [1, /tomorrow|\bkal\b|कल|टुमॉरो/i], [0, /\btoday|tonight|\baaj\b|आज/i]].find(x => x[1].test(said));
-  if (date || word) has.push('from ' + written(date || dayOn(word[0])).replace(/^\S+ /, ''));
-  if (nights) has.push(nights + (nights > 1 ? ' nights' : ' night'));
-  const people = [...all.toLowerCase().matchAll(/([\p{L}\p{M}]+|\d{1,2}) (?:people|persons?|guests?|adults?|of us|log\b|लोग|जने|गेस्ट|एडल्ट)/gu)].map(m => +m[1] || ENGLISH[m[1]] || NIGHT[m[1]]).filter(Boolean).pop(); if (people) has.push(people + ' guests');
-  const mine = ROOM[type].map((r, i) => r.test(all) ? i : -1).filter(i => i >= 0); if (mine.length === 1) has.push(RATES[type][mine[0]][0]);
-  if (has.length > 1 || has.length && /name|naam|नाम|nights|रात|how many|कितने लोग|room चाहिए/i.test(her.slice(-1)[0] || '')) out.push('they have already told you: ' + has.join(', '));
+  const b = booking(guest, her, type), has = [b.date && 'from ' + b.date, b.nights && b.nights + (b.nights > 1 ? ' nights' : ' night'), b.guests && b.guests + ' guests', b.rooms > 1 && b.rooms + ' rooms in all', b.room].filter(Boolean);
+  if (has.length > 1 || has.length && her.length > 1) out.push('they have already told you: ' + has.join(', '));
   const no = unknown(last, type); if (no.length) out.push(`the facts don't mention ${no.join(' or ')}, so you're not sure and will check with the team`);
   const theirs = phoneOf(guest); if (theirs) out.push(`the guest's phone number is ${theirs.slice(0, 5)} ${theirs.slice(5)}`);
   else { const some = guest.slice(-2).flatMap(runs).filter(r => r.length >= 4).join(''); if (some) out.push(`the guest has given only ${some.length} digits of the phone number so far; ask for the full number again`); }
   return out;
+}
+
+const count = (w) => +w || ENGLISH[w] || NIGHT[w] || (hindiN(w) < 60 ? hindiN(w) : 0) || 0;
+function nightsSaid(texts){ let n = 0; for (const t of texts) for (const m of t.toLowerCase().matchAll(/([\p{L}\p{M}]+|\d{1,2}) (?:nights?|raat|रातें|रातों|रात|नाइट्स?|नाईट)/gu)) n = count(m[1]) || n; return n; }
+// How far the booking has got.
+export function booking(guest, her, type = 'hotel'){
+  const all = guest.join(' . '), low = all.toLowerCase(), on = [], said = guest.map(t => dates(figures(t), on)).join(' . '), date = on.filter(Boolean).pop();
+  const word = [[2, /day after tomorrow|parso|परसों|परसो/i], [1, /tomorrow|\bkal\b|कल|टुमॉरो/i], [0, /\btoday|tonight|\baaj\b|आज/i]].find(x => x[1].test(said));
+  // A bare answer ("two", "दो लोग") belongs to the question she had just asked.
+  const answer = (q) => { for (let i = 0; i < her.length; i++) if (q.test(her[i]) && guest[i + (guest.length > her.length ? guest.length - her.length : 0)]){ const g = guest[i + (guest.length > her.length ? guest.length - her.length : 0)].toLowerCase().replace(/[^\p{L}\p{M}\p{N} ]+/gu, ' ').trim().split(/\s+/); const v = g.length < 5 && g.map(count).find(Boolean); if (v) return v; } return 0; };
+  const people = [...low.matchAll(/([\p{L}\p{M}]+|\d{1,2}) (?:people|persons?|guests?|adults?|of us|log\b|लोग|लोगों|जने|गेस्ट|एडल्ट)/gu)].map(m => count(m[1])).filter(Boolean).pop();
+  const last = guest.map(t => [...t.toLowerCase().matchAll(/([\p{L}\p{M}]+|\d{1,2}) (?:rooms?|रूम|कमरे|कमरा)(?![\p{L}\p{M}])/gu)].map(m => count(m[1])).reduce((a, b) => a + b, 0)).filter(Boolean).pop() || 0;
+  const mine = ROOM[type].map((r, i) => r.test(all) ? i : -1).filter(i => i >= 0);
+  const named = /\b(?:my name is|name is|i am|i'm|this is|naam)\b|मेरा नाम|नाम .{2,30} है/i.test(all) || her.some((h, i) => /\bname\b|नाम/i.test(h) && /\?|बताइए|बताइये/.test(h) && i < her.length && guest.length >= her.length && guest[guest.length - her.length + i] && !/\?/.test(guest[guest.length - her.length + i]));
+  return { date: date || word ? written(date || dayOn(word[0])).replace(/^\S+ /, '') : '', nights: nightsSaid(guest) || answer(/how many nights|कितनी रात/i), guests: people || answer(/how many (?:of you|people|guests)|कितने लोग/i), rooms: last, room: mine.length ? RATES[type][mine[mine.length - 1]][0] : '', name: named, phone: phoneOf(guest) };
+}
+
+// ---- Keeping it short
+
+const ASKED = { date: /\bdates?\b|which day|\bwhen\b|तारीख|कौन.?से दिन|किस दिन|\bकब\b/i, nights: /nights?|रात/i, guests: /guests?|people|how many of you|adults|लोग|मेहमान|बच्चे/i, room: /which room|what room|room type|कौन.?सा (?:room|रूम)|कौन.?से (?:room|रूम)/i, name: /\bnames?\b|नाम/i, phone: /phone|mobile|contact|फ़?ोन|फोन|मोबाइल|\bnumber\b/i };
+const NEXT = {
+  English: { date: 'Which date would you like?', nights: 'For how many nights?', guests: 'How many of you?', room: 'Which room would you like?', name: 'May I have your name?', phone: 'And your phone number?' },
+  Hindi: { date: 'किस date से चाहिए?', nights: 'कितनी रात के लिए?', guests: 'कितने लोग होंगे?', room: 'कौन सा room चाहिए?', name: 'आपका नाम?', phone: 'आपका phone number?' }
+};
+const PLAIN = [[/(?:^|\s)(?:please|कृपया)(?:\s+(?:बताइए|बताइये|बताएं|बताएँ|बता दीजिए))?(?:\s+कि)?\s*,?(?=\s|$)/gi, ' '], [/धन्यवाद/g, 'शुक्रिया'], [/अलविदा/g, 'नमस्ते'], [/(?:मुझे )?(?:माफ़|माफ|क्षमा) (?:कीजिए|कीजिएगा|करें|करना)/g, 'sorry'], [/प्रति रात/g, 'एक रात का'], [/उपलब्ध (?:है|हैं)/g, 'मिल जाएगा'],
+  [/मेहमानों|मेहमान/g, 'लोग'], [/तारीखें|तारीख़ें/g, 'dates'], [/तारीख़?/g, 'date'], [/(^|\s)कुल(?=\s)/g, '$1'], [/(^|\s)व(?=\s)/g, '$1और'], [/सहित/g, 'मिलाकर'], [/क्रमशः/g, ''], [/फ़ोन|फोन/g, 'phone'], [/नंबर|नम्बर/g, 'number'], [/रूम्स|रूम/g, 'room'], [/होटल/g, 'hotel'], [/टीम/g, 'team'], [/बुकिंग/g, 'booking'], [/बुक(?= )/g, 'book'], [/टैक्स/g, 'tax'], [/मुफ़्त|मुफ्त|नि:?शुल्क/g, 'free']];
+// Everyday words, and one question at a time: if she asks for several things, or for something the guest
+// has already said, she asks only for the next thing that is missing.
+export function brief(sentence, { language = 'English', guest = [], her = [], type = 'hotel' } = {}){
+  if (/[\u0900-\u0963]/.test(sentence)) for (const [a, b] of PLAIN) sentence = sentence.replace(a, b);
+  sentence = sentence.replace(/\s+([,.!?।])/g, '$1').replace(/^[\s,]+/, '').replace(/\s+/g, ' ').trim();
+  const asks = Object.keys(ASKED).filter(k => ASKED[k].test(sentence)), reading = PHONE.test(sentence); PHONE.lastIndex = 0;
+  if (reading || !asks.length || !/\?|बताइए|बताइये|tell me|let me know|share|need your/i.test(sentence) || /(?:book|बुक)[^?]*\?$/i.test(sentence) && asks.length < 2) return sentence;
+  const b = booking(guest, her, type), missing = ['date', 'nights', 'guests', 'room', 'name', 'phone'].filter(k => !b[k]), words = NEXT[language === 'Hindi' ? 'Hindi' : 'English'];
+  if (asks.length < 2 && !b[asks[0]] || !missing.length) return sentence;
+  const first = asks.length > 1 ? asks.find(k => missing.includes(k)) || missing[0] : missing[0];
+  return words[first];
 }
 
 // Something the guest is asking for that isn't in the facts: she is told before she answers.

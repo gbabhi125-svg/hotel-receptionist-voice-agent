@@ -10,7 +10,7 @@ import http from 'node:http';
 import https from 'node:https';
 import { WebSocket } from 'ws';
 import { callLanguage, saidBye } from './_words.js';
-import { check, notes, spoken } from './_facts.mjs';
+import { brief, check, notes, spoken } from './_facts.mjs';
 import { AVA_VOICES } from './_voices.js';
 import { toPhone, unpack, pack, onlyGuest } from './_sound.js';
 
@@ -25,17 +25,18 @@ export const hasOwn = () => Boolean(process.env.DEEPGRAM_API_KEY && process.env.
 
 // Who does the thinking, best first. Each has its own allowance; when one is used up or slow to answer, the
 // next takes that reply. The same checks apply to all of them.
+// Dollars per million tokens read and written.
 const BRAINS = [
-  { name: 'gpt-oss-120b', url: GROQ, model: 'openai/gpt-oss-120b', key: 'GROQ_API_KEY', extra: { reasoning_effort: 'low' } },
-  { name: 'qwen', url: GROQ, model: 'qwen/qwen3.8-27b', key: 'GROQ_API_KEY', extra: { reasoning_effort: 'none' } },
-  { name: 'gpt-oss-20b', url: GROQ, model: 'openai/gpt-oss-20b', key: 'GROQ_API_KEY', extra: { reasoning_effort: 'low' } },
-  { name: 'flash-lite', url: GOOGLE, model: 'gemini-3.5-flash-lite', key: 'GEMINI_API_KEY', extra: { reasoning_effort: 'none' } }
+  { name: 'gpt-oss-120b', url: GROQ, model: 'openai/gpt-oss-120b', key: 'GROQ_API_KEY', read: 0.33, write: 0.71, extra: { reasoning_effort: 'low' } },
+  { name: 'qwen', url: GROQ, model: 'qwen/qwen3.8-27b', key: 'GROQ_API_KEY', read: 0.8, write: 4, hindi: true, extra: { reasoning_effort: 'none' } },      // the more natural Hindi
+  { name: 'gpt-oss-20b', url: GROQ, model: 'openai/gpt-oss-20b', key: 'GROQ_API_KEY', read: 0.17, write: 0.36, extra: { reasoning_effort: 'low' } },
+  { name: 'flash-lite', url: GOOGLE, model: 'gemini-3.5-flash-lite', key: 'GEMINI_API_KEY', read: 0.3, write: 2.5, extra: { reasoning_effort: 'none' } }
 ];
 const FULL = 1900;            // a reply needs about this much of the minute's allowance
 const SLOW_MS = 800;          // no answer by then: the next one is asked too
 
-// Prices in rupees, at 93.5 to the dollar: a minute of listening, a million tokens read and written, a character spoken.
-const PRICE = { hear: 0.0048 * 93.5, read: 0.33 * 93.5 / 1e6, write: 0.71 * 93.5 / 1e6, speak: 50 * 93.5 / 1e6 };
+// Prices in rupees, at 93.5 to the dollar: a minute of listening, a character spoken.
+const PRICE = { hear: 0.0048 * 93.5, speak: 50 * 93.5 / 1e6 };
 
 const PAUSE_MS = 250;         // silence after which she starts to work out a reply
 const QUIET_MS = 1100;        // no new words for this long also counts, for a guest in a noisy place
@@ -51,10 +52,12 @@ const onlyNods = (text) => plain(text).every(w => NODS.has(w));
 const NUMBER = { zero: 1, oh: 1, one: 1, two: 1, three: 1, four: 1, five: 1, six: 1, seven: 1, eight: 1, nine: 1, double: 1, triple: 1, 'जीरो': 1, 'ज़ीरो': 1, 'वन': 1, 'टू': 1, 'थ्री': 1, 'फोर': 1, 'फ़ोर': 1, 'फाइव': 1, 'फाइव्ह': 1, 'सिक्स': 1, 'सेवन': 1, 'एट': 1, 'नाइन': 1, 'एक': 1, 'दो': 1, 'तीन': 1, 'चार': 1, 'पांच': 1, 'पाँच': 1, 'छह': 1, 'सात': 1, 'आठ': 1, 'नौ': 1 };
 const digitsIn = (text) => plain(text).reduce((n, w) => n + (/^\d+$/.test(w) ? w.length : NUMBER[w] || 0), 0);
 const HANGING = /(?:^|\s)(and|or|but|to|the|a|an|for|with|is|my|name is|number is|because|so|from|और|या|लेकिन|मेरा|मेरी|मेरा नाम|नंबर|नंबर है|कि|से|के|की|का|के लिए)[\s,]*$/i;
+// A sentence that has come to its end gets a full stop from the speech recognition; one that hasn't, waits.
 function patience(text){
   const n = digitsIn(text);
   if (n >= 4 && n < 10) return 1500;
-  return HANGING.test(text.replace(/[.।]+$/, '')) ? 1100 : 0;
+  if (HANGING.test(text.replace(/[.।]+$/, ''))) return 1300;
+  return /[.?!।]\s*$/.test(text) ? 300 : 1000;
 }
 
 // Kept open between replies, so none of them waits for a new connection.
@@ -78,7 +81,7 @@ export class OwnAgent extends EventEmitter {
   #done = []; #now = []; #used = 0; #before = ''; #quiet = null; #guest = false; #lastWord = 0;
   #turn = null; #until = 0;
   #count = { turns: 0, read: 0, written: 0, spoken: 0, fixed: 0 }; #times = []; #hello = ''; #by = {};
-  #lost = ''; #near = null; #mouth = null; #waiting = []; #n = 0; #mouthFalls = 0;
+  #thought = 0; #lost = ''; #near = null; #mouth = null; #waiting = []; #n = 0; #mouthFalls = 0;
 
   constructor(){ super(); setImmediate(() => { this.readyState = 1; this.#tell({ type: 'Welcome' }); }); }
 
@@ -236,15 +239,17 @@ export class OwnAgent extends EventEmitter {
       const before = messages[messages.length - 1];
       if (before.role === m.role) before.content += ' ' + m.content; else messages.push({ role: m.role, content: m.content });
     }
-    const stop = new AbortController(), res = await this.#brain(messages, AbortSignal.any([t.stop.signal, stop.signal]));
+    const stop = new AbortController(), res = await this.#brain(messages, AbortSignal.any([t.stop.signal, stop.signal]), t.language === 'Hindi');
     let rest = '', waiting = '', usage = null, text = '';
     // One sentence at a time: checked, put right, and only then sent to be spoken.
     const pass = (sentence) => {
       if (t.parts.length > 2) return true;      // three sentences is plenty on a phone
       if (!saidBye(t.heard) && /शुभ (?:रात्रि|दिन|यात्रा)|good ?night|have a (?:good|great|nice|lovely|wonderful|pleasant)|see you|take care|नमस्ते/i.test(sentence) && t.text) return true;      // no goodbye before the guest's
-      sentence = sentence.replace(/धन्यवाद/g, 'शुक्रिया').replace(/अलविदा/g, 'नमस्ते').replace(/कृपया/g, 'please').replace(/(?:मुझे )?(?:माफ़|माफ|क्षमा) (?:कीजिए|कीजिएगा|करें|करना)/g, 'sorry').replace(/प्रति रात/g, 'एक रात का').replace(/उपलब्ध (?:है|हैं)/g, 'मिल जाएगा');
+      if (t.asked) return true;      // one question, then it's the guest's turn
+      sentence = brief(sentence, { language: t.language, guest, her, type });
+      if (!sentence) return true;
       const { text: right, wrong } = check(sentence, { type, guest, her: [...her, t.text] });
-      if (!wrong.length){ if (right !== sentence.trim() && right.replace(/\s/g, '') !== sentence.replace(/\s/g, '')) this.#count.fixed++; this.#part(t, right); return true; }
+      if (!wrong.length){ if (right !== sentence.trim() && right.replace(/\s/g, '') !== sentence.replace(/\s/g, '')) this.#count.fixed++; this.#part(t, right); t.asked = /\?\s*$/.test(right); return true; }
       console.log('Not said:', sentence.trim().slice(0, 160), '|', wrong.join(' ').slice(0, 200)); this.#count.fixed++;
       // The first sentence was fine and is already on its way: she just leaves the wrong one out.
       if (!t.text) t.again = { text: sentence.trim(), wrong };
@@ -266,21 +271,21 @@ export class OwnAgent extends EventEmitter {
           const one = waiting.match(/^([\s\S]{6,}?(?<!\b(?:a|p|Rs|Mr|Dr|Mrs|No|a\.m|p\.m))[.!?।]+)\s+(?=\S)/);
           if (!one || t.over) break;
           waiting = waiting.slice(one[0].length);
-          if (!pass(one[1]) && t.again && !t.text){ stop.abort(); this.#spent(usage, messages, text); return; }
+          if (!pass(one[1]) && t.again && !t.text){ stop.abort(); this.#spent(usage, messages, text, res.brain); return; }
         }
       }
     }
-    this.#spent(usage, messages, text); if (process.env.LOG_TURNS !== '0') console.log('TURN', t.language, t.heard, '=>', text);
+    this.#spent(usage, messages, text, res.brain); if (process.env.LOG_TURNS !== '0') console.log('TURN', t.language, t.heard, '=>', text);
     if (waiting.trim() && !t.over) pass(waiting);
   }
-  #spent(usage, messages, text){
-    this.#count.read += usage ? usage.prompt_tokens : Math.round(messages.reduce((a, m) => a + m.content.length, 0) / 3.3);
-    this.#count.written += usage ? usage.completion_tokens : 40 + Math.round(text.length / 3);
+  #spent(usage, messages, text, b){
+    const read = usage ? usage.prompt_tokens : Math.round(messages.reduce((a, m) => a + m.content.length, 0) / 3.3), wrote = usage ? usage.completion_tokens : 40 + Math.round(text.length / 3);
+    this.#count.read += read; this.#count.written += wrote; this.#thought += (read * b.read + wrote * b.write) * 93.5 / 1e6;
   }
 
   // Asks the first brain that has room, and the next one too if that is slow or says no.
-  #brain(messages, signal){
-    const now = Date.now(), able = BRAINS.filter(b => process.env[b.key]), free = able.filter(b => !(b.until > now));
+  #brain(messages, signal, hindi){
+    const now = Date.now(), able = BRAINS.filter(b => process.env[b.key]).sort((a, b) => hindi ? !!b.hindi - !!a.hindi : 0), free = able.filter(b => !(b.until > now));
     const line = free.length ? free : able.slice(-1), stops = [];
     return new Promise((ok, no) => {
       let at = -1, open = 0, won = false, timer, last;
@@ -297,7 +302,7 @@ export class OwnAgent extends EventEmitter {
           if (won){ res.destroy(); return; }
           won = true; clearTimeout(timer); stops.forEach(x => { if (x !== stop) x.abort(); });
           this.#by[b.name] = (this.#by[b.name] || 0) + 1; if (at) console.log('Thinking:', b.name, Date.now() - from, 'ms');
-          ok(res);
+          res.brain = b; ok(res);
         }, e => {
           open--; if (won || signal.aborted){ if (signal.aborted && !won) no(e); return; }
           last = e; if (e.status === 429 || e.status >= 500 || e.status === 403) b.until = Date.now() + (e.wait ? e.wait * 1000 : 20000);
@@ -412,7 +417,7 @@ export class OwnAgent extends EventEmitter {
   // What the call cost and how long she took: to her first word written / to her first sound.
   report(){
     const a = this.#s ? this.#s.audio.input : { sample_rate: 16000 }, minutes = this.#sent / (a.sample_rate * (a.encoding === 'mulaw' ? 1 : 2)) / 60, c = this.#count;
-    const hear = minutes * PRICE.hear, think = c.read * PRICE.read + c.written * PRICE.write, speak = c.spoken * PRICE.speak, all = hear + think + speak, long = (Date.now() - this.#began) / 60000;
+    const hear = minutes * PRICE.hear, think = this.#thought, speak = c.spoken * PRICE.speak, all = hear + think + speak, long = (Date.now() - this.#began) / 60000;
     return `Own ₹${all.toFixed(2)} = ₹${(all / long).toFixed(2)}/min (hearing ${hear.toFixed(2)}, thinking ${think.toFixed(2)}, speaking ${speak.toFixed(2)}) ${JSON.stringify(c)} by ${JSON.stringify(this.#by)} greeting ${this.#hello} replies ${this.#times.join(' ')}`;
   }
 }
