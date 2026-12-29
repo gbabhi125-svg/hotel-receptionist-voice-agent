@@ -1,10 +1,10 @@
 // Sini's cloned voice. The speaker is a real woman recorded for Rasa by AI4Bharat (CC BY 4.0), a set made for
-// building synthetic voices. Three of her conversation clips go along with each request to Fish Audio, so the
-// voice is never saved on a public list.
+// building synthetic voices. Her voice is saved once as a private voice on Fish Audio, never on its public list.
 
 import { part } from './human.mjs';
 
-const SPEAK = process.env.FISH_URL || 'https://api.fish.audio/v1/tts';
+const FISH = process.env.FISH_URL || 'https://api.fish.audio', NAME = 'sini-rasa-hi-f';
+const key = () => ({ Authorization: 'Bearer ' + process.env.FISH_API_KEY });
 export const hasClone = () => Boolean(process.env.FISH_API_KEY);
 
 const CLIPS = [
@@ -28,9 +28,28 @@ export function packed(v){
   const keys = Object.keys(v); return Buffer.concat([head(0x80, 16, [0, 0xde, 0xdf], keys.length), ...keys.flatMap(k => [packed(k), packed(v[k])])]);
 }
 
-export async function speak(text, { format = 'pcm', signal, model = process.env.FISH_MODEL || 's3-pro-free' } = {}){
-  const r = await fetch(SPEAK, { method: 'POST', signal, headers: { Authorization: 'Bearer ' + process.env.FISH_API_KEY, 'Content-Type': 'application/msgpack', model },
-    body: packed({ text, references: await herClips(), format, ...(format === 'mp3' ? {} : { sample_rate: 24000 }), latency: 'balanced', chunk_length: 200, normalize: true }) });
+// Her saved voice: found by name, or made the first time. Only ever private.
+let saved = null;
+export const herVoice = () => saved = saved || (async () => {
+  if (process.env.FISH_VOICE) return process.env.FISH_VOICE;
+  const mine = await fetch(FISH + '/model?self=true&page_size=50&title=' + NAME, { headers: key() }).then(r => r.json()).catch(() => ({}));
+  const had = (mine.items || []).find(x => x.title === NAME && x.visibility === 'private' && x.state === 'trained');
+  if (had) return had._id;
+  const form = new FormData(), clips = await herClips();
+  for (const [k, v] of Object.entries({ type: 'tts', title: NAME, description: 'Rasa by AI4Bharat, CC BY 4.0', visibility: 'private', train_mode: 'fast', enhance_audio_quality: 'false' })) form.append(k, v);
+  clips.forEach((c, i) => { form.append('voices', new Blob([c.audio], { type: 'audio/flac' }), `clip${i}.flac`); form.append('texts', c.text); });
+  const r = await fetch(FISH + '/model', { method: 'POST', headers: key(), body: form }), said = await r.text();
+  if (!r.ok) throw new Error('Saving her voice: ' + r.status + ' ' + said.replace(/\s+/g, ' ').slice(0, 200));
+  const made = JSON.parse(said);
+  if (made.visibility && made.visibility !== 'private'){ await fetch(FISH + '/model/' + made._id, { method: 'DELETE', headers: key() }); throw new Error('Fish would not keep her voice private'); }
+  console.log('Voice saved', made._id, made.visibility, made.state);
+  return made._id;
+})().catch(e => { saved = null; throw e; });
+
+export async function speak(text, { format = 'pcm', signal, sent = false, model = process.env.FISH_MODEL || 's3-pro-free' } = {}){
+  const who = sent ? { references: await herClips() } : { reference_id: await herVoice() };
+  const r = await fetch(FISH + '/v1/tts', { method: 'POST', signal, headers: { ...key(), 'Content-Type': 'application/msgpack', model },
+    body: packed({ text, ...who, format, ...(format === 'mp3' ? {} : { sample_rate: 24000 }), latency: 'balanced', chunk_length: 200, normalize: true }) });
   if (!r.ok) throw new Error('Fish ' + r.status + ' ' + (await r.text()).replace(/\s+/g, ' ').slice(0, 200));
   return r;
 }
