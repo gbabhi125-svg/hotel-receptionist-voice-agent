@@ -29,7 +29,7 @@ const BRAINS = [
   { name: 'flash-lite 3.1', model: 'gemini-3.1-flash-lite', read: 0.25, write: 1.5, extra: { reasoning_effort: 'none' } }
 ].map(b => ({ ...b, url: THINK, key: 'GEMINI_API_KEY' }));
 const FULL = 1900;            // a reply needs about this much of the minute's allowance
-const SLOW_MS = 1000;         // no answer by then: the next one is asked too
+const SLOW_MS = 750;          // no answer by then: the next one is asked too
 
 // Prices in rupees, at 93.5 to the dollar: a minute of listening, a character spoken.
 const PRICE = { hear: 0.0048 * 93.5, speak: 50 * 93.5 / 1e6 };
@@ -298,7 +298,7 @@ export class OwnAgent extends EventEmitter {
         if (won || signal.aborted) return;
         if (++at >= line.length){ if (!open) no(last || new Error('nobody to ask')); return; }
         const b = line[at], stop = new AbortController(), from = Date.now(); stops.push(stop); open++;
-        timer = setTimeout(() => { b.until = Date.now() + 20000; next(); }, SLOW_MS);
+        timer = setTimeout(next, SLOW_MS);
         ask(b.url, { Authorization: 'Bearer ' + process.env[b.key] }, { model: b.model, messages, stream: true, stream_options: { include_usage: true }, temperature: 0.4, max_tokens: 250, ...b.extra }, AbortSignal.any([signal, stop.signal])).then(res => {
           open--;
           const left = Number(res.headers['x-ratelimit-remaining-tokens']), of = Number(res.headers['x-ratelimit-limit-tokens']);
