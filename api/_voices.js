@@ -11,7 +11,11 @@ export const AVA_VOICES = {
   preeti: '92da9281-7cf3-4c61-be0f-face03a3312f',
   shailika: 'b3610b4c-0fd6-4912-89d1-ace6cb6054dd',
   arushi: '95d51f79-c397-46f9-b49a-23763d3eaa2d',
-  siya: '4459a9a5-69d6-4680-b970-e13dc51845b6'
+  siya: '4459a9a5-69d6-4680-b970-e13dc51845b6',
+  aadhya: 'f91ab3e6-5071-4e15-b016-cde6f2bcd222',
+  esha: '72656902-fb4b-4c31-af52-c3b68e2cae26',
+  anita: '209d9a43-03eb-40d8-a7b7-51a6d54c052f',
+  kavita: '56e35e2d-6eb6-4226-ab8b-9776515a7094'
 };
 
 // Other languages: one Deepgram Flux voice each. Malayalam and Punjabi have none.
