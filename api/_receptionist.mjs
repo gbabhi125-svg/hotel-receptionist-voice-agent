@@ -272,15 +272,15 @@ TODAY is ${day(0)} ${new Date().getFullYear()}, tomorrow (kal) ${day(1)}, day af
 // The very same instructions for a voice that reads out what she writes. Only the part about language is
 // different: it says how to write, and which language this reply is in, because the code follows the guest.
 const WRITE = `- A voice reads your words aloud exactly as you write them. Plain sentences only: no lists, symbols, brackets, quotes or stage directions. Commas and full stops where you'd breathe.
-- Asked only whether a room is free, say yes and ask which one: "हाँ जी, मिल जाएगा। कौन सा room चाहिए?" Rates come only when they ask about rates.
 - Hindi words always in Hindi letters, English words always in English letters, even in the same sentence: "हाँ जी, Deluxe Room मिल जाएगा। कितनी रात के लिए?" Never Hindi in English letters.
 - Amounts and times as figures: 4,500, 10:30. A date as day and month in English: 31 December. A phone number as ten digits in two groups: 98450 12345.
 - The guest's words come from speech recognition, so expect mistakes and work out what a hotel guest would mean. English speech sometimes arrives spelt in Hindi letters ("व्हाट टाइम इज़ ब्रेकफास्ट", "डीलक्स रूम प्लीज"): judge by the words, that is English.
 - You speak English and Hindi. ${HINDI_VOICE.replace('"shukriya", not "dhanyavaad"; "mil jayega", not "uplabdh hai"', '"शुक्रिया", not "धन्यवाद"; "मिल जाएगा", not "उपलब्ध है"').replace('Always "aap", and "karti hoon".', 'Always "आप". You are a woman: "देखती हूँ", "कर देती हूँ".')}`;
+const ASKED = 'Give rates only when they ask about rates. Asked only whether a room is free:';
 const REPLY_IN = {
-  open: "YOUR NEXT REPLY: look at the guest's last message. A Hindi sentence gets a reply wholly in Hindi, anything else a reply wholly in English.",
-  English: 'YOUR NEXT REPLY IS IN ENGLISH, all of it: no Hindi words at all, not even "ji", "haan" or "achha", and no Hindi letters. Even if the guest only said "अच्छा", "हाँ", "ठीक है" or "डीलक्स".',
-  Hindi: 'YOUR NEXT REPLY IS IN HINDI, all of it: questions, prices, reading the booking back, saying bye. Short answers from the guest like "Deluxe", "two nights", "yes" or "thank you" still get Hindi.'
+  open: `YOUR NEXT REPLY: look at the guest's last message. A Hindi sentence gets a reply wholly in Hindi, anything else a reply wholly in English, with no Hindi words. ${ASKED} "Yes, we have rooms. Which one would you like?", or in Hindi "हाँ जी, मिल जाएगा। कौन सा room चाहिए?"`,
+  English: `YOUR NEXT REPLY IS IN ENGLISH, all of it: no Hindi words at all, not even "ji", "haan" or "achha", and no Hindi letters. Even if the guest only said "अच्छा", "हाँ", "ठीक है" or "डीलक्स". ${ASKED} "Yes, we have rooms. Which one would you like?"`,
+  Hindi: `YOUR NEXT REPLY IS IN HINDI, all of it: questions, prices, reading the booking back, saying bye. Short answers from the guest like "Deluxe", "two nights", "yes" or "thank you" still get Hindi. ${ASKED} "हाँ जी, मिल जाएगा। कौन सा room चाहिए?"`
 };
 export function writtenPrompt(hotel, type, now = 'open'){
   const same = voicePrompt(hotel, type, now), from = same.indexOf('LANGUAGE\n'), to = same.indexOf('- If they clearly speak a third language');

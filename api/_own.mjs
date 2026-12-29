@@ -5,7 +5,7 @@
 // It is wrapped to look like the Deepgram connection the phone line and the website already use
 // (same messages in and out), so everything around it stays the same.
 
-import { EventEmitter } from 'node:events';
+import { EventEmitter, once } from 'node:events';
 import http from 'node:http';
 import https from 'node:https';
 import { WebSocket } from 'ws';
@@ -96,10 +96,34 @@ class MurfMouth extends EventEmitter {
     if (!m.continue) t.line = t.line.then(() => { this.#turns.delete(id); this.#tell({ type: 'done', context_id: id }); });
     t.line.catch((e) => { if (t.stop.signal.aborted) return; t.stop.abort(); this.#turns.delete(id); this.#tell({ type: 'error', context_id: id, status_code: e.status || 0, title: 'Murf', message: e.message.slice(0, 200) }); });
   }
-  async #fetch(text, signal, go = 0){
+  // Now and then a request hangs. If no sound has come back in 700 ms the same words are asked for again,
+  // and whichever answers first is used.
+  #fetch(text, signal){
     const body = { text: text.replace(/\bSini\b/g, 'सिनी'), voiceId: this.#id, locale: /[\u0900-\u0963]/.test(text.replace(/सिनी/g, '')) ? 'hi-IN' : 'en-IN', model: 'falcon-2.1', format: 'PCM', sampleRate: RATE };
-    try { return await ask(MURF, { 'api-key': process.env.MURF_API_KEY }, body, signal); }
-    catch (e){ if (go > 1 || signal.aborted || e.status && e.status !== 429 && e.status < 500) throw e; await new Promise(r => setTimeout(r, 150)); return this.#fetch(text, signal, go + 1); }
+    return new Promise((ok, no) => {
+      const tries = []; let open = 0, won = false, timer;
+      const go = () => {
+        clearTimeout(timer);
+        if (won || signal.aborted) return;
+        if (tries.length > 2){ timer = setTimeout(() => { if (!won){ tries.forEach(x => x.abort()); no(new Error('no answer')); } }, 2500); return; }
+        const stop = new AbortController(); tries.push(stop); open++;
+        timer = setTimeout(go, 700);
+        ask(MURF, { 'api-key': process.env.MURF_API_KEY }, body, AbortSignal.any([signal, stop.signal])).then(async (res) => {
+          res.on('error', () => {}); await once(res, 'readable');
+          if (won){ res.destroy(); return; }
+          won = true; clearTimeout(timer); tries.forEach(x => { if (x !== stop) x.abort(); });
+          if (tries.length > 1) console.log('Voice asked', tries.length, 'times');
+          ok(res);
+        }).catch((e) => {
+          open--;
+          if (won) return;
+          const final = signal.aborted || e.status && e.status !== 429 && e.status < 500 || tries.length > 2;
+          if (final){ if (!open){ clearTimeout(timer); no(e); } return; }
+          clearTimeout(timer); timer = setTimeout(go, 150);
+        });
+      };
+      go();
+    });
   }
 }
 
@@ -281,14 +305,17 @@ export class OwnAgent extends EventEmitter {
       const { text: right, wrong, again } = check(sentence, { type, guest, her: [...her, t.text] });
       if (!t.twice && again.length && !t.text){ t.twice = true; wrong.push(...again); }
       if (!wrong.length){ if (right !== sentence.trim() && right.replace(/\s/g, '') !== sentence.replace(/\s/g, '')) this.#count.fixed++; this.#part(t, right); t.asked = /\?\s*$/.test(right); return true; }
-      if (process.env.LOG_TURNS) console.log('Not said:', sentence.trim().slice(0, 160), '|', wrong.join(' ').slice(0, 200)); this.#count.fixed++;
+      if (this.#s.live.log) console.log('Not said:', sentence.trim().slice(0, 160), '|', wrong.join(' ').slice(0, 200)); this.#count.fixed++;
       // The first sentence was fine and is already on its way: she just leaves the wrong one out.
       if (!t.text) t.again = { text: sentence.trim(), wrong };
       return false;
     };
     res.setEncoding('utf8');
-    for await (const d of res){
-      rest += d;
+    // It began to answer and then went quiet: the other one is asked instead.
+    let stall; const alive = () => { clearTimeout(stall); stall = setTimeout(() => { if (!t.text && !t.over){ console.log('Went quiet:', res.brain.name); res.brain.until = Date.now() + 30000; stop.abort(); } }, 900); };
+    alive();
+    try { for await (const d of res){
+      alive(); rest += d;
       const got = rest.split(/\r?\n/); rest = got.pop();
       for (const line of got){
         if (!line.startsWith('data:') || line.includes('[DONE]')) continue;
@@ -307,8 +334,8 @@ export class OwnAgent extends EventEmitter {
           if (!pass(one[1]) && t.again && !t.text){ stop.abort(); this.#spent(usage, messages, text, res.brain); return; }
         }
       }
-    }
-    this.#spent(usage, messages, text, res.brain); if (process.env.LOG_TURNS) console.log('TURN', t.language, t.heard, '=>', text);
+    } } finally { clearTimeout(stall); }
+    this.#spent(usage, messages, text, res.brain); if (this.#s.live.log) console.log('TURN', t.language, t.heard, '=>', text);
     // An answer that broke off in the middle is never spoken: the next one is asked instead.
     if (finish !== 'stop' && !t.over){
       console.log('Broke off:', res.brain.name, finish || 'no end'); res.brain.until = Date.now() + 60000;
@@ -393,7 +420,7 @@ export class OwnAgent extends EventEmitter {
   #part(t, text){
     text = text.replace(/[*_#`"“”()[\]]/g, '').replace(/\s+/g, ' ').trim();
     if (!text || t.over) return;
-    const p = { text, spoken: spoken(text) + ' ' };
+    const p = { text, spoken: spoken(text) + ' ' }; t.written ||= Date.now() - t.from;
     t.text += (t.text ? ' ' : '') + text; t.parts.push(p);
     this.#count.spoken += p.spoken.length;
     if (!this.#known(t, p)) this.#ask(t, p.spoken);
@@ -448,14 +475,14 @@ export class OwnAgent extends EventEmitter {
     t.out = true; this.#until = 0;
     if (t.heard){
       this.#count.turns++; this.#language = t.language;
-      this.#times.push(`${t.thought || 0}/${Date.now() - t.from}`);
+      this.#times.push(`${t.thought || 0}/${t.written || 0}/${Date.now() - t.from}`);
       this.#history.push({ role: 'user', content: t.heard });
       this.#tell({ type: 'ConversationText', role: 'user', content: t.heard });
     } else if (!this.#hello) this.#hello = `${Date.now() - t.from} ms`;
     this.#history.push(t.line = { role: 'assistant', content: t.text });
   }
 
-  // What the call cost and how long she took: to her first word written / to her first sound.
+  // What the call cost and how long she took: to her first word written / her first sentence checked / her first sound.
   report(){
     const a = this.#s ? this.#s.audio.input : { sample_rate: 16000 }, minutes = this.#sent / (a.sample_rate * (a.encoding === 'mulaw' ? 1 : 2)) / 60, c = this.#count;
     const hear = minutes * HEAR, think = this.#thought, speak = c.spoken * (this.#s ? MOUTHS[this.#s.live.voice].price : 0) * 93.5 / 1e6, all = hear + think + speak, long = (Date.now() - this.#began) / 60000;

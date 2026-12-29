@@ -12,7 +12,7 @@ const VOICE = 'meera', HOTEL = process.env.PHONE_HOTEL || 'Grand Horizon Hotel';
 
 const daypart = () => { const h = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Kolkata' }).format(new Date())); return h < 12 ? 'good morning' : h < 17 ? 'good afternoon' : 'good evening'; };
 
-export function phoneCall(phone, way, live = true){
+export function phoneCall(phone, way, live = true, log = false){
   if (live === true) live = usual();
   const voice = isOwn(live) && AVA_VOICES[live] ? live : VOICE;      // the backup's voice
   live = live && canLive('en-IN', live) && live;
@@ -104,6 +104,7 @@ export function phoneCall(phone, way, live = true){
   function connect(past = [], pending = ''){
     const settings = callSettings({ hotel: HOTEL, type: 'hotel', lang: 'en-IN', voice, live, messages: past, greeting: past.length || pending ? undefined : `Hi, ${daypart()}! ${HOTEL}, this is Sini. How can I help you?` });
     settings.audio = { input: { encoding: way.encoding, sample_rate: 8000 }, output: { encoding: way.encoding, sample_rate: 8000, container: 'none' } };
+    if (settings.live) settings.live.log = log;
     const mine = agent = openAgent(live);
     agent.on('message', (data, binary) => {
       if (binary){ if (!live) data = way.encoding === 'mulaw' ? pack(ease(unpack(data))) : ease(data); spoke = true; busyAt = Math.max(busyAt, Date.now()) + data.length / way.perMs; play(data); return; }
