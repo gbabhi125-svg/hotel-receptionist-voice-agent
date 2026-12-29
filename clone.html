@@ -23,48 +23,56 @@
   .how button[aria-pressed="true"]{background:rgba(255,255,255,0.14); color:var(--text); font-weight:600;}
   ul{list-style:none; margin:0; padding:0; border:1px solid var(--line); border-radius:20px; background:var(--glass); overflow:hidden;}
   li + li{border-top:1px solid var(--line);}
-  .voice{display:grid; grid-template-columns:24px 1fr auto; align-items:center; gap:12px; width:100%; min-height:72px; padding:12px 16px; border:0; background:none; text-align:left;}
-  .voice.on{background:rgba(127,208,216,0.13);}
-  li{display:grid; grid-template-columns:1fr auto; align-items:center;}
-  .talk{margin-right:16px; padding:11px 16px; border-radius:12px; background:var(--teal); color:#0c1420; font-weight:600; text-decoration:none; white-space:nowrap;}
-  .num{font-size:22px; font-weight:600; color:var(--sand); font-variant-numeric:tabular-nums;}
-  .who{display:block; font-weight:500;}
-  .state{display:block; color:var(--muted); font-size:14px;}
-  .icon{width:40px; height:40px; border-radius:50%; border:1px solid var(--line); display:grid; place-items:center;}
-  .icon svg{width:16px; height:16px; fill:var(--teal);}
+  li{padding:14px 16px 16px;}
+  .who{margin:0 0 10px; font-weight:500;}
+  .pair{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .voice{display:flex; align-items:center; justify-content:center; gap:10px; min-height:48px; border:1px solid var(--line); border-radius:12px; background:rgba(255,255,255,0.05); font-weight:600;}
+  .voice svg{width:14px; height:14px; fill:var(--teal);}
+  .voice.on{background:rgba(127,208,216,0.18); border-color:var(--teal);}
+  #note{min-height:24px; margin:12px 0 0;}
 </style>
 </head>
 <body>
 <div class="stage"></div>
 <main>
   <h1>Sini's cloned voice</h1>
-  <p class="lead">Her voice, saying what a receptionist says. Listen on the website and as a phone call, then tell me if she sounds human.</p>
+  <p class="lead">The same woman, cloned two ways. Play A and B on each line and see which one sounds like a real person.</p>
   <div class="how" role="group" aria-label="How it sounds">
     <button type="button" data-how="site" aria-pressed="true">On the website</button>
     <button type="button" data-how="phone" aria-pressed="false">On a phone call</button>
   </div>
-  <p class="lead" id="note">One moment.</p>
   <ul id="list"></ul>
+  <p class="lead" id="note" role="status"></p>
   <p class="lead" style="margin-top:20px;font-size:14px">Voice cloned from Rasa by AI4Bharat, CC BY 4.0.</p>
 </main>
 <script>
   const PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>', STOP = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5h9v9h-9z"/></svg>';
-  const sounds = {}, list = document.getElementById('list');
+  const LINES = [
+    'Hi, good evening! Grand Horizon Hotel, this is Sini. How can I help you?',
+    'Haan ji, Deluxe Room mil jaayega. Kitni raat ke liye chahiye?',
+    'So, the Deluxe Room is four thousand five hundred a night, and breakfast is included.',
+    'Theek hai Rahul ji, Thursday, thirty-first December se do raat, do log. Book kar doon?',
+    "Oh no, sorry about that. Which room are you in? I'll send someone right away.",
+    'Arre, mere haath mein hota toh kar deti! Rate toh fixed hai, lekin breakfast free hai.',
+    'Hmm, let me check with my team and call you back on that, okay?',
+    'Shukriya Rahul ji, kal milte hain. Namaste!'
+  ];
+  const sounds = {}, list = document.getElementById('list'), note = document.getElementById('note');
   let audio = null, playing = null, how = 'site', turn = 0;
-  const SRC = {};
-  const add = (text, n) => {
-    const li = document.createElement('li'), id = 'line-' + n;
-    SRC[id] = '/api/clone?line=' + n;
-    li.innerHTML = `<button type="button" class="voice"><span class="num">${n + 1}</span><span><span class="who"></span><span class="state">Hear it</span></span><span class="icon">${PLAY}</span></button>`;
-    li.querySelector('.who').textContent = text;
-    li.firstChild.onclick = () => tap(id, li.firstChild);
+  LINES.forEach((text, n) => {
+    const li = document.createElement('li');
+    li.innerHTML = '<p class="who"></p><div class="pair"></div>'; li.firstChild.textContent = text;
+    for (const [name, file] of [['A', 'fish'], ['B', 'sarvam']]){
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'voice'; b.setAttribute('aria-label', `Play voice ${name}, line ${n + 1}`);
+      b.innerHTML = `<span class="icon">${PLAY}</span><span>Voice ${name}</span>`; b.onclick = () => tap(`/clone/${file}-${n}.mp3`, b); li.lastChild.append(b);
+    }
     list.append(li);
-  };
-  const note = document.getElementById('note');
-  fetch('/api/clone').then(r => r.json()).then(d => { if (d.ready) note.remove(); else note.textContent = 'Her voice is not switched on yet.'; d.lines.forEach(add); }).catch(() => { note.textContent = "This didn't load. Please open the page again."; });
+  });
 
-  const state = (row, text, on) => { row.querySelector('.state').textContent = text; row.classList.toggle('on', on); row.querySelector('.icon').innerHTML = on ? STOP : PLAY; };
-  function stop(){ if (!playing) return; const p = playing; playing = null; if (p.node){ p.node.onended = null; try { p.node.stop(); } catch (e) {} } state(p.row, 'Hear the sample again', false); }
+  const state = (row, on) => { row.classList.toggle('on', on); row.querySelector('.icon').innerHTML = on ? STOP : PLAY; };
+  function stop(){ if (!playing) return; const p = playing; playing = null; if (p.node){ p.node.onended = null; try { p.node.stop(); } catch (e) {} } state(p.row, false); }
+  // Both voices play equally loud, because the louder one always seems better.
+  function level(sound){ const d = sound.getChannelData(0); let sum = 0, top = 0; for (const x of d){ sum += x * x; top = Math.max(top, Math.abs(x)); } return Math.min(0.09 / Math.sqrt(sum / d.length), 0.98 / top); }
   // A phone line carries only 8,000 samples a second. Playing it back that way is what a caller hears.
   async function onPhone(sound){
     const off = new OfflineAudioContext(1, Math.ceil(sound.duration * 8000), 8000), src = off.createBufferSource(), low = off.createBiquadFilter();
@@ -75,19 +83,18 @@
     const same = playing && playing.id === id; stop(); if (same) return;
     const mine = ++turn;
     audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume();
-    playing = { id, row }; state(row, sounds[id] ? 'Playing' : 'Speaking it for the first time, a few seconds', true);
+    playing = { id, row }; state(row, true); note.textContent = '';
     try {
       if (!sounds[id]){
-        const r = await fetch(SRC[id]);
-        if (!r.ok) throw new Error('This one didn\'t load. Tap to try again.');
+        const r = await fetch(id); if (!r.ok) throw new Error();
         sounds[id] = { site: await audio.decodeAudioData(await r.arrayBuffer()) };
       }
       if (mine !== turn || !playing) return;
       if (!sounds[id][how]) sounds[id][how] = await onPhone(sounds[id].site);
       if (mine !== turn || !playing) return;
-      const node = audio.createBufferSource(); node.buffer = sounds[id][how]; node.connect(audio.destination); node.onended = stop; node.start();
-      playing.node = node; state(row, 'Playing', true);
-    } catch (e) { if (mine === turn){ playing = null; state(row, e.message, false); } }
+      const node = audio.createBufferSource(), gain = audio.createGain(); node.buffer = sounds[id][how]; gain.gain.value = level(node.buffer);
+      node.connect(gain).connect(audio.destination); node.onended = stop; node.start(); playing.node = node;
+    } catch (e) { if (mine === turn){ stop(); note.textContent = "That one didn't load. Tap it again."; } }
   }
   document.querySelectorAll('.how button').forEach(b => b.onclick = () => { how = b.dataset.how; document.querySelectorAll('.how button').forEach(x => x.setAttribute('aria-pressed', x === b)); const p = playing; if (p){ stop(); tap(p.id, p.row); } });
 </script>
