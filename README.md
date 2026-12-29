@@ -25,12 +25,11 @@ flowchart LR
   A[Guest's browser<br/>mic and speaker] <-->|one WebSocket| B[Relay on Vercel<br/>holds the API keys]
   P[Guest's phone] <-->|Exotel or Vobiz| B
   B <--> C[Gemini Live 1<br/>hears, thinks and speaks]
-  B -.->|if it is busy, same voice| E[Gemini 3.8 Live]
   B -.->|if Google can't take the call| D[Deepgram Voice Agent<br/>Nova-3, Gemini 3.5 Flash-Lite,<br/>Cartesia Sonic 3.6]
 ```
 
 - **One model for English and Hindi calls.** Gemini Live 1 works on the sound itself: it hears the guest, answers in speech, and notices when they cut in.
-- **Backups that need nobody.** If Gemini Live 1 refuses a call, Gemini 3.8 Live takes it in the same voice. If that refuses too, the call carries on with Deepgram, Gemini 3.5 Flash-Lite and Cartesia Sonic 3.6. Other languages and the other voices always use this.
+- **A backup that needs nobody.** If Gemini refuses or drops the call before speaking, the same call carries on with Deepgram, Gemini 3.5 Flash-Lite and Cartesia Sonic 3.6. Other languages and the other voices always use this.
 - **The language is held by code.** When the guest changes language, she moves to a fresh connection with instructions for it and the call so far in writing, in a quiet moment. The last second of sound is replayed to it, so no word is lost.
 - **Cheaper memory.** Google charges for the whole call again with every reply, and past speech costs far more as sound than as text. With `GEMINI_PAID` set, she makes the same move every few replies, which keeps the history in text.
 
@@ -86,7 +85,7 @@ The page needs microphone permission for calls.
 
 ## Current limits
 
-- The demo runs on Google's free plan, which allows a small number of calls a day. After that Gemini 3.8 Live answers in the same voice, and when that runs out too, the last backup answers in a different one.
+- The demo runs on Google's free plan, which allows a small number of calls a day. After that the backup answers, in a different voice.
 - Rooms, prices, hotel rules and bookings are sample data. Nothing is sent to a real booking system.
 - The phone line isn't always on. It is a trial number, so the website is the way to try her.
 - Names and numbers can be misheard, which is why bookings are read back first.

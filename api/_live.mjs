@@ -20,20 +20,14 @@ export const LIVE_VOICE = process.env.LIVE_VOICE || 'hi-in-tutor-7';
 // Sound tokens held before moving, 400 being about 14 seconds of talk. The free plan costs nothing but
 // allows few connections a minute, so there she moves only when the guest changes language.
 const MOVE_AFTER = process.env.GEMINI_PAID ? 400 : Infinity;
-// Both have her voice and the same price list, and each has its own free daily limit. The first
-// answers faster and thinks in fewer tokens; the second takes over when the first won't.
-const MODELS = ['gemini-live-1', 'gemini-3.8-live'];
-const LEVEL = [1, 0.68];      // the second speaks louder; this makes them match
 const REPLAY_MS = 1000;       // sound heard again by the new connection, so no first word is lost
 
 // Dollars per million tokens. "Again" is Google's price for what it recognises from the last reply.
 const PRICE = { hearing: 3, speaking: 12, reading: 0.75, writing: 4.5, hearingAgain: 0.15, readingAgain: 0.0375 };
 
-const level = (b, by) => { if (by !== 1) for (let i = 0; i + 1 < b.length; i += 2) b.writeInt16LE(Math.round(b.readInt16LE(i) * by), i); return b; };
-
 export class LiveAgent extends EventEmitter {
   readyState = 0;
-  #ws = null; #next = null; #settings = null; #calls = []; #recent = []; #closing = false; #stuck = false; #rescues = 0; #model = 0;
+  #ws = null; #next = null; #settings = null; #calls = []; #recent = []; #closing = false; #stuck = false; #rescues = 0;
   #heard = ''; #said = ''; #line = ''; #talking = false; #guest = false; #cut = false; #tool = false; #hushed = false; #held = 0; #language = 'open'; #using = 'open';
   #first = null; #toLine = (b) => b; #fromLine = (b) => b; #rate = 16000; #began = Date.now();
   timeline = []; cost = 0; moves = 0; usage = { turns: 0, input: 0, again: 0, output: 0, thinking: 0 };
@@ -84,8 +78,8 @@ export class LiveAgent extends EventEmitter {
   #connect(ready){
     const s = this.#settings, ws = new WebSocket(URL_, { headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY || '' } });
     ws.on('open', () => this.#put({ setup: {
-      model: 'models/' + MODELS[this.#model],
-      generationConfig: { responseModalities: ['AUDIO'], ...(this.#model ? {} : { thinkingConfig: { thinkingLevel: 'MINIMAL' } }), speechConfig: { languageCode: this.#language === 'Hindi' ? 'hi-IN' : 'en-IN', voiceConfig: { prebuiltVoiceConfig: { voiceName: s.live.voice || LIVE_VOICE } } } },
+      model: 'models/gemini-live-1',
+      generationConfig: { responseModalities: ['AUDIO'], thinkingConfig: { thinkingLevel: 'MINIMAL' }, speechConfig: { languageCode: this.#language === 'Hindi' ? 'hi-IN' : 'en-IN', voiceConfig: { prebuiltVoiceConfig: { voiceName: s.live.voice || LIVE_VOICE } } } },
       systemInstruction: { parts: [{ text: (s.live.prompts ? s.live.prompts[this.#language] : s.live.prompt) + soFar(this.#calls) }] },
       tools: [{ functionDeclarations: [{ name: 'end_call', behavior: 'BLOCKING', description: 'Hang up the phone. Only when the guest has just said bye or thank you and has nothing more to ask, after you have said goodbye.' }] }],
       realtimeInputConfig: { automaticActivityDetection: { startOfSpeechSensitivity: 'START_SENSITIVITY_LOW', endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH', prefixPaddingMs: 60, silenceDurationMs: 500 }, activityHandling: 'START_OF_ACTIVITY_INTERRUPTS' },
@@ -100,12 +94,9 @@ export class LiveAgent extends EventEmitter {
     ws.on('close', (code, why) => {
       if (this.#closing) return;
       const reason = `${code} ${String(why).slice(0, 200)} ${ws.why || ''}`.trim();
-      const other = this.#model + 1 < MODELS.length;
       if (this.#next && ws === this.#next.ws){
-        if (other){ this.#model++; this.#next.ws = this.#connect(this.#next.ready); return; }
         this.#next = null; this.#stuck = true; console.error('Could not move the call, staying put:', reason); if (this.#ws.readyState > 1) this.#gone(); return; }
       if (ws !== this.#ws) return;
-      if (!this.usage.turns && !this.#talking && other){ this.#model++; this.#note('second model'); this.#ws = this.#connect(this.#first); return; }
       this.why = reason; console.error('Gemini closed the line:', reason);
       // The line dropped in the middle of a call: pick it up again where it was.
       if (this.usage.turns && this.#rescues++ < 3) this.#move(true); else this.#gone();
@@ -167,7 +158,7 @@ export class LiveAgent extends EventEmitter {
         if (!p.inlineData || !p.inlineData.data) continue;
         this.#passOn();
         this.#talking = true; this.#guest = false;
-        const sound = this.#toLine(level(Buffer.from(p.inlineData.data, 'base64'), LEVEL[this.#model]));
+        const sound = this.#toLine(Buffer.from(p.inlineData.data, 'base64'));
         if (sound.length) this.emit('message', sound, true);
       }
       if (c.turnComplete){
@@ -191,7 +182,7 @@ export class LiveAgent extends EventEmitter {
     const last = this.timeline[this.timeline.length - 1];
     if (last && last.k === k) last.n++; else if (this.timeline.length < 500) this.timeline.push({ k, t: Date.now() - this.#began, n: 1 });
   }
-  report(){ return `${MODELS[this.#model]} $${this.cost.toFixed(4)} ${JSON.stringify({ ...this.usage, moves: this.moves })} "${this.hello || ''}" ${this.timeline.map(x => x.k + (x.n > 1 ? '*' + x.n : '') + '@' + (x.t / 1000).toFixed(1)).join(' ')}`; }
+  report(){ return `Gemini $${this.cost.toFixed(4)} ${JSON.stringify({ ...this.usage, moves: this.moves })} "${this.hello || ''}" ${this.timeline.map(x => x.k + (x.n > 1 ? '*' + x.n : '') + '@' + (x.t / 1000).toFixed(1)).join(' ')}`; }
 
   #count(u){
     const by = (list, kind) => (list || []).filter(x => (x.modality || '').toUpperCase() === kind).reduce((a, x) => a + (x.tokenCount || 0), 0);

@@ -36,6 +36,6 @@ const server = http.createServer((req, res) => {
 new WebSocketServer({
   server, maxPayload: 128 * 1024,
   verifyClient: ({ req }) => allowed(new URL(req.url, 'http://x').searchParams.get('pass'))
-}).on('connection', (phone) => phoneCall(phone, VOBIZ, true));
+}).on('connection', (phone) => phoneCall(phone, VOBIZ));
 
 export default server;
