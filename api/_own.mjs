@@ -246,7 +246,7 @@ export class OwnAgent extends EventEmitter {
       if (!sentence) return true;
       const { text: right, wrong } = check(sentence, { type, guest, her: [...her, t.text] });
       if (!wrong.length){ if (right !== sentence.trim() && right.replace(/\s/g, '') !== sentence.replace(/\s/g, '')) this.#count.fixed++; this.#part(t, right); t.asked = /\?\s*$/.test(right); return true; }
-      console.log('Not said:', sentence.trim().slice(0, 160), '|', wrong.join(' ').slice(0, 200)); this.#count.fixed++;
+      if (process.env.LOG_TURNS) console.log('Not said:', sentence.trim().slice(0, 160), '|', wrong.join(' ').slice(0, 200)); this.#count.fixed++;
       // The first sentence was fine and is already on its way: she just leaves the wrong one out.
       if (!t.text) t.again = { text: sentence.trim(), wrong };
       return false;
@@ -273,10 +273,10 @@ export class OwnAgent extends EventEmitter {
         }
       }
     }
-    this.#spent(usage, messages, text, res.brain); if (process.env.LOG_TURNS !== '0') console.log('TURN', t.language, t.heard, '=>', text);
+    this.#spent(usage, messages, text, res.brain); if (process.env.LOG_TURNS) console.log('TURN', t.language, t.heard, '=>', text);
     // An answer that broke off in the middle is never spoken: the next one is asked instead.
     if (finish !== 'stop' && !t.over){
-      console.log('Broke off:', res.brain.name, finish || 'no end', '|', text.slice(-60)); res.brain.until = Date.now() + 60000;
+      console.log('Broke off:', res.brain.name, finish || 'no end'); res.brain.until = Date.now() + 60000;
       if (!t.text) throw new Error('broke off');
       return;
     }

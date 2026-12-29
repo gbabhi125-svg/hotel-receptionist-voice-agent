@@ -1,7 +1,7 @@
 // A phone call with Sini, whichever phone company carries it. Each company wraps the sound in its
 // own messages ("way" describes those); the conversation is the same one the website uses.
 
-import { callSettings, followLanguage, openAgent, canLive, isOwn, NOT_YET } from './_call.mjs';
+import { callSettings, followLanguage, openAgent, canLive, isOwn, usual, NOT_YET } from './_call.mjs';
 import { saidBye, bothSaidBye } from './_words.js';
 import { easeMeera, unpack, pack } from './_sound.js';
 
@@ -12,6 +12,7 @@ const VOICE = 'meera', HOTEL = process.env.PHONE_HOTEL || 'Grand Horizon Hotel';
 const daypart = () => { const h = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Kolkata' }).format(new Date())); return h < 12 ? 'good morning' : h < 17 ? 'good afternoon' : 'good evening'; };
 
 export function phoneCall(phone, way, live = true){
+  if (live === true) live = usual();
   live = live && canLive('en-IN', live) && live;
   // If the engine can't go on, the backup carries on from the same point, in the same voice when it has it.
   const own = isOwn(live), voice = own ? live : VOICE;

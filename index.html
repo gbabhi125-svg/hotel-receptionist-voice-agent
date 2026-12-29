@@ -1699,7 +1699,7 @@
   // limit, say), everything from then on, typed or spoken, is in the other voice. While trying a voice
   // (?try=) she never uses another.
   let visitVoice = '';
-  function voiceNow(){ return TRY ? 'live' : avaVoice.value !== 'live' ? avaVoice.value : visitVoice === 'usual' ? 'meera' : 'live'; }
+  function voiceNow(){ return TRY ? 'live' : avaVoice.value !== 'live' ? avaVoice.value : visitVoice === 'usual' ? 'aadhya' : 'live'; }
   const settle = (voice) => { if (!TRY && avaVoice.value === 'live' && voice) visitVoice = voice; };
 
   // A call. With "first" it is a typed question instead: the same line and the same voice, without

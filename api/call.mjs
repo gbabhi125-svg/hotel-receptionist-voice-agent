@@ -4,7 +4,7 @@
 
 import http from 'node:http';
 import { WebSocketServer } from 'ws';
-import { callSettings, followLanguage, openAgent, canLive, isOwn, NOT_YET } from './_call.mjs';
+import { callSettings, followLanguage, openAgent, canLive, isOwn, usual, NOT_YET } from './_call.mjs';
 import { speakProvider, isBilingual, AVA_VOICES } from './_voices.js';
 import { easeMeera } from './_sound.js';
 import { hasHindi, saidBye, bothSaidBye } from './_words.js';
@@ -48,13 +48,13 @@ wss.on('connection', (guest, req) => {
   guest.on('close', () => { console.log('Call ended after', Math.round((Date.now() - began) / 1000), 's', agent && agent.report ? '| ' + agent.report() : ''); close('guest left'); });
   guest.on('error', () => close('guest error'));
 
-  function connect(start, usual = false){
+  function connect(start, backup = false){
     if (!speakProvider(start.lang, start.voice)){ say({ type: 'Failed', reason: 'language' }); close('language'); return; }
     const messages = (Array.isArray(start.messages) ? start.messages : [])
       .filter(h => h && (h.role === 'user' || h.role === 'assistant') && typeof h.content === 'string' && h.content.trim())
       .slice(-30).map(h => ({ role: h.role, content: h.content.slice(0, 600) }));
-    // "1" means the usual new voice; anything else is a voice to try.
-    const asked = String(start.live || '').replace(/[^\w-]/g, '').slice(0, 80), live = !usual && asked && canLive(start.lang, asked) ? asked === '1' || asked : false;
+    // "1" means her usual voice; anything else is a voice to try.
+    const wish = String(start.live || '').replace(/[^\w-]/g, '').slice(0, 80), asked = wish === '1' ? usual() : wish, live = !backup && asked && canLive(start.lang, asked) ? asked : false;
     if (!live && isOwn(asked)) start = { ...start, voice: asked };
     const settings = callSettings({ live, hotel: start.hotel, type: start.property, lang: start.lang, voice: start.voice, accent: start.accent, greeting: String(start.greeting || '').slice(0, 300) || undefined, messages, site });
     hindi = start.lang === 'hi-IN';
