@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Eight new voices for Sini</title>
+<title>All Murf voices for Sini</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&display=swap">
 <style>
@@ -37,8 +37,8 @@
 <body>
 <div class="stage"></div>
 <main>
-  <h1>Eight new voices for Sini</h1>
-  <p class="lead">Pick a line, then tap each voice to hear her say it. The price is for one full minute of a phone call.</p>
+  <h1>All Murf voices for Sini</h1>
+  <p class="lead">Pick a line, then tap each voice to hear her say it. Every voice costs the same, about ₹2.30 a minute in all. Neeta is the one in use now.</p>
   <div class="how" role="group" aria-label="How it sounds" id="how"></div>
   <div class="how lines" role="group" aria-label="What she says" id="lines"></div>
   <p class="said" id="said"></p>
@@ -47,16 +47,34 @@
 <script>
   const PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>', STOP = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5h9v9h-9z"/></svg>';
   const VOICES = [
-    ['murf:hi-IN-kavya', 'Kavya', 'Low and slow, about ₹1.80'], ['murf:en-IN-anisha', 'Anisha', 'Low and unhurried, about ₹1.80'],
-    ['murf:hi-IN-neeta', 'Neeta', 'Lighter, takes her time, about ₹1.80'], ['murf:en-IN-priya', 'Priya', 'Young, expressive, about ₹1.80'],
-    ['smallest:zariya', 'Zariya', 'Low and calm, about ₹2.17'], ['smallest:khushi', 'Khushi', 'Lowest and softest, about ₹2.17'],
-    ['smallest:rhea', 'Rhea', 'Medium, steady, about ₹2.17'], ['smallest:meher', 'Meher', 'Bright and lively, about ₹2.17']
+    ['murf:hi-IN-kusum', 'Kusum', 'Murf, Hindi voice'],
+    ['murf:hi-IN-neha', 'Neha', 'Murf, Hindi voice'],
+    ['murf:hi-IN-khyati', 'Khyati', 'Murf, Hindi voice'],
+    ['murf:hi-IN-poonam', 'Poonam', 'Murf, Hindi voice'],
+    ['murf:hi-IN-varsha', 'Varsha', 'Murf, Hindi voice'],
+    ['murf:hi-IN-neeta', 'Neeta', 'Murf, Hindi voice'],
+    ['murf:hi-IN-jaya', 'Jaya', 'Murf, Hindi voice'],
+    ['murf:hi-IN-shweta', 'Shweta', 'Murf, Hindi voice'],
+    ['murf:hi-IN-kavya', 'Kavya', 'Murf, Hindi voice'],
+    ['murf:hi-IN-rachna', 'Rachna', 'Murf, Hindi voice'],
+    ['murf:hi-IN-namrita', 'Namrita', 'Murf, Hindi voice'],
+    ['murf:hi-IN-kavita', 'Kavita', 'Murf, Hindi voice'],
+    ['murf:hi-IN-maya', 'Maya', 'Murf, Hindi voice'],
+    ['murf:hi-IN-riya', 'Riya', 'Murf, Hindi voice'],
+    ['murf:hi-IN-ayushi', 'Ayushi', 'Murf, Hindi voice'],
+    ['murf:en-IN-isha', 'Isha', 'Murf, Indian English voice'],
+    ['murf:en-IN-arohi', 'Arohi', 'Murf, Indian English voice'],
+    ['murf:en-IN-anisha', 'Anisha', 'Murf, Indian English voice'],
+    ['murf:en-IN-alia', 'Alia', 'Murf, Indian English voice'],
+    ['murf:en-IN-priya', 'Priya', 'Murf, Indian English voice'],
+    ['murf:en-IN-pooja', 'Pooja', 'Murf, Indian English voice'],
+    ['murf:en-IN-anusha', 'Anusha', 'Murf, Indian English voice']
   ];
   const LINES = [
-    ['Greeting', 'Hi, good evening! Grand Horizon Hotel, this is Sini. How can I help you?'],
-    ['Hindi', 'Haan ji, Deluxe Room mil jaayega. Four thousand five hundred ek raat ka, aur breakfast free hai. Kitni raat ke liye chahiye?'],
-    ['Problem', "Oh no, I'm so sorry about that. Don't worry, I'll send someone to your room right away."],
-    ['Booking', 'Theek hai Rahul ji, Thursday, thirty-first December se do raat, do log. Main book kar doon?']
+    ['Greeting', 'Hi, good evening! Four Leaf Hotels, this is Sini. How can I help you?'],
+    ['Hindi', 'Haan ji, room mil jaayega. Hamare do hotels hain, ek Faridabad mein aur ek Varanasi mein. Aapko kaun sa chahiye?'],
+    ['Problem', "Oh no, I'm so sorry about that. Don't worry, I'll ask the team to call you right away."],
+    ['Checking', 'Theek hai ji, ek minute dijiye, main check karti hoon. Aap line par rahiye.']
   ];
   const sounds = {}, list = document.getElementById('list');
   let audio = null, playing = null, how = 'site', line = 0, turn = 0;

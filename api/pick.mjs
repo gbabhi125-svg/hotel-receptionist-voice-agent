@@ -3,12 +3,12 @@
 
 export const maxDuration = 60;
 
-const VOICES = ['murf:hi-IN-kavya', 'murf:en-IN-anisha', 'murf:hi-IN-neeta', 'murf:en-IN-priya', 'smallest:zariya', 'smallest:khushi', 'smallest:rhea', 'smallest:meher'];
+const VOICES = ['murf:hi-IN-kusum', 'murf:hi-IN-neha', 'murf:hi-IN-khyati', 'murf:hi-IN-poonam', 'murf:hi-IN-varsha', 'murf:hi-IN-neeta', 'murf:hi-IN-jaya', 'murf:hi-IN-shweta', 'murf:hi-IN-kavya', 'murf:hi-IN-rachna', 'murf:hi-IN-namrita', 'murf:hi-IN-kavita', 'murf:hi-IN-maya', 'murf:hi-IN-riya', 'murf:hi-IN-ayushi', 'murf:en-IN-isha', 'murf:en-IN-arohi', 'murf:en-IN-anisha', 'murf:en-IN-alia', 'murf:en-IN-priya', 'murf:en-IN-pooja', 'murf:en-IN-anusha'];
 const LINES = [
-  { text: 'Hi, good evening! Grand Horizon Hotel, this is सिनी। How can I help you?', en: true },
-  { text: 'हाँ जी, Deluxe Room मिल जाएगा। Four thousand five hundred एक रात का, और breakfast free है। कितनी रात के लिए चाहिए?' },
-  { text: "Oh no, I'm so sorry about that. Don't worry, I'll send someone to your room right away.", en: true },
-  { text: 'ठीक है राहुल जी, Thursday, thirty-first December से दो रात, दो लोग। मैं book कर दूँ?' }
+  { text: 'Hi, good evening! Four Leaf Hotels, this is सिनी। How can I help you?', en: true },
+  { text: 'हाँ जी, room मिल जाएगा। हमारे दो hotels हैं, एक Faridabad में और एक Varanasi में। आपको कौन सा चाहिए?' },
+  { text: "Oh no, I'm so sorry about that. Don't worry, I'll ask the team to call you right away.", en: true },
+  { text: 'ठीक है जी, एक मिनट दीजिए, मैं check करती हूँ। आप line पर रहिए।' }
 ];
 
 const murf = (path, more) => fetch('https://' + path, { ...more, headers: { 'api-key': process.env.MURF_API_KEY, 'Content-Type': 'application/json' } });
