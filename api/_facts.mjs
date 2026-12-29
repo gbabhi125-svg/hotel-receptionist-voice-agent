@@ -269,24 +269,12 @@ export function booking(guest, her, type = 'hotel'){
 
 // ---- Keeping it short
 
-const ASKED = { date: /\bdates?\b|which day|\bwhen\b|तारीख|कौन.?से दिन|किस दिन|\bकब\b/i, nights: /nights?|रात/i, guests: /guests?|people|how many of you|adults|लोग|मेहमान|बच्चे/i, room: /which room|what room|room type|कौन.?सा (?:room|रूम)|कौन.?से (?:room|रूम)/i, name: /\bnames?\b|नाम/i, phone: /phone|mobile|contact|फ़?ोन|फोन|मोबाइल|\bnumber\b/i };
-const NEXT = {
-  English: { date: 'Which date would you like?', nights: 'For how many nights?', guests: 'How many of you?', room: 'Which room would you like?', name: 'May I have your name?', phone: 'And your phone number?' },
-  Hindi: { date: 'किस date से चाहिए?', nights: 'कितनी रात के लिए?', guests: 'कितने लोग होंगे?', room: 'कौन सा room चाहिए?', name: 'आपका नाम?', phone: 'आपका phone number?' }
-};
 const PLAIN = [[/(?:^|\s)(?:please|कृपया)(?:\s+(?:बताइए|बताइये|बताएं|बताएँ|बता दीजिए))?(?:\s+कि)?\s*,?(?=\s|$)/gi, ' '], [/धन्यवाद/g, 'शुक्रिया'], [/अलविदा/g, 'नमस्ते'], [/(?:मुझे )?(?:माफ़|माफ|क्षमा) (?:कीजिए|कीजिएगा|करें|करना)/g, 'sorry'], [/प्रति रात/g, 'एक रात का'], [/उपलब्ध (?=हैं|है)/g, ''],
   [/मेहमानों|मेहमान/g, 'लोग'], [/तारीखें|तारीख़ें/g, 'dates'], [/तारीख़?/g, 'date'], [/(^|\s)कुल(?=\s)/g, '$1'], [/(^|\s)व(?=\s)/g, '$1और'], [/सहित/g, 'मिलाकर'], [/क्रमशः/g, ''], [/फ़ोन|फोन/g, 'phone'], [/नंबर|नम्बर/g, 'number'], [/रूम्स|रूम/g, 'room'], [/होटल/g, 'hotel'], [/टीम/g, 'team'], [/बुकिंग/g, 'booking'], [/बुक(?= )/g, 'book'], [/टैक्स/g, 'tax'], [/मुफ़्त|मुफ्त|नि:?शुल्क/g, 'free']];
-// Everyday words, and one question at a time: if she asks for several things, or for something the guest
-// has already said, she asks only for the next thing that is missing.
-export function brief(sentence, { language = 'English', guest = [], her = [], type = 'hotel' } = {}){
+// Everyday words instead of the ones on a form.
+export function brief(sentence){
   if (/[\u0900-\u0963]/.test(sentence)) for (const [a, b] of PLAIN) sentence = sentence.replace(a, b);
-  sentence = sentence.replace(/\s+([,.!?।])/g, '$1').replace(/^[\s,]+/, '').replace(/\s+/g, ' ').trim();
-  const asks = Object.keys(ASKED).filter(k => ASKED[k].test(sentence)), reading = PHONE.test(sentence); PHONE.lastIndex = 0;
-  if (reading || !asks.length || !/\?|बताइए|बताइये|tell me|let me know|share|need your/i.test(sentence) || /(?:book|बुक)[^?]*\?$/i.test(sentence) && asks.length < 2) return sentence;
-  const b = booking(guest, her, type), missing = ['date', 'nights', 'guests', 'room', 'name', 'phone'].filter(k => !b[k]), words = NEXT[language === 'Hindi' ? 'Hindi' : 'English'];
-  if (asks.length < 2 && !b[asks[0]] || !missing.length) return sentence;
-  const first = asks.length > 1 ? asks.find(k => missing.includes(k)) || missing[0] : missing[0];
-  return words[first];
+  return sentence.replace(/\s+([,.!?।])/g, '$1').replace(/^[\s,]+/, '').replace(/\s+/g, ' ').trim();
 }
 
 // Something the guest is asking for that isn't in the facts: she is told before she answers.
