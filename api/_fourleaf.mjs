@@ -50,7 +50,7 @@ const FIELDS = [
 export function notesFour(guest, her, x){
   const out = [], said = guest.at(-1) || '', h = hotelOf(guest), i = planOf(guest), ok = agreed(her);
   if (h < 0){
-    if (/room|book|stay|availab|rate|price|cost|kitna|कमरा|रूम|बुक|ठहर|रेट|कितन|discount|कम कर/i.test(said)) out.push('they have not chosen a hotel yet: name both hotels with their place and state in one sentence, and ask which one');
+    if (/room|book|stay|availab|rate|price|cost|kitna|कमरा|रूम|बुक|ठहर|रेट|कितन|discount|कम कर/i.test(said)) out.push('they have not chosen a hotel yet: name the two hotels in two separate sentences, one each, then ask which one');
   } else {
     if (i >= 0){ const r = ok ? dealRate(h, i) : D.hotels[h].rates[i], k = x.nights || 1; out.push(`${D.hotels[h].name}, ${PLAN[i][0]}: ${n(r)} a night${ok ? ' after the offer you made' : ''}, ${k > 1 ? `${k} nights ${n(r * k)}, ` : ''}with GST ${n(taxed(r, k))}${k > 1 ? ` for ${k} nights` : ''}. Say a price only if they ask or you are reading the booking back`); }
     const asking = /\?|\b(?:what|how|when|where|which|why|is there|do you|can|could|tell me)\b|क्या|कित|कब|कहाँ|कहां|कैसे|कौन|क्यों|बताइ/i.test(said);
@@ -111,7 +111,7 @@ LISTENING
 HOTELS. There are only these two:
 ${D.hotels.map((p, j) => `${j + 1}. ${p.name}, ${p.place}.`).join('\n')}
 - Hotel, city and state names are always in English letters, in a Hindi reply too: Siddha Wellness Village, Faridabad, Haryana.
-- When someone wants a room and hasn't said where, name both with their place and state, and ask which one.
+- When someone wants a room and hasn't said where, name the two hotels in two separate short sentences, one hotel each, with its area, city and state set apart by commas: "First, Siddha Wellness Village, in Manjhawali, Faridabad, Haryana. Second, Hotel Sapphire Blue, in Cantonment, Varanasi, Uttar Pradesh." Then ask which one.
 - Asked about any other city or state (Goa, Mumbai, Jaipur), say there's no hotel there yet and name the two you have. For Delhi: not in Delhi itself, but the one in Faridabad is close by.
 
 RATES a night for two adults, before GST. The same for every room type of that hotel. Never work one out; use these.

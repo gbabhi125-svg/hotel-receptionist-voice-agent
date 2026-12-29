@@ -92,7 +92,8 @@ class MurfMouth extends EventEmitter {
     if (m.cancel){ const t = this.#turns.get(id); if (t){ t.stop.abort(); this.#turns.delete(id); } return; }
     let t = this.#turns.get(id);
     if (!t) this.#turns.set(id, t = { stop: new AbortController(), line: Promise.resolve() });
-    const text = m.transcript.trim();
+    const text = m.transcript.replace('\u2063', '').trim(), gap = m.transcript.startsWith('\u2063');
+    if (gap) t.line = t.line.then(() => this.#tell({ type: 'chunk', context_id: id, data: Buffer.alloc(RATE).toString('base64') }));      // half a second before the next hotel
     if (text){ const coming = this.#fetch(text, t.stop.signal); coming.catch(() => {}); t.line = t.line.then(async () => {
       let rest = Buffer.alloc(0);      // a piece can end in the middle of a sample
       for await (let b of await coming){ b = Buffer.concat([rest, b]); const n = b.length & ~1; rest = b.subarray(n); if (n) this.#tell({ type: 'chunk', context_id: id, data: b.subarray(0, n).toString('base64') }); }
@@ -450,7 +451,8 @@ export class OwnAgent extends EventEmitter {
   #part(t, text){
     text = text.replace(/[*_#`"“”()[\]]/g, '').replace(/\s+/g, ' ').trim();
     if (!text || t.over) return;
-    const p = { text, spoken: spoken(text) + ' ' }; t.written ||= Date.now() - t.from;
+    const HOTELS = /siddh|sapphire|सिद्ध|सफ़?ायर|सैफ़?ायर/i, gap = HOTELS.test(text) && t.parts.some(x => HOTELS.test(x.text));
+    const p = { text, spoken: (gap ? '\u2063' : '') + spoken(text) + ' ' }; t.written ||= Date.now() - t.from;
     t.text += (t.text ? ' ' : '') + text; t.parts.push(p);
     this.#count.spoken += p.spoken.length;
     if (!this.#known(t, p)) this.#ask(t, p.spoken);
