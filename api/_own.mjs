@@ -163,6 +163,8 @@ export class OwnAgent extends EventEmitter {
     const { output } = s.audio;
     if (output.sample_rate === 8000){ const down = toPhone(0.8); this.#toLine = output.encoding === 'mulaw' ? (b) => pack(down(b)) : down; }
     this.#open(); warm();
+    // The first question to each model is always the slowest, so it is asked during the greeting, not when the guest is waiting.
+    for (const b of BRAINS.slice(0, 2)) if (!(b.until > Date.now())) ask(b.url, { Authorization: 'Bearer ' + process.env[b.key] }, { model: b.model, stream: true, max_tokens: 1, ...b.extra, messages: [{ role: 'system', content: s.live.prompts.open }, { role: 'user', content: 'Hi' }] }, AbortSignal.timeout(6000)).then(r => { r.on('error', () => {}); r.resume(); this.#thought += s.live.prompts.open.length / 3.3 * b.read * 93.5 / 1e6; }, () => {});
     this.#tell({ type: 'SettingsApplied' });
     if (s.agent.greeting) this.#say(s.agent.greeting);
   }
