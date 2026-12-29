@@ -200,7 +200,7 @@ export class OwnAgent extends EventEmitter {
     this.#guest = false; clearTimeout(this.#quiet);
     t.language = callLanguage(heard, this.#language);
     // A plain goodbye needs no thinking.
-    if (saidBye(heard) && heard.trim().split(/\s+/).length < 7 && !/\?|what|which|how|where|when|क्या|कित|कब|कहाँ|कैसे/i.test(heard) && this.#count.turns){
+    if (saidBye(heard) && heard.trim().split(/\s+/).length < 7 && !/what|which|how|where|when|क्या|कित|कब|कहाँ|कैसे/i.test(heard) && this.#count.turns){
       this.#part(t, (t.language === 'Hindi' ? ['शुक्रिया जी, नमस्ते!', 'शुक्रिया, अपना ख़याल रखिए। नमस्ते!'] : ['Thank you for calling. Bye!', 'Thank you, take care. Bye!'])[this.#count.turns % 2]);
       t.whole = true; this.#end(t); this.#play(t); return;
     }

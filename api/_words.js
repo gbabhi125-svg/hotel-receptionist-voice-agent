@@ -86,5 +86,5 @@ const NO = /^(no|nope|nahi|nahin|नहीं|जी नहीं|नहीं �
 export const saidBye = (heard) => DONE.test(heard) || NO.test(heard.trim());
 
 // Her own goodbye, in either language. She sometimes says it without calling end_call.
-const HER_BYE = /\b(bye|goodbye|good ?night|have a (great|good|nice|lovely|wonderful|pleasant)|take care|shukriya|dhanyavaad|dhanyawad|namaste|alvida|phir milenge|shubh)\b|शुक्रिया|धन्यवाद|नमस्ते|अलविदा|फिर मिलेंगे/i;
+const HER_BYE = /\b(bye|goodbye|good ?night|have a (great|good|nice|lovely|wonderful|pleasant)|take care|shukriya|dhanyavaad|dhanyawad|namaste|alvida|phir milenge|shubh)\b|शुक्रिया|धन्यवाद|नमस्ते|अलविदा|फिर मिल|फिर बात|बाय/i;
 export const bothSaidBye = (heard, herWords) => saidBye(heard) && HER_BYE.test(herWords) && !/\?\s*$/.test(herWords);
