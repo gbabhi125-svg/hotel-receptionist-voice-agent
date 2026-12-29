@@ -95,7 +95,7 @@ wss.on('connection', (guest, req) => {
     agent.on('close', () => {
       // Google wouldn't take the call (its daily limit, say): the other engine answers instead.
       if (live && !spoke && guest.readyState === 1){
-        if (start.typed){ say({ type: 'Failed', reason: 'voice busy' }); close('voice busy'); return; }
+        if (start.typed || start.only){ say({ type: 'Failed', reason: 'voice busy' }); close('voice busy'); return; }
         console.error('New engine unavailable, using the other one'); connect(start, true); return;
       }
       close('agent closed');

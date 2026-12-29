@@ -23,8 +23,10 @@
   .how button[aria-pressed="true"]{background:rgba(255,255,255,0.14); color:var(--text); font-weight:600;}
   ul{list-style:none; margin:0; padding:0; border:1px solid var(--line); border-radius:20px; background:var(--glass); overflow:hidden;}
   li + li{border-top:1px solid var(--line);}
-  .voice{display:grid; grid-template-columns:32px 1fr auto; align-items:center; gap:12px; width:100%; min-height:72px; padding:12px 16px; border:0; background:none; text-align:left;}
+  .voice{display:grid; grid-template-columns:24px 1fr auto; align-items:center; gap:12px; width:100%; min-height:72px; padding:12px 16px; border:0; background:none; text-align:left;}
   .voice.on{background:rgba(127,208,216,0.13);}
+  li{display:grid; grid-template-columns:1fr auto; align-items:center;}
+  .talk{margin-right:16px; padding:11px 16px; border-radius:12px; background:var(--teal); color:#0c1420; font-weight:600; text-decoration:none; white-space:nowrap;}
   .num{font-size:22px; font-weight:600; color:var(--sand); font-variant-numeric:tabular-nums;}
   .who{display:block; font-weight:500;}
   .state{display:block; color:var(--muted); font-size:14px;}
@@ -36,7 +38,7 @@
 <div class="stage"></div>
 <main>
   <h1>Pick Sini's voice</h1>
-  <p class="lead">Tap to listen. Each one says the same lines in English and Hindi. Tell me the number you like.</p>
+  <p class="lead">Talk to each one, in English and Hindi, then tell me the number you like. Each talk uses one of Google's 20 or so free calls a day.</p>
   <div class="how" role="group" aria-label="How it sounds">
     <button type="button" data-how="site" aria-pressed="true">On the website</button>
     <button type="button" data-how="phone" aria-pressed="false">On a phone call</button>
@@ -45,19 +47,19 @@
 </main>
 <script>
   const VOICES = [
-    ['en-in-commercial-5', 'Warm, about 30'], ['en-in-csagent-5', 'Clear and friendly, 32'], ['en-in-concierge-3', 'Lower voice, calm, 32'], ['en-in-podcaster-11', 'Easy and friendly, 33'],
-    ['en-in-assistant-3', 'Warm, a little older, 37'], ['en-in-concierge-2', 'Cheerful, 34'], ['hi-in-tutor-7', 'Bright, from Delhi, 29'], ['hi-in-concierge-12', 'Relaxed, from Delhi, 25']];
+    ['hi-in-tutor-7', 7, 'Bright and friendly, 29, Delhi'], ['hi-in-concierge-12', 8, 'Soft and relaxed, 25, Delhi'], ['en-in-commercial-5', 1, 'Warm, 30'],
+    ['en-in-assistant-3', 5, 'Warm and calm, 37'], ['en-in-csagent-5', 2, 'Clear and friendly, 32']];
   const PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>', STOP = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5h9v9h-9z"/></svg>';
   const list = document.getElementById('list'), sounds = {};
   let audio = null, playing = null, how = 'site', turn = 0;
-  VOICES.forEach(([id, who], i) => {
+  VOICES.forEach(([id, number, who]) => {
     const li = document.createElement('li');
-    li.innerHTML = `<button type="button" class="voice"><span class="num">${i + 1}</span><span><span class="who">${who}</span><span class="state">Tap to listen</span></span><span class="icon">${PLAY}</span></button>`;
+    li.innerHTML = `<button type="button" class="voice"><span class="num">${number}</span><span><span class="who">${who}</span><span class="state">Hear a sample</span></span><span class="icon">${PLAY}</span></button><a class="talk" href="/?try=${id}">Talk to her</a>`;
     li.firstChild.onclick = () => tap(id, li.firstChild);
     list.append(li);
   });
   const state = (row, text, on) => { row.querySelector('.state').textContent = text; row.classList.toggle('on', on); row.querySelector('.icon').innerHTML = on ? STOP : PLAY; };
-  function stop(){ if (!playing) return; const p = playing; playing = null; if (p.node){ p.node.onended = null; try { p.node.stop(); } catch (e) {} } state(p.row, 'Tap to listen again', false); }
+  function stop(){ if (!playing) return; const p = playing; playing = null; if (p.node){ p.node.onended = null; try { p.node.stop(); } catch (e) {} } state(p.row, 'Hear the sample again', false); }
   // A phone line carries only 8,000 samples a second. Playing it back that way is what a caller hears.
   async function onPhone(sound){
     const off = new OfflineAudioContext(1, Math.ceil(sound.duration * 8000), 8000), src = off.createBufferSource(), low = off.createBiquadFilter();
@@ -72,7 +74,7 @@
     try {
       if (!sounds[id]){
         const r = await fetch('/api/voices?voice=' + id);
-        if (!r.ok) throw new Error(r.status === 429 ? 'Google\'s free limit is used up for now. Try again later.' : 'This one didn\'t load. Tap to try again.');
+        if (!r.ok) throw new Error(r.status === 429 ? 'Samples are used up for today. Tap Talk to her.' : 'This one didn\'t load. Tap to try again.');
         sounds[id] = { site: await audio.decodeAudioData(await r.arrayBuffer()) };
       }
       if (mine !== turn || !playing) return;

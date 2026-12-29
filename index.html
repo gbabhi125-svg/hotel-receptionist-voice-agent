@@ -224,6 +224,9 @@
   const voiceSelect = document.getElementById('voiceSelect');
   const langSelect = document.getElementById('langSelect');
   const avaVoice = document.getElementById('avaVoice');
+  const TRY = (new URLSearchParams(location.search).get('try') || '').replace(/[^\w-]/g, '');     // ?try=<voice> talks to her in that live voice
+  const TRY_NAMES = { 'en-in-commercial-5': 1, 'en-in-csagent-5': 2, 'en-in-assistant-3': 5, 'hi-in-tutor-7': 7, 'hi-in-concierge-12': 8 };
+  const BUSY = "Google's free limit is used up for now. This voice is back after 1:30 pm.";
   const settingsToggle = document.getElementById('settingsToggle');
   const settingsPanel = document.getElementById('settingsPanel');
   const settingsToggleLabel = document.getElementById('settingsToggleLabel');
@@ -254,7 +257,8 @@
   function refreshBrand(){
     brandTitle.textContent = HOTEL;
     document.title = HOTEL + ' | Front Desk';
-    brandSubtitle.textContent = 'Front Desk';
+    if (TRY) brandSubtitle.innerHTML = `Trying voice ${TRY_NAMES[TRY] || ''}. <a href="/voices.html" style="color:inherit">See all 5</a>`;
+    else brandSubtitle.textContent = 'Front Desk';
   }
   refreshBrand();
 
@@ -733,6 +737,7 @@
   async function speak(text, fixed){
     stopSpeaking();
     const ticket = speechTicket;
+    if (TRY){ setStatus('idle', 'This voice is back after 1:30 pm'); return; }     // never answer in another voice here
     if (muted){ afterSpeech(ticket); return; }
     if (!CLOUD_LANGS.has(LANG)){ speakWithBrowserVoice(text, ticket); return; }
 
@@ -1669,11 +1674,8 @@
     return ear;
   }
 
-  // Sini keeps one voice for the whole visit. If Google can't give her the live one (its free daily
-  // limit, say), everything from then on, typed or spoken, is in the other voice.
-  let visitVoice = '';
-  const TRY = (new URLSearchParams(location.search).get('try') || '').replace(/[^\w-]/g, '');     // ?try=<voice> talks to her in that live voice
-  function voiceNow(){ return !TRY ? avaVoice.value : visitVoice === 'usual' ? 'meera' : 'live'; }
+  // Trying a live voice: everything, typed or spoken, is in that voice or not spoken at all.
+  function voiceNow(){ return TRY ? 'live' : avaVoice.value; }
 
   // A call. With "first" it is a typed question instead: the same line and the same voice, without
   // the microphone, kept open a while for the next question.
@@ -1814,10 +1816,10 @@
       me.ready = false;
       let renewed = false;
       // The live voice isn't there: this question, and the rest of the visit, go the other way.
-      const plain = () => { clearTimeout(slow); if (TRY) visitVoice = 'usual'; me.end('no live voice'); setStatus('idle', 'One moment…'); answerTyped(me.first); };
+      const plain = () => { clearTimeout(slow); me.end('no live voice'); setStatus('idle', 'One moment…'); answerTyped(me.first); };
       const slow = setTimeout(() => { if (!live() || me.ready) return; if (typed) plain(); else me.end('slow connect', "Couldn't connect. Check your internet and tap again."); }, typed ? 6000 : 12000);
       ws.onopen = () => ws.send(JSON.stringify({
-        type: 'Start', typed, live: voiceNow() === 'live' ? TRY : '', hotel: HOTEL, property: TYPE, lang: LANG, voice: avaVoice.value, messages: (unanswered ? history.slice(0, -1) : history).slice(-30),
+        type: 'Start', typed, only: !!TRY, live: voiceNow() === 'live' ? TRY : '', hotel: HOTEL, property: TYPE, lang: LANG, voice: avaVoice.value, messages: (unanswered ? history.slice(0, -1) : history).slice(-30),
         greeting: again || typed ? '' : fresh ? t('callGreet', { hotel: HOTEL, daypart: daypart() }) : t('callBack')
       }));
       ws.onmessage = ({ data }) => {
@@ -1828,13 +1830,11 @@
           clearTimeout(slow);
           me.ready = true;
           me.quietSince = Date.now();
-          if (TRY && m.voice) visitVoice = m.voice;
           if (typed){ me.already = me.first; me.thinking = true; me.say(me.first); return; }
           talkText.textContent = 'End call';
           report('call-ready', `${Date.now() - me.began}ms`);
           if (unanswered){ me.already = unanswered; me.say(unanswered); }
-        } else if (m.type === 'Voice'){ if (TRY) visitVoice = m.voice; }
-        else if (m.type === 'UserStartedSpeaking'){
+        } else if (m.type === 'UserStartedSpeaking'){
           if (me.playEnd > vctx.currentTime) report('cut-in', `stopped ${Date.now() - me.ear.since}ms after the guest spoke, ${me.ear.note}`);
           me.hush();
           me.ear.rest();
@@ -1847,7 +1847,7 @@
           if (me.pending && me.tries++ < 6) setTimeout(() => { if (live() && me.pending) ws.send(JSON.stringify({ type: 'Say', text: me.pending })); }, 500);
         } else if (m.type === 'Renew') renewed = true;
         else if (m.type === 'Failed' && typed){ if (me.ready) me.end('failed'); else plain(); }
-        else if (m.type === 'Failed'){ clearTimeout(slow); report('call-failed', m.reason); me.end('failed', "The call didn't go through. Please tap to try again."); }
+        else if (m.type === 'Failed'){ clearTimeout(slow); report('call-failed', m.reason); me.end('failed', m.reason === 'voice busy' ? BUSY : "The call didn't go through. Please tap to try again."); }
       };
       ws.onclose = () => {
         clearTimeout(slow);
@@ -1925,7 +1925,6 @@
   });
   avaVoice.addEventListener('change', () => {
     if (call) endCall();
-    visitVoice = '';
     if (!muted){ unlockAudio(); askedAt.t = Date.now(); speak('Hi, this is Sini at the front desk. How can I help?', true); }
   });
 

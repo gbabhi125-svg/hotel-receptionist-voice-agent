@@ -99,7 +99,7 @@ export class LiveAgent extends EventEmitter {
       if (ws !== this.#ws) return;
       this.why = reason; console.error('Gemini closed the line:', reason);
       // The line dropped in the middle of a call: pick it up again where it was.
-      if (this.usage.turns && this.#rescues++ < 3) this.#move(true); else this.#gone();
+      if (this.usage.turns && !/inactivity/.test(reason) && this.#rescues++ < 3) this.#move(true); else this.#gone();
     });
     return ws;
   }
@@ -123,8 +123,8 @@ export class LiveAgent extends EventEmitter {
     this.#next = { ready };
     this.#next.ws = this.#connect(ready);
   }
-  // An English call needs nothing new: the first instructions already cover it.
-  #changed(){ return this.#language !== this.#using && !(MOVE_AFTER === Infinity && this.#using === 'open' && this.#language === 'English'); }
+  // Her instructions already cover both languages, so on the free plan a change needs no new connection.
+  #changed(){ return MOVE_AFTER !== Infinity && this.#language !== this.#using; }
   #stay(){ if (this.#next){ const w = this.#next.ws; this.#next = null; w.close(1000); this.#note('stayed'); } }
 
   // Everything the guest said this turn, passed on the moment she starts to answer.
