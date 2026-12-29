@@ -257,6 +257,8 @@ export class OwnAgent extends EventEmitter {
     const t = this.#new(heard, wait);
     this.#guest = false; clearTimeout(this.#quiet);
     t.language = callLanguage(heard, this.#language);
+    // Can't tell yet: Hindi words arrive in Hindi letters, so anything else is English.
+    if (t.language === 'open' && !onlyNods(heard)) t.language = /[\u0900-\u0963]{2}/.test(heard) ? 'Hindi' : 'English';
     // A plain goodbye needs no thinking.
     if (saidBye(heard) && heard.trim().split(/\s+/).length < 7 && !/what|which|how|where|when|क्या|कित|कब|कहाँ|कैसे/i.test(heard) && this.#count.turns){
       t.wait = Math.max(t.wait, this.#lastWord + 700);      // "thank you" is often followed by "bye"
