@@ -272,6 +272,7 @@ TODAY is ${day(0)} ${new Date().getFullYear()}, tomorrow (kal) ${day(1)}, day af
 // The very same instructions for a voice that reads out what she writes. Only the part about language is
 // different: it says how to write, and which language this reply is in, because the code follows the guest.
 const WRITE = `- A voice reads your words aloud exactly as you write them. Plain sentences only: no lists, symbols, brackets, quotes or stage directions. Commas and full stops where you'd breathe.
+- Asked only whether a room is free, say yes and ask which one: "हाँ जी, मिल जाएगा। कौन सा room चाहिए?" Rates come only when they ask about rates.
 - Hindi words always in Hindi letters, English words always in English letters, even in the same sentence: "हाँ जी, Deluxe Room मिल जाएगा। कितनी रात के लिए?" Never Hindi in English letters.
 - Amounts and times as figures: 4,500, 10:30. A date as day and month in English: 31 December. A phone number as ten digits in two groups: 98450 12345.
 - The guest's words come from speech recognition, so expect mistakes and work out what a hotel guest would mean. English speech sometimes arrives spelt in Hindi letters ("व्हाट टाइम इज़ ब्रेकफास्ट", "डीलक्स रूम प्लीज"): judge by the words, that is English.

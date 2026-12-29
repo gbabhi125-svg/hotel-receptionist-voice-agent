@@ -96,14 +96,16 @@ export function dates(text, found = []){
 // ---- Phone numbers
 
 const DIGIT = { zero: 0, oh: 0, o: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, 'जीरो': 0, 'वन': 1, 'टू': 2, 'थ्री': 3, 'फोर': 4, 'फाइव': 5, 'फाईव': 5, 'सिक्स': 6, 'सेवन': 7, 'एट': 8, 'ऐट': 8, 'नाइन': 9, 'नाईन': 9 };
+const LIKE = { for: 4, 'फॉर': 4, to: 2, too: 2, 'टु': 2 };
 const digitOf = (w) => { const b = bare(w), d = DIGIT[w] ?? DIGIT[b], h = hindiN(w); return d ?? (h < 10 ? h : undefined); };
 // The runs of digits in what someone said: "nine eight double four" is one run, "9844".
 export function runs(text){
-  const out = []; let run = '', times = 1;
-  for (const w of text.toLowerCase().replace(/(\d)[\s,-]+(?=\d)/g, '$1').replace(/[^\p{L}\p{M}\p{N} ]+/gu, ' ').split(/\s+/)){
+  const out = [], all = text.toLowerCase().replace(/(\d)[\s,-]+(?=\d)/g, '$1').replace(/[^\p{L}\p{M}\p{N} ]+/gu, ' ').trim().split(/\s+/), of = (w) => /^\d+$/.test(w) ? w : digitOf(w); let run = '', times = 1;
+  for (const [i, w] of all.entries()){
     if (/^(double|डबल)$/.test(w)){ times = 2; continue; }
     if (/^(triple|ट्रिपल)$/.test(w)){ times = 3; continue; }
-    const d = /^\d+$/.test(w) ? w : digitOf(w);
+    // "Four" and "two" are often written down as "for" and "to". In the middle of a number they are digits.
+    const next = all[i + 1], d = of(w) ?? (run.length > 1 && LIKE[bare(w)] && !/^\d\d/.test(all[i - 1]) && !/^\d\d/.test(next || '') && (next === undefined ? run.length > 5 : of(next) !== undefined || LIKE[bare(next)]) ? LIKE[bare(w)] : undefined);
     if (d === undefined){ if (run) out.push(run); run = ''; } else run += String(d).repeat(times);
     times = 1;
   }
