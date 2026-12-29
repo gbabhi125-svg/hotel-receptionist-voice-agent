@@ -20,6 +20,10 @@ export const LIVE_VOICE = process.env.LIVE_VOICE || 'hi-in-tutor-7';
 // Sound tokens held before moving, 400 being about 14 seconds of talk. The free plan costs nothing but
 // allows few connections a minute, so there she moves only when the guest changes language.
 const MOVE_AFTER = process.env.GEMINI_PAID ? 400 : Infinity;
+// Now and then the model adds a remark about its own reply ("--- (Note: the user asked in Hindi...)") and
+// starts to read it out. From that point on nothing more of the reply is played or shown.
+const REMARK = /\s*(?:-{2,}|\*{2,}|[([]\s*(?:note|the (?:user|guest|caller)|responding|reply|response|translation|in (?:hindi|english))\b|\bnote:)/i;
+
 const REPLAY_MS = 1000;       // sound heard again by the new connection, so no first word is lost
 
 // Dollars per million tokens. "Again" is Google's price for what it recognises from the last reply.
@@ -28,7 +32,7 @@ const PRICE = { hearing: 3, speaking: 12, reading: 0.75, writing: 4.5, hearingAg
 export class LiveAgent extends EventEmitter {
   readyState = 0;
   #ws = null; #next = null; #settings = null; #calls = []; #recent = []; #closing = false; #stuck = false; #rescues = 0;
-  #heard = ''; #said = ''; #line = ''; #talking = false; #guest = false; #cut = false; #tool = false; #hushed = false; #held = 0; #language = 'open'; #using = 'open';
+  #heard = ''; #said = ''; #line = ''; #talking = false; #guest = false; #cut = false; #tool = false; #hushed = false; #aside = false; #held = 0; #language = 'open'; #using = 'open';
   #first = null; #toLine = (b) => b; #fromLine = (b) => b; #rate = 16000; #began = Date.now();
   timeline = []; cost = 0; moves = 0; usage = { turns: 0, input: 0, again: 0, output: 0, thinking: 0 };
 
@@ -130,7 +134,7 @@ export class LiveAgent extends EventEmitter {
   // Everything the guest said this turn, passed on the moment she starts to answer.
   #passOn(){ const text = this.#heard.trim(); this.#heard = ''; if (text){ this.#calls.push({ role: 'user', content: text }); this.#tell({ type: 'ConversationText', role: 'user', content: text }); } }
   #keep(cut){ const text = this.#line.trim(); this.#line = ''; if (text) this.#calls.push({ role: 'assistant', content: text + (cut ? '... (the guest cut in here)' : '') }); }
-  #cutIn(){ this.#keep(this.#talking); this.#talking = false; this.#said = ''; this.#guest = true; this.#tell({ type: 'UserStartedSpeaking' }); }
+  #cutIn(){ this.#aside = false; this.#keep(this.#talking); this.#talking = false; this.#said = ''; this.#guest = true; this.#tell({ type: 'UserStartedSpeaking' }); }
   #sentences(last){
     const parts = this.#said.match(/[^.!?।]+[.!?।]+["']?\s*|[^.!?।]+$/g) || [], keep = !last && parts.length && !/[.!?।]["']?\s*$/.test(parts[parts.length - 1]) ? parts.pop() : '';
     this.#said = keep;
@@ -153,9 +157,15 @@ export class LiveAgent extends EventEmitter {
         if (!this.#talking && !this.#guest && c.inputTranscription.text.trim()) this.#cutIn();
         this.#heard += c.inputTranscription.text;
       }
-      if (c.outputTranscription && c.outputTranscription.text){ this.#passOn(); this.#said += c.outputTranscription.text; this.#line += c.outputTranscription.text; this.#sentences(false); }
+      if (c.outputTranscription && c.outputTranscription.text && !this.#aside){
+        this.#passOn();
+        const was = this.#line, all = was + c.outputTranscription.text, at = all.search(REMARK);
+        if (at >= 0){ this.#aside = true; this.#note('ASIDE'); console.log('Left out a remark:', all.slice(at, at + 80)); }
+        const add = (at < 0 ? all : all.slice(0, Math.max(at, was.length))).slice(was.length);
+        this.#line = was + add; this.#said += add; this.#sentences(false);
+      }
       for (const p of c.modelTurn && c.modelTurn.parts || []){
-        if (!p.inlineData || !p.inlineData.data) continue;
+        if (!p.inlineData || !p.inlineData.data || this.#aside) continue;
         this.#passOn();
         this.#talking = true; this.#guest = false;
         const sound = this.#toLine(Buffer.from(p.inlineData.data, 'base64'));
@@ -163,7 +173,7 @@ export class LiveAgent extends EventEmitter {
       }
       if (c.turnComplete){
         if (!this.hello) this.hello = this.#line.trim();
-        this.#passOn(); this.#sentences(true); this.#keep(false);
+        this.#passOn(); this.#sentences(true); this.#keep(false); this.#aside = false;
         done = this.#talking && !this.#cut; this.#cut = false;
         if (this.#talking){ this.#talking = false; this.#tell({ type: 'AgentAudioDone' }); }
       }
