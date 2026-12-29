@@ -274,7 +274,7 @@ const NEXT = {
   English: { date: 'Which date would you like?', nights: 'For how many nights?', guests: 'How many of you?', room: 'Which room would you like?', name: 'May I have your name?', phone: 'And your phone number?' },
   Hindi: { date: 'किस date से चाहिए?', nights: 'कितनी रात के लिए?', guests: 'कितने लोग होंगे?', room: 'कौन सा room चाहिए?', name: 'आपका नाम?', phone: 'आपका phone number?' }
 };
-const PLAIN = [[/(?:^|\s)(?:please|कृपया)(?:\s+(?:बताइए|बताइये|बताएं|बताएँ|बता दीजिए))?(?:\s+कि)?\s*,?(?=\s|$)/gi, ' '], [/धन्यवाद/g, 'शुक्रिया'], [/अलविदा/g, 'नमस्ते'], [/(?:मुझे )?(?:माफ़|माफ|क्षमा) (?:कीजिए|कीजिएगा|करें|करना)/g, 'sorry'], [/प्रति रात/g, 'एक रात का'], [/उपलब्ध (?:है|हैं)/g, 'मिल जाएगा'],
+const PLAIN = [[/(?:^|\s)(?:please|कृपया)(?:\s+(?:बताइए|बताइये|बताएं|बताएँ|बता दीजिए))?(?:\s+कि)?\s*,?(?=\s|$)/gi, ' '], [/धन्यवाद/g, 'शुक्रिया'], [/अलविदा/g, 'नमस्ते'], [/(?:मुझे )?(?:माफ़|माफ|क्षमा) (?:कीजिए|कीजिएगा|करें|करना)/g, 'sorry'], [/प्रति रात/g, 'एक रात का'], [/उपलब्ध (?=हैं|है)/g, ''],
   [/मेहमानों|मेहमान/g, 'लोग'], [/तारीखें|तारीख़ें/g, 'dates'], [/तारीख़?/g, 'date'], [/(^|\s)कुल(?=\s)/g, '$1'], [/(^|\s)व(?=\s)/g, '$1और'], [/सहित/g, 'मिलाकर'], [/क्रमशः/g, ''], [/फ़ोन|फोन/g, 'phone'], [/नंबर|नम्बर/g, 'number'], [/रूम्स|रूम/g, 'room'], [/होटल/g, 'hotel'], [/टीम/g, 'team'], [/बुकिंग/g, 'booking'], [/बुक(?= )/g, 'book'], [/टैक्स/g, 'tax'], [/मुफ़्त|मुफ्त|नि:?शुल्क/g, 'free']];
 // Everyday words, and one question at a time: if she asks for several things, or for something the guest
 // has already said, she asks only for the next thing that is missing.

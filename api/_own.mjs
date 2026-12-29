@@ -28,7 +28,6 @@ export const hasOwn = () => Boolean(process.env.DEEPGRAM_API_KEY && process.env.
 // Dollars per million tokens read and written.
 const BRAINS = [
   { name: 'gpt-oss-120b', url: GROQ, model: 'openai/gpt-oss-120b', key: 'GROQ_API_KEY', read: 0.33, write: 0.71, extra: { reasoning_effort: 'low' } },
-  { name: 'qwen', url: GROQ, model: 'qwen/qwen3.8-27b', key: 'GROQ_API_KEY', read: 0.8, write: 4, hindi: true, extra: { reasoning_effort: 'none' } },      // the more natural Hindi
   { name: 'gpt-oss-20b', url: GROQ, model: 'openai/gpt-oss-20b', key: 'GROQ_API_KEY', read: 0.17, write: 0.36, extra: { reasoning_effort: 'low' } },
   { name: 'flash-lite', url: GOOGLE, model: 'gemini-3.5-flash-lite', key: 'GEMINI_API_KEY', read: 0.3, write: 2.5, extra: { reasoning_effort: 'none' } }
 ];
@@ -239,8 +238,8 @@ export class OwnAgent extends EventEmitter {
       const before = messages[messages.length - 1];
       if (before.role === m.role) before.content += ' ' + m.content; else messages.push({ role: m.role, content: m.content });
     }
-    const stop = new AbortController(), res = await this.#brain(messages, AbortSignal.any([t.stop.signal, stop.signal]), t.language === 'Hindi');
-    let rest = '', waiting = '', usage = null, text = '';
+    const stop = new AbortController(), res = await this.#brain(messages, AbortSignal.any([t.stop.signal, stop.signal]));
+    let rest = '', waiting = '', usage = null, text = '', finish = '';
     // One sentence at a time: checked, put right, and only then sent to be spoken.
     const pass = (sentence) => {
       if (t.parts.length > 2) return true;      // three sentences is plenty on a phone
@@ -263,6 +262,8 @@ export class OwnAgent extends EventEmitter {
         if (!line.startsWith('data:') || line.includes('[DONE]')) continue;
         let m; try { m = JSON.parse(line.slice(5)); } catch (e) { continue; }
         usage = m.usage || m.x_groq && m.x_groq.usage || usage;
+        if (m.error) console.error('Thinking', res.brain.name, 'broke off:', JSON.stringify(m.error).slice(0, 200));
+        finish = m.choices && m.choices[0] && m.choices[0].finish_reason || finish;
         const add = m.choices && m.choices[0] && m.choices[0].delta && m.choices[0].delta.content;
         if (!add) continue;
         if (!t.thought) t.thought = Date.now() - t.from;
@@ -276,6 +277,12 @@ export class OwnAgent extends EventEmitter {
       }
     }
     this.#spent(usage, messages, text, res.brain); if (process.env.LOG_TURNS !== '0') console.log('TURN', t.language, t.heard, '=>', text);
+    // An answer that broke off in the middle is never spoken: the next one is asked instead.
+    if (finish !== 'stop' && !t.over){
+      console.log('Broke off:', res.brain.name, finish || 'no end', '|', text.slice(-60)); res.brain.until = Date.now() + 60000;
+      if (!t.text) throw new Error('broke off');
+      return;
+    }
     if (waiting.trim() && !t.over) pass(waiting);
   }
   #spent(usage, messages, text, b){
@@ -284,8 +291,8 @@ export class OwnAgent extends EventEmitter {
   }
 
   // Asks the first brain that has room, and the next one too if that is slow or says no.
-  #brain(messages, signal, hindi){
-    const now = Date.now(), able = BRAINS.filter(b => process.env[b.key]).sort((a, b) => hindi ? !!b.hindi - !!a.hindi : 0), free = able.filter(b => !(b.until > now));
+  #brain(messages, signal){
+    const now = Date.now(), able = BRAINS.filter(b => process.env[b.key]), free = able.filter(b => !(b.until > now));
     const line = free.length ? free : able.slice(-1), stops = [];
     return new Promise((ok, no) => {
       let at = -1, open = 0, won = false, timer, last;

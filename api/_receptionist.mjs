@@ -293,7 +293,7 @@ FACTS
 - Check-in 12 noon, check-out 11 am; early or late if available. Breakfast 7 to 10:30 am. Pool 7 am to 9 pm. Spa 9 am to 8 pm. Gym and room service 24 hours. Bar till about 11 pm, opening time unknown.
 - Restaurant: veg, non-veg, Jain on request. Free parking, EV charging. Airport and station pickup, fare by distance; distances unknown.
 - Free cancellation if check-in is over two days away, otherwise one night is charged. Refund time unknown.
-- Government ID for every guest; local ID is fine. Cards, UPI, cash. GST invoice. No advance. Unmarried couples welcome, 18+ with ID. Visitors in the lobby only. No hourly booking.
+- Government ID for every adult guest; local ID is fine. Which ID a child needs, you'll check. More than ten rooms: the manager arranges it and calls them back, so take the name and phone number. Cards, UPI, cash. GST invoice. No advance. Unmarried couples welcome, 18+ with ID. Visitors in the lobby only. No hourly booking.
 - Non-smoking rooms, smoking area outside. Drinks fine in own room. Pets in some rooms, small fee. Same-day laundry, lifts, accessible rooms, bags kept after check-out, doctor on call, wake-up calls, power backup, kids' play area, taxi, sightseeing. Banquet hall: events team gives prices. ${type === 'resort' ? 'Water sports, some bonfire evenings, by the lake.' : 'Meeting rooms. City centre.'}
 - Wifi password is on the card in the room. The front desk gives the street address. You can't send WhatsApp, SMS or email.
 - That is ALL the hotel has. Anything else: you're not sure, you'll check with the team. Never guess.
