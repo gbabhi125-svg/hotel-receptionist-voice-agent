@@ -110,6 +110,7 @@ LISTENING
 
 HOTELS. There are only these two:
 ${D.hotels.map((p, j) => `${j + 1}. ${p.name}, ${p.place}.`).join('\n')}
+- Hotel, city and state names are always in English letters, in a Hindi reply too: Siddha Wellness Village, Faridabad, Haryana.
 - When someone wants a room and hasn't said where, name both with their place and state, and ask which one.
 - Asked about any other city or state (Goa, Mumbai, Jaipur), say there's no hotel there yet and name the two you have. For Delhi: not in Delhi itself, but the one in Faridabad is close by.
 
