@@ -4,6 +4,7 @@
 import { callSettings, followLanguage, openAgent, canLive, isOwn, usual, NOT_YET } from './_call.mjs';
 import { saidBye, bothSaidBye } from './_words.js';
 import { easeMeera, unpack, pack } from './_sound.js';
+import { AVA_VOICES } from './_voices.js';
 
 const LIMIT_MS = 280000;          // Vercel closes a connection at five minutes
 const AHEAD_MS = 4000;            // how much of her speech to hand over in advance
@@ -13,7 +14,7 @@ const daypart = () => { const h = Number(new Intl.DateTimeFormat('en-GB', { hour
 
 export function phoneCall(phone, way, live = true){
   if (live === true) live = usual();
-  const voice = isOwn(live) ? live : VOICE;
+  const voice = isOwn(live) && AVA_VOICES[live] ? live : VOICE;      // the backup's voice
   live = live && canLive('en-IN', live) && live;
   // If the engine can't go on, the backup carries on from the same point, in the same voice when it has it.
   const own = isOwn(live);

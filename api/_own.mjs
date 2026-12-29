@@ -1,6 +1,6 @@
 // Sini put together from separate parts: Deepgram writes down what the guest says, Gemini Flash-Lite
-// decides the reply, _facts.mjs checks it against the hotel's facts, and Cartesia's Aadhya speaks
-// it. Each is paid for only while it is used, and any of them can be swapped without touching the rest.
+// decides the reply, _facts.mjs checks it against the hotel's facts, and Murf's Neeta (or Cartesia's
+// Aadhya) speaks it. Each is paid for only while it is used, and any of them can be swapped without touching the rest.
 //
 // It is wrapped to look like the Deepgram connection the phone line and the website already use
 // (same messages in and out), so everything around it stays the same.
@@ -16,11 +16,17 @@ import { toPhone, unpack, pack, onlyGuest } from './_sound.js';
 
 const LISTEN = process.env.LISTEN_URL || 'wss://api.deepgram.com/v1/listen';
 const THINK = process.env.THINK_URL || 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
+const MURF = process.env.MURF_URL || 'https://us-east.api.murf.ai/v1/speech/stream';
 const SPEAK = process.env.CARTESIA_URL || 'wss://api.cartesia.ai/tts/websocket?cartesia_version=2026-08-14';
 
-export const OWN_VOICES = ['aadhya'];
-export const isOwn = (voice) => OWN_VOICES.includes(voice);
-export const hasOwn = () => Boolean(process.env.DEEPGRAM_API_KEY && process.env.GEMINI_API_KEY && process.env.CARTESIA_API_KEY) && Boolean(process.env.OWN_ON);      // off: Aadhya speaks through the original engine instead
+// Whose voice each one is, and dollars per million characters spoken.
+const MOUTHS = {
+  neeta: { from: 'murf', id: 'hi-IN-neeta', price: 10, key: 'MURF_API_KEY' },
+  aadhya: { from: 'cartesia', id: AVA_VOICES.aadhya, price: 50, key: 'CARTESIA_API_KEY' }
+};
+export const isOwn = (voice) => Object.hasOwn(MOUTHS, voice);
+// Aadhya speaks through the original engine unless OWN_ON is set.
+export const hasOwn = (voice) => isOwn(voice) && Boolean(process.env.DEEPGRAM_API_KEY && process.env.GEMINI_API_KEY && process.env[MOUTHS[voice].key]) && (voice !== 'aadhya' || Boolean(process.env.OWN_ON));
 
 // Who does the thinking, best first. Each has its own allowance; when one is used up or slow to answer, the
 // next takes that reply. The same checks apply to all of them. Dollars per million tokens read and written.
@@ -31,8 +37,8 @@ const BRAINS = [
 const FULL = 1900;            // a reply needs about this much of the minute's allowance
 const SLOW_MS = 750;          // no answer by then: the next one is asked too
 
-// Prices in rupees, at 93.5 to the dollar: a minute of listening, a character spoken.
-const PRICE = { hear: 0.0048 * 93.5, speak: 50 * 93.5 / 1e6 };
+// Rupees, at 93.5 to the dollar, for a minute of listening.
+const HEAR = 0.0048 * 93.5;
 
 const PAUSE_MS = 250;         // silence after which she starts to work out a reply
 const QUIET_MS = 1100;        // no new words for this long also counts, for a guest in a noisy place
@@ -68,7 +74,34 @@ function ask(url, headers, body, signal){
     r.on('error', no); r.end(data);
   });
 }
-const warm = () => { ask(new URL('/', THINK).href, {}).then(r => r.resume(), () => {}); };
+const warm = (url = THINK) => { ask(new URL('/', url).href, {}).then(r => r.resume(), () => {}); };
+
+// Murf's voices. Each sentence is a request of its own, and they are handed over in order. It takes and
+// gives the same messages as the Cartesia connection, so the rest of the call can't tell them apart.
+class MurfMouth extends EventEmitter {
+  readyState = 1; #id; #turns = new Map();
+  constructor(id){ super(); this.#id = id; warm(MURF); }
+  close(){ this.readyState = 3; for (const t of this.#turns.values()) t.stop.abort(); this.#turns.clear(); }
+  #tell(m){ if (this.readyState === 1) this.emit('message', JSON.stringify(m)); }
+  send(data){
+    const m = JSON.parse(data), id = m.context_id;
+    if (m.cancel){ const t = this.#turns.get(id); if (t){ t.stop.abort(); this.#turns.delete(id); } return; }
+    let t = this.#turns.get(id);
+    if (!t) this.#turns.set(id, t = { stop: new AbortController(), line: Promise.resolve() });
+    const text = m.transcript.trim();
+    if (text){ const coming = this.#fetch(text, t.stop.signal); coming.catch(() => {}); t.line = t.line.then(async () => {
+      let rest = Buffer.alloc(0);      // a piece can end in the middle of a sample
+      for await (let b of await coming){ b = Buffer.concat([rest, b]); const n = b.length & ~1; rest = b.subarray(n); if (n) this.#tell({ type: 'chunk', context_id: id, data: b.subarray(0, n).toString('base64') }); }
+    }); }
+    if (!m.continue) t.line = t.line.then(() => { this.#turns.delete(id); this.#tell({ type: 'done', context_id: id }); });
+    t.line.catch((e) => { if (t.stop.signal.aborted) return; t.stop.abort(); this.#turns.delete(id); this.#tell({ type: 'error', context_id: id, status_code: e.status || 0, title: 'Murf', message: e.message.slice(0, 200) }); });
+  }
+  async #fetch(text, signal, go = 0){
+    const body = { text: text.replace(/\bSini\b/g, 'सिनी'), voiceId: this.#id, locale: /[\u0900-\u0963]/.test(text.replace(/सिनी/g, '')) ? 'hi-IN' : 'en-IN', model: 'falcon-2.1', format: 'PCM', sampleRate: RATE };
+    try { return await ask(MURF, { 'api-key': process.env.MURF_API_KEY }, body, signal); }
+    catch (e){ if (go > 1 || signal.aborted || e.status && e.status !== 429 && e.status < 500) throw e; await new Promise(r => setTimeout(r, 150)); return this.#fetch(text, signal, go + 1); }
+  }
+}
 
 export class OwnAgent extends EventEmitter {
   readyState = 0; quick = true;
@@ -324,6 +357,8 @@ export class OwnAgent extends EventEmitter {
   // One connection to her voice for the whole call. Every reply is one context on it, so her tone carries
   // over from one sentence to the next.
   #open(){
+    const mouth = MOUTHS[this.#s.live.voice];
+    if (mouth.from === 'murf'){ const m = this.#mouth = new MurfMouth(mouth.id); m.on('message', (d) => { if (m === this.#mouth) this.#voice(JSON.parse(d)); }); return; }
     const ws = this.#mouth = new WebSocket(SPEAK, { headers: { 'X-API-Key': process.env.CARTESIA_API_KEY || '' } });
     ws.on('open', () => { if (ws === this.#mouth){ this.#waiting.forEach(m => ws.send(m)); this.#waiting = []; } });
     ws.on('message', (d) => { let m; try { m = JSON.parse(d.toString()); } catch (e) { return; } if (ws === this.#mouth) this.#voice(m); });
@@ -341,13 +376,13 @@ export class OwnAgent extends EventEmitter {
   // Whole replies she has given before on this server (the greeting, above all) are played again as they
   // were: no wait and nothing to pay.
   #known(t, p){
-    const key = p.spoken, was = SAID.get(key);
+    const key = this.#s.live.voice + ' ' + p.spoken, was = SAID.get(key);
     if (!was || t.parts.length > 1 || t.id) return false;
     SAID.delete(key); SAID.set(key, was); t.started = true; t.sound.push(...was); this.#count.spoken -= p.spoken.length; return true;
   }
   #ask(t, transcript, more = true){
     if (!t.id) t.id = 'r' + ++this.#n;
-    this.#put({ model_id: 'sonic-3.6', voice: AVA_VOICES[this.#s.live.voice], language: 'hi', output_format: { container: 'raw', encoding: 'pcm_s16le', sample_rate: RATE }, max_buffer_delay_ms: 0, context_id: t.id, transcript, continue: more });
+    this.#put({ model_id: 'sonic-3.6', voice: MOUTHS[this.#s.live.voice].id, language: 'hi', output_format: { container: 'raw', encoding: 'pcm_s16le', sample_rate: RATE }, max_buffer_delay_ms: 0, context_id: t.id, transcript, continue: more });
   }
   #end(t){ if (!t.id) t.done = true; if (t.id && !t.ended){ t.ended = true; this.#ask(t, '', false); } }
 
@@ -385,7 +420,7 @@ export class OwnAgent extends EventEmitter {
       t.kept.push(b); t.sound.push(b); this.#play(t);
     }
     else if (m.type === 'done'){
-      if (t.parts.length === 1 && t.kept.length){ SAID.set(t.parts[0].spoken, t.kept); if (SAID.size > 40) SAID.delete(SAID.keys().next().value); }
+      if (t.parts.length === 1 && t.kept.length){ SAID.set(this.#s.live.voice + ' ' + t.parts[0].spoken, t.kept); if (SAID.size > 40) SAID.delete(SAID.keys().next().value); }
       t.done = true; this.#play(t);
     }
   }
@@ -422,7 +457,7 @@ export class OwnAgent extends EventEmitter {
   // What the call cost and how long she took: to her first word written / to her first sound.
   report(){
     const a = this.#s ? this.#s.audio.input : { sample_rate: 16000 }, minutes = this.#sent / (a.sample_rate * (a.encoding === 'mulaw' ? 1 : 2)) / 60, c = this.#count;
-    const hear = minutes * PRICE.hear, think = this.#thought, speak = c.spoken * PRICE.speak, all = hear + think + speak, long = (Date.now() - this.#began) / 60000;
+    const hear = minutes * HEAR, think = this.#thought, speak = c.spoken * (this.#s ? MOUTHS[this.#s.live.voice].price : 0) * 93.5 / 1e6, all = hear + think + speak, long = (Date.now() - this.#began) / 60000;
     return `Own ₹${all.toFixed(2)} = ₹${(all / long).toFixed(2)}/min (hearing ${hear.toFixed(2)}, thinking ${think.toFixed(2)}, speaking ${speak.toFixed(2)}) ${JSON.stringify(c)} by ${JSON.stringify(this.#by)} greeting ${this.#hello} replies ${this.#times.join(' ')}`;
   }
 }
