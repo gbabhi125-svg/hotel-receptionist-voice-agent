@@ -174,7 +174,7 @@ export class OwnAgent extends EventEmitter {
   #hear(data){
     if (!this.#s) return;
     this.#sent += data.length;
-    const mu = this.#s.audio.input.encoding === 'mulaw', near = this.#near ??= onlyGuest(this.#s.audio.input.sample_rate);
+    const mu = this.#s.audio.input.encoding === 'mulaw', near = this.#near ??= this.#s.live.log === 'open' ? (b) => b : onlyGuest(this.#s.audio.input.sample_rate);
     data = near(mu ? unpack(data) : data, this.#until < Date.now()); if (mu) data = pack(data);
     if (!data.length) return;
     if (!this.#ears) this.#listen();

@@ -20,6 +20,6 @@ const server = http.createServer((req, res) => { res.setHeader('Content-Type', '
 
 // ?old=1 is for testing the backup engine on the line, ?try=<voice> for testing a voice. &log=1 writes what a test call
 // said to the server's log; real calls never do that.
-new WebSocketServer({ server, maxPayload: 128 * 1024 }).on('connection', (phone, req) => phoneCall(phone, EXOTEL, !/[?&]old=1/.test(req.url) && ((req.url.match(/[?&]try=([\w-]+)/) || [])[1] || true), /[?&]try=/.test(req.url) && /[?&]log=1/.test(req.url)));
+new WebSocketServer({ server, maxPayload: 128 * 1024 }).on('connection', (phone, req) => phoneCall(phone, EXOTEL, !/[?&]old=1/.test(req.url) && ((req.url.match(/[?&]try=([\w-]+)/) || [])[1] || true), /[?&]try=/.test(req.url) && /[?&]log=1/.test(req.url) && (/[?&]open=1/.test(req.url) ? 'open' : 'log')));
 
 export default server;
