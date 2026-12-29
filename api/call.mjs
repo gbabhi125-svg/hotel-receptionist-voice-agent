@@ -54,7 +54,7 @@ wss.on('connection', (guest, req) => {
       .filter(h => h && (h.role === 'user' || h.role === 'assistant') && typeof h.content === 'string' && h.content.trim())
       .slice(-30).map(h => ({ role: h.role, content: h.content.slice(0, 600) }));
     // "1" means the usual new voice; anything else is a voice to try.
-    const asked = String(start.live || '').replace(/[^\w-]/g, '').slice(0, 80), live = !usual && asked && canLive(start.lang, asked) ? asked === '1' || asked : false;
+    const asked = String(start.live || '').replace(/[^\w-]/g, '').slice(0, 80), live = !usual && asked && canLive(start.lang) ? asked === '1' || asked : false;
     const settings = callSettings({ live, hotel: start.hotel, type: start.property, lang: start.lang, voice: start.voice, accent: start.accent, greeting: String(start.greeting || '').slice(0, 300) || undefined, messages, site });
     hindi = start.lang === 'hi-IN';
     language = followLanguage({ hotel: start.hotel, type: start.property, lang: start.lang, messages });

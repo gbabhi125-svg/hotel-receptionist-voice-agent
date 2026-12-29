@@ -1,7 +1,6 @@
 import { WebSocket } from 'ws';
-import { LANGS, systemPrompt, voicePrompt, writtenPrompt, cleanHotel } from './_receptionist.mjs';
+import { LANGS, systemPrompt, voicePrompt, cleanHotel } from './_receptionist.mjs';
 import { LiveAgent, hasLive } from './_live.mjs';
-import { OwnAgent, hasOwn, isOwn } from './_own.mjs';
 import { speakProvider, isBilingual } from './_voices.js';
 import { hasRoopa, speakToken } from './_roopa.js';
 import { callLanguage } from './_words.js';
@@ -46,7 +45,7 @@ export function callSettings({ hotel, type, lang, voice, accent, greeting, messa
   lang = LANGS[lang] ? lang : 'en-IN';
   type = type === 'resort' ? 'resort' : 'hotel';
   return {
-    ...(live ? { live: { prompts: Object.fromEntries(['open', 'English', 'Hindi'].map(now => [now, (isOwn(live) ? writtenPrompt : voicePrompt)(cleanHotel(hotel), type, now)])), language: languageSoFar(messages, lang), messages: messages || [], voice: live === true ? '' : live } } : {}),
+    ...(live ? { live: { prompts: Object.fromEntries(['open', 'English', 'Hindi'].map(now => [now, voicePrompt(cleanHotel(hotel), type, now)])), language: languageSoFar(messages, lang), messages: messages || [], voice: live === true ? '' : live } } : {}),
     type: 'Settings',
     audio: { input: { encoding: 'linear16', sample_rate: 16000 }, output: { encoding: 'linear16', sample_rate: 24000, container: 'none' } },
     agent: {
@@ -65,8 +64,8 @@ export function callSettings({ hotel, type, lang, voice, accent, greeting, messa
   };
 }
 
-// Which engine runs the call. A Sarvam voice runs on separate parts, a Google voice on Gemini Live. Both
-// speak English and Hindi; everything else stays on Deepgram.
-export const canLive = (lang, voice) => (isOwn(voice) ? hasOwn() : hasLive()) && isBilingual(lang);
-export const openAgent = (live) => isOwn(live) ? new OwnAgent() : live ? new LiveAgent()
+// Which engine runs the call. Gemini Live needs its key and speaks English and Hindi; everything else
+// stays on Deepgram.
+export const canLive = (lang) => hasLive() && isBilingual(lang);
+export const openAgent = (live) => live ? new LiveAgent()
   : new WebSocket('wss://agent.deepgram.com/v1/agent/converse', { headers: { Authorization: `Token ${process.env.DEEPGRAM_API_KEY}` } });

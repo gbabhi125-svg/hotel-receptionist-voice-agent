@@ -80,25 +80,11 @@ export function englishNumbers(text){
     .replace(/%/g, ' percent');
 }
 
-// What Sarvam's voices are given to say: phone numbers digit by digit, and in English every number in
-// words. Hindi lines keep their digits, which the voice reads out in Hindi.
-const MONTHS = 'January February March April May June July August September October November December'.split(' ');
-export function forVoice(text){
-  text = text.replace(/(?<!\d)(?:\+?91[\s-]?)?(\d)[\s-]?(\d)[\s-]?(\d)[\s-]?(\d)[\s-]?(\d)[\s-]?(\d)[\s-]?(\d)[\s-]?(\d)[\s-]?(\d)[\s-]?(\d)(?!\d)/g, (m, ...d) => digits(d.slice(0, 5).join('')) + ', ' + digits(d.slice(5, 10).join('')));
-  text = text.replace(/\b(\d{1,2}) (Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)\b\.?/g, (m, d, short) => d + ' ' + MONTHS.find(x => x.startsWith(short.slice(0, 3))));
-  if (!/[\u0900-\u097F]/.test(text)) return englishNumbers(text
-    .replace(/\b12(?::00)?\s?(?:noon|p\.m\.?|pm)(?![a-z])/gi, 'twelve noon')
-    .replace(/\b(\d{1,2}(?::\d\d)?)\s?(?:a\.m\.?|am)(?![a-z])/gi, '$1 in the morning')
-    .replace(/\b(\d{1,2})((?::\d\d)?)\s?(?:p\.m\.?|pm)(?![a-z])/gi, (m, h, min) => h + min + (+h < 5 ? ' in the afternoon' : +h < 9 ? ' in the evening' : ' at night'))
-    .replace(new RegExp('\\b(\\d{1,2}) (' + MONTHS.join('|') + ')\\b', 'g'), (m, d, month) => nth(+d) + ' ' + month));
-  return text.replace(/₹\s?(\d[\d,]*)/g, '$1 रुपये').replace(/(\d)\s?%/g, '$1 percent').replace(/\b(room(?: number)?) (\d{3,4})\b/gi, (m, room, n) => room + ' ' + digits(n));
-}
-
 // The guest is done: a goodbye or thanks anywhere, or just "no" to "anything else?".
 const DONE = /\b(bye|goodbye|good ?night|thanks|thank you|that'?s (all|it)|nothing else|hang up|dhanyavaad|shukriya|alvida)\b|बाय|धन्यवाद|शुक्रिया|अलविदा|थैंक|बस इतना/i;
 const NO = /^(no|nope|nahi|nahin|नहीं|जी नहीं|नहीं जी|बस)[\s.,!।]*$/i;
 export const saidBye = (heard) => DONE.test(heard) || NO.test(heard.trim());
 
 // Her own goodbye, in either language. She sometimes says it without calling end_call.
-const HER_BYE = /\b(bye|goodbye|good ?night|have a (great|good|nice|lovely|wonderful|pleasant)|take care|shukriya|dhanyavaad|dhanyawad|namaste|alvida|phir milenge|shubh)\b|शुक्रिया|धन्यवाद|नमस्ते|अलविदा|फिर मिलेंगे|बाय/i;
+const HER_BYE = /\b(bye|goodbye|good ?night|have a (great|good|nice|lovely|wonderful|pleasant)|take care|shukriya|dhanyavaad|dhanyawad|namaste|alvida|phir milenge|shubh)\b|शुक्रिया|धन्यवाद|नमस्ते|अलविदा|फिर मिलेंगे/i;
 export const bothSaidBye = (heard, herWords) => saidBye(heard) && HER_BYE.test(herWords) && !/\?\s*$/.test(herWords);
