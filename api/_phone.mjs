@@ -12,7 +12,7 @@ const VOICE = 'meera', HOTEL = process.env.PHONE_HOTEL || 'Grand Horizon Hotel';
 const daypart = () => { const h = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Kolkata' }).format(new Date())); return h < 12 ? 'good morning' : h < 17 ? 'good afternoon' : 'good evening'; };
 
 export function phoneCall(phone, way, live = false){
-  live = live && canLive('en-IN') && live;
+  live = live && canLive('en-IN', live) && live;
   let agent = null, id = '', lastHeard = '', lastSaid = '', leaving = false, spoke = false, busyAt = Date.now(), early = [], turns = 0;
   let rest = Buffer.alloc(0), queue = [], playedTo = 0, pump = null, tail = null;
   const ease = easeMeera(8000);
@@ -44,7 +44,7 @@ export function phoneCall(phone, way, live = false){
   // front of each reply. A late piece then uses that up instead of leaving a gap inside a word.
   const cushion = Buffer.alloc(100 * way.perMs, way.encoding === 'mulaw' ? 255 : 0);
   const play = (sound) => {
-    if (live && fresh) sound = Buffer.concat([cushion, sound]);
+    if (live && fresh && !agent.quick) sound = Buffer.concat([cushion, sound]);
     fresh = false;
     rest = rest.length ? Buffer.concat([rest, sound]) : sound;
     while (rest.length >= way.chunk){ queue.push(rest.subarray(0, way.chunk)); rest = rest.subarray(way.chunk); }

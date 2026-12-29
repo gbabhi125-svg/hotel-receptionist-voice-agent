@@ -18,6 +18,10 @@ const EXOTEL = {
 
 const server = http.createServer((req, res) => { res.setHeader('Content-Type', 'text/plain'); res.end('Sini is ready. Put this address in an Exotel Voicebot applet, starting with wss:// instead of https://'); });
 
-new WebSocketServer({ server, maxPayload: 128 * 1024 }).on('connection', (phone, req) => phoneCall(phone, EXOTEL, /[?&]try=1/.test(req.url)));
+new WebSocketServer({ server, maxPayload: 128 * 1024 }).on('connection', (phone, req) => {
+  // ?try=<voice> is for testing a new voice on the line; "1" means the usual new one.
+  const [, voice] = /[?&]try=([\w-]+)/.exec(req.url) || [];
+  phoneCall(phone, EXOTEL, voice === '1' || voice);
+});
 
 export default server;

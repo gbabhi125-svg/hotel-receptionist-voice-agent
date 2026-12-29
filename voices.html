@@ -39,15 +39,15 @@
 <div class="stage"></div>
 <main>
   <h1>Pick Sini's voice</h1>
-  <p class="lead">Listen on the website and as it sounds on a phone call, then tell me the number or letter you like.</p>
+  <p class="lead">Tap Talk to her and speak, in English and in Hindi. Then tell me the number or letter you like.</p>
   <div class="how" role="group" aria-label="How it sounds">
     <button type="button" data-how="site" aria-pressed="true">On the website</button>
     <button type="button" data-how="phone" aria-pressed="false">On a phone call</button>
   </div>
+  <h2>Sarvam, talk to her any time</h2>
+  <ul id="sarvam"></ul>
   <h2>Google, talk to her after 1:30 pm</h2>
   <ul id="list"></ul>
-  <h2>Sarvam, hear them now</h2>
-  <ul id="sarvam"></ul>
 </main>
 <script>
   const VOICES = [
@@ -64,7 +64,7 @@
     list.append(li);
   };
   VOICES.forEach(add(list, true));
-  SARVAM.forEach(add(document.getElementById('sarvam'), false));
+  SARVAM.forEach(add(document.getElementById('sarvam'), true));
   const state = (row, text, on) => { row.querySelector('.state').textContent = text; row.classList.toggle('on', on); row.querySelector('.icon').innerHTML = on ? STOP : PLAY; };
   function stop(){ if (!playing) return; const p = playing; playing = null; if (p.node){ p.node.onended = null; try { p.node.stop(); } catch (e) {} } state(p.row, 'Hear the sample again', false); }
   // A phone line carries only 8,000 samples a second. Playing it back that way is what a caller hears.

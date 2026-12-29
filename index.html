@@ -225,8 +225,8 @@
   const langSelect = document.getElementById('langSelect');
   const avaVoice = document.getElementById('avaVoice');
   const TRY = (new URLSearchParams(location.search).get('try') || '').replace(/[^\w-]/g, '');     // ?try=<voice> talks to her in that live voice
-  const TRY_NAMES = { 'en-in-commercial-5': 1, 'en-in-csagent-5': 2, 'en-in-assistant-3': 5, 'hi-in-tutor-7': 7, 'hi-in-concierge-12': 8 };
-  const BUSY = "Google's free limit is used up for now. This voice is back after 1:30 pm.";
+  const TRY_NAMES = { 'en-in-commercial-5': 1, 'en-in-csagent-5': 2, 'en-in-assistant-3': 5, 'hi-in-tutor-7': 7, 'hi-in-concierge-12': 8, aparna_hi_customer: 'A', ishita_enhi_companion: 'B', shalini_enhi_companion: 'C', aarti_hi_customer: 'D', simran_enhi_customer: 'E' };
+  const BUSY = /_/.test(TRY) ? "Her voice didn't connect. Please tap to try again." : "Google's free limit is used up for now. This voice is back after 1:30 pm.";
   const settingsToggle = document.getElementById('settingsToggle');
   const settingsPanel = document.getElementById('settingsPanel');
   const settingsToggleLabel = document.getElementById('settingsToggleLabel');
@@ -257,7 +257,7 @@
   function refreshBrand(){
     brandTitle.textContent = HOTEL;
     document.title = HOTEL + ' | Front Desk';
-    if (TRY) brandSubtitle.innerHTML = `Trying voice ${TRY_NAMES[TRY] || ''}. <a href="/voices.html" style="color:inherit">See all 5</a>`;
+    if (TRY) brandSubtitle.innerHTML = `Trying voice ${TRY_NAMES[TRY] || ''}. <a href="/voices.html" style="color:inherit">See all voices</a>`;
     else brandSubtitle.textContent = 'Front Desk';
   }
   refreshBrand();
@@ -737,7 +737,7 @@
   async function speak(text, fixed){
     stopSpeaking();
     const ticket = speechTicket;
-    if (TRY){ setStatus('idle', 'This voice is back after 1:30 pm'); return; }     // never answer in another voice here
+    if (TRY){ setStatus('idle', BUSY); return; }     // never answer in another voice here
     if (muted){ afterSpeech(ticket); return; }
     if (!CLOUD_LANGS.has(LANG)){ speakWithBrowserVoice(text, ticket); return; }
 
