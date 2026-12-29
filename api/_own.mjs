@@ -44,15 +44,28 @@ function patience(text){
 
 // Kept open between replies, so none of them waits for a new connection.
 const lines = { 'https:': new https.Agent({ keepAlive: true, maxSockets: 20 }), 'http:': new http.Agent({ keepAlive: true }) };
-function ask(url, headers, body, signal){
+function ask(url, headers, body, signal, fresh){
   const u = new URL(url), data = body ? JSON.stringify(body) : '';
   return new Promise((ok, no) => {
-    const r = (u.protocol === 'http:' ? http : https).request(u, { method: body ? 'POST' : 'HEAD', agent: lines[u.protocol], signal, headers: { ...headers, ...(body ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) } : {}) } }, (res) => {
+    const r = (u.protocol === 'http:' ? http : https).request(u, { method: body ? 'POST' : 'HEAD', agent: fresh ? false : lines[u.protocol], signal, headers: { ...headers, ...(body ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) } : {}) } }, (res) => {
+      res.again = r.reusedSocket;
       if (!body || res.statusCode < 300) return ok(res);
       let why = ''; res.on('data', d => { why += d; }); res.on('end', () => no(new Error(res.statusCode + ' ' + why.replace(/\s+/g, ' ').slice(0, 300)))); res.on('error', no);
     });
     r.on('error', no); r.end(data);
   });
+}
+// Now and then a request just hangs. If nothing has come back in good time, the same thing is asked again on a
+// new connection, and whichever answers first is used.
+async function askTwice(url, headers, body, signal, after){
+  const tries = [], began = Date.now(), one = (fresh) => { const stop = new AbortController(); tries.push(stop); return ask(url, headers, body, AbortSignal.any([signal, stop.signal]), fresh).then(res => ({ res, stop, fresh })); };
+  const first = one(false); let timer;
+  const second = new Promise((ok, no) => { timer = setTimeout(() => one(true).then(ok, no), after); first.catch(() => { clearTimeout(timer); if (signal.aborted) no(signal.reason); else one(true).then(ok, no); }); });
+  second.catch(() => {});
+  const won = await Promise.any([first, second]).catch(e => { throw e.errors ? e.errors[0] : e; }).finally(() => clearTimeout(timer));
+  for (const t of tries) if (t !== won.stop) t.abort();
+  won.res.took = `${won.fresh ? 'second try, ' : ''}${won.res.again ? 'open line, ' : 'new line, '}${Date.now() - began} ms`;
+  return won.res;
 }
 const warm = () => { for (const url of [THINK, SPEAK]) ask(new URL('/', url).href, {}).then(r => r.resume(), () => {}); };
 
@@ -195,12 +208,12 @@ export class OwnAgent extends EventEmitter {
       if (contents.length && contents[contents.length - 1].role === role) contents[contents.length - 1].parts[0].text += ' ' + m.content;
       else contents.push({ role, parts: [{ text: m.content }] });
     }
-    const slow = new AbortController(), timer = setTimeout(() => slow.abort(), 2500);
-    const res = await ask(THINK, { 'x-goog-api-key': process.env.GEMINI_API_KEY }, {
+    const res = await askTwice(THINK, { 'x-goog-api-key': process.env.GEMINI_API_KEY }, {
       systemInstruction: { parts: [{ text: this.#s.live.prompts[t.language] }] }, contents,
       ...(noBye ? {} : { tools: [{ functionDeclarations: [{ name: 'end_call', description: 'Hang up the phone. Only when the guest has just said bye or thank you and has nothing more to ask. Say your goodbye in the same turn.' }] }] }),
       generationConfig: { temperature: 0.4, maxOutputTokens: 400, thinkingConfig: { thinkingLevel: 'MINIMAL' } }
-    }, AbortSignal.any([t.stop.signal, slow.signal])).finally(() => clearTimeout(timer));
+    }, t.stop.signal, 900);
+    if (/second/.test(res.took)) console.log('Thinking:', res.took);
     let rest = '', waiting = '', usage = null;
     res.setEncoding('utf8');
     for await (const d of res){
@@ -240,7 +253,8 @@ export class OwnAgent extends EventEmitter {
     (async () => {
       for (let go = 0; go < 2 && !t.over; go++){
         try {
-          const res = await ask(SPEAK, { 'api-subscription-key': process.env.SARVAM_API_KEY }, { text: spoken, language_code: /[\u0900-\u097F]/.test(spoken) ? 'hi-IN' : 'en-IN', model: 'bulbul:v4-flash', speaker: this.#s.live.voice, enable_preprocessing: true, output_audio_codec: 'linear16', speech_sample_rate: RATE }, t.stop.signal);
+          const res = await askTwice(SPEAK, { 'api-subscription-key': process.env.SARVAM_API_KEY }, { text: spoken, language_code: /[\u0900-\u097F]/.test(spoken) ? 'hi-IN' : 'en-IN', model: 'bulbul:v4-flash', speaker: this.#s.live.voice, enable_preprocessing: true, output_audio_codec: 'linear16', speech_sample_rate: RATE }, t.stop.signal, 1200);
+          if (/second/.test(res.took)) console.log('Speaking:', res.took);
           let odd = null, started = false;
           for await (let b of res){
             if (odd){ b = Buffer.concat([odd, b]); odd = null; }
