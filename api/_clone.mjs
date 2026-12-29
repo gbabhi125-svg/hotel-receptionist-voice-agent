@@ -53,3 +53,13 @@ export async function speak(text, { format = 'pcm', signal, sent = false, model 
   if (!r.ok) throw new Error('Fish ' + r.status + ' ' + (await r.text()).replace(/\s+/g, ' ').slice(0, 200));
   return r;
 }
+
+// The same woman through Sarvam, whose cloning is made for live calls. One clip goes with each request.
+export async function speakSarvam(text, { format = 'linear16', rate = 24000, clip = 0, signal } = {}){
+  const form = new FormData(), c = (await herClips())[clip];
+  for (const [k, v] of Object.entries({ text, language_code: /[\u0900-\u097F]/.test(text) ? 'hi-IN' : 'en-IN', output_audio_codec: format, speech_sample_rate: String(rate) })) form.append(k, v);
+  form.append('ref_audio', new Blob([c.audio], { type: 'audio/flac' }), 'her.flac');
+  const r = await fetch((process.env.SARVAM_URL || 'https://api.sarvam.ai') + '/voices/clone/stream', { method: 'POST', signal, headers: { 'api-subscription-key': process.env.SARVAM_API_KEY }, body: form });
+  if (!r.ok) throw new Error('Sarvam ' + r.status + ' ' + (await r.text()).replace(/\s+/g, ' ').slice(0, 300));
+  return r;
+}

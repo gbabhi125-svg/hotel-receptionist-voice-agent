@@ -1,7 +1,7 @@
 // The cloned voice saying things a receptionist says, to judge it before it goes on any call. Only these
 // lines can be asked for, so nobody can use it to make her say something else.
 
-import { hasClone, herClips, herVoice, speak } from './_clone.mjs';
+import { hasClone, herClips, herVoice, speak, speakSarvam } from './_clone.mjs';
 
 export const maxDuration = 60;
 const LINES = [
@@ -23,11 +23,13 @@ export async function GET(req){
   try {
     const q = new URL(req.url).searchParams, sent = q.get('sent') === null ? 3 : q.get('sent') === 'saved' ? false : Number(q.get('sent')) | 0, t0 = Date.now();
     await (sent === false ? herVoice() : herClips());
-    const t1 = Date.now(), r = await speak(LINES[n], { format: 'mp3', sent }), t2 = Date.now(), pieces = [];
+    const by = q.get('by') === 'sarvam' ? 'Sarvam' : 'Fish', clip = Math.min(2, Number(q.get('clip')) | 0);
+    const t1 = Date.now(), r = by === 'Sarvam' ? await speakSarvam(LINES[n], { format: 'mp3', clip }) : await speak(LINES[n], { format: 'mp3', sent }), t2 = Date.now(), pieces = [];
     let first = 0;
     for await (const b of r.body){ first = first || Date.now(); pieces.push(Buffer.from(b)); }
     const sound = Buffer.concat(pieces);
-    console.log(`Clone line ${n} ${sent === false ? 'saved voice' : sent + ' clips sent'}: voice ready ${t1 - t0} ms, answered ${t2 - t1} ms, first sound ${first - t1} ms, all ${Date.now() - t1} ms, ${sound.length} bytes`);
+    console.log(`${by} clone line ${n} ${by === 'Sarvam' ? 'clip ' + clip : sent === false ? 'saved voice' : sent + ' clips sent'}: voice ready ${t1 - t0} ms, answered ${t2 - t1} ms, first sound ${first - t1} ms, all ${Date.now() - t1} ms, ${sound.length} bytes`);
+    if (q.get('as') === 'text') return new Response(sound.toString('base64'), { headers: { 'Content-Type': 'text/plain', 'Cache-Control': 'no-store' } });
     return new Response(sound, { headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': q.get('sent') === null ? 'public, max-age=86400, s-maxage=604800' : 'no-store' } });
   } catch (e) { console.error('Clone', e.message); return Response.json({ error: 'It did not work' }, { status: 502 }); }
 }
