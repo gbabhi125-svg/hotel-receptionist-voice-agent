@@ -1,7 +1,7 @@
 // Temporary: compares models on real guest questions, and times Aadhya's live connection.
 import { WebSocket } from 'ws';
 import { writtenPrompt } from './_receptionist.mjs';
-import { check, unknown } from './_facts.mjs';
+import { check, notes } from './_facts.mjs';
 import { callLanguage } from './_words.js';
 export const maxDuration = 120;
 const TALKS = [
@@ -18,11 +18,11 @@ const ROUTES = {
 };
 async function ask(route, token, talk, model){
   let [where, name, only] = ROUTES[route]; name = model || name;
-  const guest = talk.filter((_, i) => i % 2 === 0), now = guest.reduce((l, t) => callLanguage(t, l), 'open'), no = unknown(guest.at(-1), 'hotel');
+  const guest = talk.filter((_, i) => i % 2 === 0), now = guest.reduce((l, t) => callLanguage(t, l), 'open'), no = notes(guest, talk.filter((_, i) => i % 2), 'hotel');
   const messages = [{ role: 'system', content: writtenPrompt('Grand Horizon Hotel', 'hotel', now) }, ...talk.map((content, i) => ({ role: i % 2 ? 'assistant' : 'user', content }))];
-  if (no.length) messages.at(-1).content += `\n(Not in your facts: ${no.join(', ')}. You are not sure; you will check with the team.)`;
+  if (no.length) messages.at(-1).content += `\n(For you, not said by the guest: ${no.join('; ')}.)`;
   const t = Date.now(), r = await fetch(where === 'groq' ? 'https://api.groq.com/openai/v1/chat/completions' : 'https://ai-gateway.vercel.sh/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (where === 'groq' ? process.env.GROQ_API_KEY : token) },
-    body: JSON.stringify({ model: name, messages, stream: true, stream_options: { include_usage: true }, temperature: 0.4, max_tokens: 500, ...(/gpt-oss/.test(name) ? { reasoning_effort: 'low' } : where === 'groq' ? { reasoning_effort: 'none' } : { reasoning: { enabled: false } }), ...(only ? { providerOptions: { gateway: { only: [only] } } } : {}) }) });
+    body: JSON.stringify({ model: name, messages, stream: true, stream_options: { include_usage: true }, temperature: 0.4, max_tokens: 250, ...(/gpt-oss/.test(name) ? { reasoning_effort: 'low' } : where === 'groq' ? { reasoning_effort: 'none' } : { reasoning: { enabled: false } }), ...(only ? { providerOptions: { gateway: { only: [only] } } } : {}) }) });
   if (!r.ok) return { error: r.status + ' ' + (await r.text()).slice(0, 300) };
   let rest = '', text = '', first = 0, usage = null; const dec = new TextDecoder();
   for await (const d of r.body){ rest += dec.decode(d, { stream: true }); const got = rest.split(/\r?\n/); rest = got.pop();

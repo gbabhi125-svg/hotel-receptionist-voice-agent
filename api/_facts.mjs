@@ -134,7 +134,7 @@ const ABSENT = [
 const HERE = { hotel: [/beach|बीच(?= पर)|bonfire|water sports|by the lake/i, 'a beach, lake, bonfires or water sports'], resort: [/meeting rooms?|मीटिंग रूम/i, 'meeting rooms'] };
 // Ordinary words that can follow "we have" without being a claim about the building.
 const KNOWN = new Set(('a an the some any all both one two three four five few lots of plenty and or with for in on at to from till until by per it that this them these those you your yours our ours us we me my so too also as well here there right now today tomorrow tonight day days night nights week year hour hours morning afternoon evening time late early free available open closed ready '
-  + 'room rooms suite suites cottage villa deluxe premier executive garden pool lake view city balcony living area sit out sitout water plunge private separate breakfast wifi internet parking car ev charging charger station gym spa bar restaurant food veg non vegetarian jain meals meal menu service laundry ironing lift lifts elevator accessible wheelchair doctor call wake up calls power backup generator kids children play taxi taxis cab cabs sightseeing banquet hall events event team pets pet small fee charge extra bed cot space smoking area outside bags luggage storage pickup airport upi cards card cash gst invoice id check in out visitors lobby meeting business centre center sports most bonfire bonfires beach '
+  + 'room rooms swimming dining twenty-four suite suites cottage villa deluxe premier executive garden pool lake view city balcony living area sit out sitout water plunge private separate breakfast wifi internet parking car ev charging charger station gym spa bar restaurant food veg non vegetarian jain meals meal menu service laundry ironing lift lifts elevator accessible wheelchair doctor call wake up calls power backup generator kids children play taxi taxis cab cabs sightseeing banquet hall events event team pets pet small fee charge extra bed cot space smoking area outside bags luggage storage pickup airport upi cards card cash gst invoice id check in out visitors lobby meeting business centre center sports most bonfire bonfires beach '
   + 'three-star choices choice options option types kinds kind different nice good lovely great big spacious comfortable quiet manager duty front desk staff people guests couples adults adult person family group booking bookings reservation record details number name rate rates price prices tax total been got just already only still everything anything something that\'s it\'s yes no okay oh hmm well').split(' '));
 
 const FACILITY = [
@@ -161,7 +161,7 @@ function daysSaid(text){
 // Puts a sentence into its one checked form. "wrong" says what has to be written again, if anything.
 export function check(text, { type = 'hotel', guest = [], her = [] } = {}){
   const wrong = [], last = guest[guest.length - 1] || '', on = [];
-  text = dates(figures(text), on);
+  text = dates(figures(text.replace(/[‘’]/g, "'").replace(/[\u202f\u00a0]/g, ' ').replace(/[‑–—]/g, '-')), on);
 
   // The phone number is the guest's own, digit for digit.
   const theirs = phoneOf(guest), fixing = runs(last).some(r => r.length < 4);
@@ -214,7 +214,7 @@ export function check(text, { type = 'hotel', guest = [], her = [] } = {}){
   for (const s of claims){
     const no = ABSENT.find(a => a[1].test(s)) || (HERE[type][0].test(s) ? [HERE[type][1]] : null);
     if (no){ wrong.push(`Nothing says the hotel has ${no[0]}. Say you are not sure and will check with the team.`); continue; }
-    const has = s.match(/\b(?:we(?: do)?(?: also)? have|we've(?: also)? got|there's(?: also)?|there is(?: also)?|there are(?: also)?|it has|comes with|we(?: also)? offer)\s+([^,.!?;]{2,60})/i);
+    const has = s.match(/\b(?:we(?: do)?(?: also)? have|we've(?: also)? got|there's(?: also)?|there is(?: also)?|there are(?: also)?|it has|comes with|we(?: also)? offer)\s+([^,.!?;]{2,60}?)(?=[,.!?;]|$| (?:and|but|so|which|that|if|because|it's|open|available|for|with|on|in|at|from|till|until)\b)/i);
     const odd = has && has[1].toLowerCase().split(/[^\p{L}'-]+/u).slice(0, 6).filter(w => w && !KNOWN.has(w) && !KNOWN.has(w.replace(/s$/, '')) && !/ing$/.test(w));
     if (odd && odd.length && !her.some(h => h.toLowerCase().includes(odd[0]))) wrong.push(`Nothing says the hotel has "${has[1].trim()}". Say you are not sure and will check with the team.`);
   }
@@ -227,6 +227,22 @@ export function check(text, { type = 'hotel', guest = [], her = [] } = {}){
     else if (!her.some(h => /(?:book|बुक)[^.!।]*\?/i.test(h))) wrong.push('It is not booked yet. Read the whole booking back and ask if you should book it.');
   }
   return { text, wrong };
+}
+
+// What the code already knows and she would otherwise have to work out: totals for the rooms and nights
+// being talked about, and anything the guest asks for that the facts don't mention.
+const NIGHT = { ek: 1, 'एक': 1, 'वन': 1, do: 2, 'दो': 2, 'टू': 2, teen: 3, 'तीन': 3, 'थ्री': 3, chaar: 4, 'चार': 4, 'फोर': 4, paanch: 5, 'पांच': 5, 'पाँच': 5, 'फाइव': 5, 'छह': 6, 'सात': 7 };
+export function notes(guest, her, type){
+  const last = guest[guest.length - 1] || '', all = guest.join(' . '), out = [];
+  let nights = 0; for (const t of [...guest, ...her.slice(-1)]) for (const m of t.toLowerCase().matchAll(/([\p{L}\p{M}]+|\d{1,2}) (?:nights?|raat|रातें|रात|नाइट्स?|नाईट)/gu)) nights = +m[1] || ENGLISH[m[1]] || NIGHT[m[1]] || nights;
+  const asked = ROOM[type].map((r, i) => r.test(last) ? i : -1).filter(i => i >= 0), before = ROOM[type].map((r, i) => r.test(all) || her.slice(-1).some(h => r.test(h)) ? i : -1).filter(i => i >= 0);
+  const price = /tax|gst|total|how much|cost|price|rate|amount|टैक्स|जीएसटी|टोटल|कितन|रेट|प्राइस|पैसे|बिल|bill/i.test(last), rooms = asked.length ? asked : before.length < 3 ? before : [];
+  if (price && nights > 1 && nights <= NIGHTS) for (const i of rooms.length ? rooms : [0, 1, 2]){ const [room, rate] = RATES[type][i]; out.push(`${room}, ${nights} nights: ${comma(rate * nights)}, with GST ${comma(taxed(rate * nights, rate))}`); }
+  if (price && /\b(two|2) rooms|both|दो (?:रूम|कमरे|room)|दोनों/i.test(all)) RATES[type].forEach(([p, x], i) => RATES[type].slice(i).forEach(([q, y]) => { const k = nights || 1; out.push(`${p === q ? 'two ' + p + 's' : p + ' and ' + q}, ${k} night${k > 1 ? 's' : ''}: ${comma((x + y) * k)}, with GST ${comma(taxed(x * k, x) + taxed(y * k, y))}`); }));
+  const no = unknown(last, type); if (no.length) out.push(`the facts don't mention ${no.join(' or ')}, so you're not sure and will check with the team`);
+  const theirs = phoneOf(guest); if (theirs) out.push(`the guest's phone number is ${theirs.slice(0, 5)} ${theirs.slice(5)}`);
+  else { const some = guest.slice(-2).flatMap(runs).filter(r => r.length >= 4).join(''); if (some) out.push(`the guest has given only ${some.length} digits of the phone number so far; ask for the full number again`); }
+  return out;
 }
 
 // Something the guest is asking for that isn't in the facts: she is told before she answers.
