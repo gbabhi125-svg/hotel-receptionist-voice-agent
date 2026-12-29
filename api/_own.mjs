@@ -1,5 +1,5 @@
-// Sini put together from separate parts: Deepgram writes down what the guest says, an open language model
-// on Groq decides the reply, _facts.mjs checks it against the hotel's facts, and Cartesia's Aadhya speaks
+// Sini put together from separate parts: Deepgram writes down what the guest says, Gemini Flash-Lite
+// decides the reply, _facts.mjs checks it against the hotel's facts, and Cartesia's Aadhya speaks
 // it. Each is paid for only while it is used, and any of them can be swapped without touching the rest.
 //
 // It is wrapped to look like the Deepgram connection the phone line and the website already use
@@ -15,24 +15,21 @@ import { AVA_VOICES } from './_voices.js';
 import { toPhone, unpack, pack, onlyGuest } from './_sound.js';
 
 const LISTEN = process.env.LISTEN_URL || 'wss://api.deepgram.com/v1/listen';
-const GROQ = process.env.GROQ_URL || 'https://api.groq.com/openai/v1/chat/completions';
-const GOOGLE = process.env.GOOGLE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
+const THINK = process.env.THINK_URL || 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
 const SPEAK = process.env.CARTESIA_URL || 'wss://api.cartesia.ai/tts/websocket?cartesia_version=2026-08-14';
 
 export const OWN_VOICES = ['aadhya'];
 export const isOwn = (voice) => OWN_VOICES.includes(voice);
-export const hasOwn = () => Boolean(process.env.DEEPGRAM_API_KEY && process.env.GROQ_API_KEY && process.env.CARTESIA_API_KEY) && !process.env.OWN_OFF;
+export const hasOwn = () => Boolean(process.env.DEEPGRAM_API_KEY && process.env.GEMINI_API_KEY && process.env.CARTESIA_API_KEY) && !process.env.OWN_OFF;
 
 // Who does the thinking, best first. Each has its own allowance; when one is used up or slow to answer, the
-// next takes that reply. The same checks apply to all of them.
-// Dollars per million tokens read and written.
+// next takes that reply. The same checks apply to all of them. Dollars per million tokens read and written.
 const BRAINS = [
-  { name: 'gpt-oss-120b', url: GROQ, model: 'openai/gpt-oss-120b', key: 'GROQ_API_KEY', read: 0.33, write: 0.71, extra: { reasoning_effort: 'low' } },
-  { name: 'gpt-oss-20b', url: GROQ, model: 'openai/gpt-oss-20b', key: 'GROQ_API_KEY', read: 0.17, write: 0.36, extra: { reasoning_effort: 'low' } },
-  { name: 'flash-lite', url: GOOGLE, model: 'gemini-3.5-flash-lite', key: 'GEMINI_API_KEY', read: 0.3, write: 2.5, extra: { reasoning_effort: 'none' } }
-];
+  { name: 'flash-lite 3.5', model: 'gemini-3.5-flash-lite', read: 0.3, write: 2.5, extra: { reasoning_effort: 'none' } },
+  { name: 'flash-lite 3.1', model: 'gemini-3.1-flash-lite', read: 0.25, write: 1.5, extra: { reasoning_effort: 'none' } }
+].map(b => ({ ...b, url: THINK, key: 'GEMINI_API_KEY' }));
 const FULL = 1900;            // a reply needs about this much of the minute's allowance
-const SLOW_MS = 800;          // no answer by then: the next one is asked too
+const SLOW_MS = 1000;         // no answer by then: the next one is asked too
 
 // Prices in rupees, at 93.5 to the dollar: a minute of listening, a character spoken.
 const PRICE = { hear: 0.0048 * 93.5, speak: 50 * 93.5 / 1e6 };
@@ -71,7 +68,7 @@ function ask(url, headers, body, signal){
     r.on('error', no); r.end(data);
   });
 }
-const warm = () => { ask(new URL('/', GROQ).href, {}).then(r => r.resume(), () => {}); };
+const warm = () => { ask(new URL('/', THINK).href, {}).then(r => r.resume(), () => {}); };
 
 export class OwnAgent extends EventEmitter {
   readyState = 0; quick = true;

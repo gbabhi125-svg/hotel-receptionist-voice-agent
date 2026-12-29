@@ -21,7 +21,7 @@ export async function GET(req){
         const told = [...notes(guest, her, 'hotel'), ...(bad.length ? ['your last try was wrong: ' + bad.join(' ') + ' Reply again, correctly'] : [])], t = Date.now();
         const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env[key] }, body: JSON.stringify({ model, temperature: 0.4, max_tokens: 400, ...extra, messages: [{ role: 'system', content: writtenPrompt('Grand Horizon Hotel', 'hotel', now) }, ...history, { role: 'user', content: heard + (told.length ? `\n(For you, not said by the guest: ${told.join('; ')}.)` : '') }] }) });
         const j = await r.json(); ms += Date.now() - t;
-        if (!r.ok) return Response.json({ out, error: r.status + ' ' + JSON.stringify(j).slice(0, 500) });
+        if (!r.ok){ out.push(log); return new Response(out.map(l => l.join('\n')).join('\n\n') + '\nERROR ' + r.status + JSON.stringify(j).slice(0, 300)); }
         const parts = (j.choices[0].message.content || '').split(/(?<=[.!?।])\s+/).map(s => check(brief(s), { type: 'hotel', guest, her: [...her] }));
         bad = parts.flatMap(p => p.wrong); said = parts.filter(p => !p.wrong.length).map(p => p.text).join(' ');
         if (bad.length) log.push('   [blocked] ' + bad[0]);
