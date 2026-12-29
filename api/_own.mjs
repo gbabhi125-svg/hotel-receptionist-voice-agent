@@ -35,7 +35,7 @@ const BRAINS = [
   { name: 'flash-lite 3.1', model: 'gemini-3.1-flash-lite', read: 0.25, write: 1.5, extra: { reasoning_effort: 'none' } }
 ].map(b => ({ ...b, url: THINK, key: 'GEMINI_API_KEY' }));
 const FULL = 1900;            // a reply needs about this much of the minute's allowance
-const SLOW_MS = 750;          // no answer by then: the next one is asked too
+const SLOW_MS = 550;          // no answer by then: the next one is asked too
 
 // Rupees, at 93.5 to the dollar, for a minute of listening.
 const HEAR = 0.0048 * 93.5;
@@ -59,6 +59,7 @@ function patience(text){
   const n = digitsIn(text);
   if (n >= 4 && n < 10) return 1500;
   if (HANGING.test(text.replace(/[.।]+$/, ''))) return 1300;
+  if (/^(?:\S+\s+)?(?:that|that's|this|it|it's|i|i'm|i'd|we|so|can|could|what|वो|ये|यह|मैं|मुझे|हम|तो)[.,।\s]*$/i.test(text.trim())) return 1300;      // "That..." ("'s all, thank you")
   return /[.?!।]\s*$/.test(text) ? 300 : 1000;
 }
 
@@ -287,7 +288,7 @@ export class OwnAgent extends EventEmitter {
 
   async #think(t){
     const type = this.#s.live.type || 'hotel', guest = [...this.#said('user'), t.heard], her = this.#said('assistant'), told = notes(guest, her, type);
-    const asides = [...told, ...(t.again ? [`your last try was wrong: "${t.again.text}". ${t.again.wrong.join(' ')} Reply again, correctly, without mentioning this`] : [])];
+    const asides = [...told, ...(t.language === 'open' ? [] : [`reply only in ${t.language}`]), ...(t.again ? [`your last try was wrong: "${t.again.text}". ${t.again.wrong.join(' ')} Reply again, correctly, without mentioning this`] : [])];
     const messages = [{ role: 'system', content: this.#s.live.prompts[t.language] || this.#s.live.prompts.open }];
     for (const m of [...this.#history.slice(-24), { role: 'user', content: t.heard + (asides.length ? `\n(For you, not said by the guest: ${asides.join('; ')}.)` : '') }]){
       const before = messages[messages.length - 1];
@@ -298,11 +299,13 @@ export class OwnAgent extends EventEmitter {
     // One sentence at a time: checked, put right, and only then sent to be spoken.
     const pass = (sentence) => {
       if (t.parts.length > 2) return true;      // three sentences is plenty on a phone
-      if (!saidBye(t.heard) && /शुभ (?:रात्रि|दिन|यात्रा)|good ?night|have a (?:good|great|nice|lovely|wonderful|pleasant)|see you|take care|नमस्ते/i.test(sentence) && t.text) return true;      // no goodbye before the guest's
+      if (!saidBye(t.heard) && /शुभ (?:रात्रि|दिन|यात्रा)|good ?night|have a (?:good|great|nice|lovely|wonderful|pleasant)|see(?:ing)? you|look forward|take care|नमस्ते|अलविदा|फिर मिल|देखेंगे|मिलते हैं/i.test(sentence) && t.text) return true;      // no goodbye before the guest's
       if (t.asked) return true;      // one question, then it's the guest's turn
-      sentence = brief(sentence);
+      sentence = brief(sentence.replace(/[([]?\bend_call\b(?:\(\))?[)\]]?\.?/g, ''));
       if (!sentence) return true;
       const { text: right, wrong, again } = check(sentence, { type, guest, her: [...her, t.text] });
+      const hindi = /[\u0900-\u0963]{2}/.test(right);
+      if (t.language === 'English' && hindi || t.language === 'Hindi' && !hindi && right.split(' ').length > 3) again.push(`The guest is speaking ${t.language}. Reply only in ${t.language}.`);
       if (!t.twice && again.length && !t.text){ t.twice = true; wrong.push(...again); }
       if (!wrong.length){ if (right !== sentence.trim() && right.replace(/\s/g, '') !== sentence.replace(/\s/g, '')) this.#count.fixed++; this.#part(t, right); t.asked = /\?\s*$/.test(right); return true; }
       if (this.#s.live.log) console.log('Not said:', sentence.trim().slice(0, 160), '|', wrong.join(' ').slice(0, 200)); this.#count.fixed++;
@@ -456,6 +459,8 @@ export class OwnAgent extends EventEmitter {
   // Hands over whatever is ready. Nothing goes out before the guest has clearly finished.
   #play(t){
     if (t.over || t !== this.#turn || t.finished) return;
+    // A little in hand before she starts, so a late piece leaves no gap.
+    if (!t.out && !t.done && t.sound.reduce((n, b) => n + b.length, 0) < 300 * PER_MS) return;
     if (!t.out && t.wait > Date.now()){ clearTimeout(t.timer); t.timer = setTimeout(() => this.#play(t), t.wait - Date.now() + 5); return; }
     while (t.sound.length){
       const b = t.sound.shift();

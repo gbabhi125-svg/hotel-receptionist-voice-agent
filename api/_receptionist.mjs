@@ -284,7 +284,7 @@ const REPLY_IN = {
 };
 export function writtenPrompt(hotel, type, now = 'open'){
   const same = voicePrompt(hotel, type, now), from = same.indexOf('LANGUAGE\n'), to = same.indexOf('- If they clearly speak a third language');
-  return same.slice(0, from) + 'HOW YOU WRITE\n' + WRITE + '\n' + same.slice(to) + '\n\n' + REPLY_IN[now];
+  return same.slice(0, from) + 'HOW YOU WRITE\n' + WRITE + '\n' + same.slice(to).replace('say a short warm goodbye and call end_call. Never call it otherwise.', 'say a short warm goodbye. Never say goodbye otherwise, not even once a room is booked.') + '\n\n' + REPLY_IN[now];
 }
 
 // What has been said so far, for picking a call up again on a new connection.

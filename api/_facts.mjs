@@ -241,6 +241,7 @@ export function check(text, { type = 'hotel', guest = [], her = [] } = {}){
 
 // What the code already knows and she would otherwise have to work out: totals for the rooms and nights
 // being talked about, and anything the guest asks for that the facts don't mention.
+const ASKING = /\?|\b(?:what|how|when|where|which|why|who|is there|are there|do you|can|could|will|would|rate|price|tell me|want to know|kya|kitn|kab|kahan|kaise)\b|क्या|कित|कब|कहाँ|कहां|कैसे|कौन|क्यों|बताइ|बताओ|चाहिए|दीजिए|कर दो/i;
 const NIGHT = { ek: 1, 'एक': 1, 'वन': 1, do: 2, 'दो': 2, 'टू': 2, teen: 3, 'तीन': 3, 'थ्री': 3, chaar: 4, 'चार': 4, 'फोर': 4, paanch: 5, 'पांच': 5, 'पाँच': 5, 'फाइव': 5, 'छह': 6, 'सात': 7 };
 export function notes(guest, her, type){
   const last = guest[guest.length - 1] || '', all = guest.join(' . '), out = [];
@@ -252,6 +253,14 @@ export function notes(guest, her, type){
   // What the guest has already told her, so she never asks twice.
   const b = booking(guest, her, type), has = [b.date && 'from ' + b.date, b.nights && b.nights + (b.nights > 1 ? ' nights' : ' night'), b.guests && b.guests + ' guests', b.rooms > 1 && b.rooms + ' rooms in all', b.room].filter(Boolean);
   if (has.length > 1 || has.length && her.length > 1) out.push('they have already told you: ' + has.join(', '));
+  // The guest has just answered her question, and asked nothing: what the booking still needs. What she
+  // hasn't asked for yet comes first, so she never gets stuck on one question.
+  const answered = /\?\s*$|बताइए|बताइये|बता दीजिए/.test(her[her.length - 1] || '') && !ASKING.test(last), sheAsked = (r) => her.some(h => r.test(h));
+  if (answered && has.length && !her.some(h => BOOKED.test(h) && !/\?/.test(h))){
+    const missing = [!b.date && ['which date', /date|कब/i], !b.room && ['which room', /which (?:room|one)|कौन ?सा/i], !b.nights && ['how many nights', /how many nights|कितनी रात/i], !b.guests && ['how many people', /how many (?:of you|people|guests)|कितने लोग/i], !b.name && ['their name', /\bname\b|नाम/i], !b.phone && ['their ten-digit phone number', /^$/]].filter(Boolean), first = missing.filter(([, r]) => !sheAsked(r)), need = (first.length ? first : missing.filter(x => x[0] !== 'their name')).map(x => x[0]);
+    if (need.length) out.push(`the booking still needs ${need.join(', ')}. In one short sentence ask for ${need.slice(0, 2).join(' and ')}. No prices, no summary, and don't offer to book yet`);
+    else if (b.phone && !her.some(h => /(?:book|बुक)[^.!।]*\?/i.test(h))) out.push('you have everything: read it all back once, and ask if you should book it');
+  }
   const no = unknown(last, type); if (no.length) out.push(`the facts don't mention ${no.join(' or ')}, so you're not sure and will check with the team`);
   const theirs = phoneOf(guest); if (theirs) out.push(`the guest's phone number is ${theirs.slice(0, 5)} ${theirs.slice(5)}`);
   else { const some = guest.slice(-2).flatMap(runs).filter(r => r.length >= 4).join(''); if (some) out.push(`the guest has given only ${some.length} digits of the phone number so far; ask for the full number again`); }
