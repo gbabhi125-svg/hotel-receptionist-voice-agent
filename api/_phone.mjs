@@ -41,19 +41,20 @@ export function phoneCall(phone, way, live = false){
   let fresh = true, gaps = 0;
   const cushion = Buffer.alloc(100 * way.perMs, way.encoding === 'mulaw' ? 255 : 0);
   const play = (sound) => {
-    if (live && !fresh && playedTo && Date.now() - playedTo > 10) gaps++;
+    if (!fresh && playedTo && Date.now() - playedTo > 10) gaps++;
     if (live && fresh) sound = Buffer.concat([cushion, sound]);
     fresh = false;
     rest = rest.length ? Buffer.concat([rest, sound]) : sound;
     while (rest.length >= way.chunk){ queue.push(rest.subarray(0, way.chunk)); rest = rest.subarray(way.chunk); }
     send();
-    if (live){ clearTimeout(tail); if (rest.length >= 320) tail = setTimeout(trickle, Math.max(0, playedTo - Date.now() - 80)); }
+    clearTimeout(tail); if (rest.length >= 320) tail = setTimeout(trickle, Math.max(0, playedTo - Date.now() - 80));
   };
-  // Gemini speaks at talking speed, so there may be less than a full piece left when the line is about
-  // to run dry. Pass on what there is, so the end of a sentence never hangs.
+  // The last part of a sentence is often shorter than a full piece. It goes out just before the line
+  // runs dry, instead of waiting for word that she has finished, so her last syllable never comes late.
   const trickle = () => { const n = rest.length - rest.length % 320; if (!n || queue.length) return; queue.push(rest.subarray(0, n)); rest = rest.subarray(n); send(); };
   const flush = () => {
-    if (rest.length) queue.push(way.padTail ? Buffer.concat([rest, Buffer.alloc(way.chunk - rest.length)]) : rest);
+    // A sliver that would come after a gap is only a click, so it is left out.
+    if (rest.length >= 320 || rest.length && playedTo > Date.now()) queue.push(way.padTail ? Buffer.concat([rest, Buffer.alloc(way.chunk - rest.length)]) : rest);
     rest = Buffer.alloc(0); send(); fresh = true;
   };
   const hush = () => { fresh = true; clearTimeout(tail); queue = []; rest = Buffer.alloc(0); playedTo = Date.now(); tell(way.clear(id)); };
@@ -81,7 +82,7 @@ export function phoneCall(phone, way, live = false){
     else if (m.event === 'stop') close();
     else if (leaving && way.marked(m) === 'bye') close();
   });
-  phone.on('close', () => { console.log(way.name, 'phone call ended after', Math.round((Date.now() - began) / 1000), 's, guest turns', turns, agent && agent.report ? `| gaps ${gaps} | ` + agent.report() : ''); close(); });
+  phone.on('close', () => { console.log(way.name, 'phone call ended after', Math.round((Date.now() - began) / 1000), 's, guest turns', turns, `| gaps ${gaps}`, agent && agent.report ? '| ' + agent.report() : ''); close(); });
   phone.on('error', close);
 
   function connect(){
