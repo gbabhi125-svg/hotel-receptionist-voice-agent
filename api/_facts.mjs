@@ -130,7 +130,7 @@ const LATER = /\b(not sure|check(?![- ]?(?:in|out))|ask|confirm|find out|depends
 const ABSENT = [
   ['a jacuzzi or hot tub', /jacuz+i|hot tub|जकूज़?ी|जकूजी|जैकूज़?ी/i], ['a sauna or steam room', /\bsauna|steam (?:room|bath)|सौना|स्टीम/i], ['a theatre or cinema', /theat(?:re|er)|cinema|थिएटर|थियेटर|सिनेमा/i],
   ['a casino', /casino|कैसीनो|कसीनो/i], ['a sports court', /tennis|badminton|squash|basketball|cricket|टेनिस|बैडमिंटन|क्रिकेट/i], ['golf', /\bgolf|गोल्फ/i], ['a rooftop or terrace', /roof ?top|terrace|रूफ ?टॉप|टेरेस|छत/i],
-  ['a disco or nightclub', /night ?club|disco|\bdj\b|डिस्को|नाइट ?क्लब/i], ['a salon', /\bsalon|parlou?r|सैलून|पार्लर/i], ['a shop', /\bshops?\b|\bstore\b|\bmall\b|शॉप|दुकान/i], ['an ATM', /\batm\b|एटीएम/i], ['a pharmacy', /pharmacy|medical store|फार्मेसी/i],
+  ['a disco or nightclub', /night ?club|\bdisco\b|\bdj\b|डिस्को|नाइट ?क्लब/i], ['a salon', /\bsalon|parlou?r|सैलून|पार्लर/i], ['a shop', /\bshops?\b|\bstore\b|\bmall\b|शॉप|दुकान/i], ['an ATM', /\batm\b|एटीएम/i], ['a pharmacy', /pharmacy|medical store|फार्मेसी/i],
   ['a kitchen', /\bkitchen(?:ette)?\b|किचन|रसोई/i], ['a bathtub', /bath ?tub|बाथ ?टब/i], ['a minibar', /mini ?bar|मिनी ?बार/i], ['a microwave', /microwave|माइक्रोवेव/i], ['a library', /library|लाइब्रेरी/i], ['a temple', /temple|मंदिर/i],
   ['a sea view or beach', /sea ?(?:view|facing|side)|\bocean|सी ?व्यू|समुद्र/i], ['a helipad', /helipad|हेलीपैड/i], ['live music', /live (?:music|band)|लाइव म्यूज़?िक/i], ['bicycles', /bicycles?|\bcycles?\b|साइकिल/i], ['yoga', /\byoga|योगा/i]
 ];
