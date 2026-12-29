@@ -13,9 +13,10 @@ const daypart = () => { const h = Number(new Intl.DateTimeFormat('en-GB', { hour
 
 export function phoneCall(phone, way, live = true){
   if (live === true) live = usual();
+  const voice = isOwn(live) ? live : VOICE;
   live = live && canLive('en-IN', live) && live;
   // If the engine can't go on, the backup carries on from the same point, in the same voice when it has it.
-  const own = isOwn(live), voice = own ? live : VOICE;
+  const own = isOwn(live);
   let agent = null, id = '', lastHeard = '', lastSaid = '', leaving = false, spoke = false, busyAt = Date.now(), early = [], turns = 0;
   let rest = Buffer.alloc(0), queue = [], playedTo = 0, pump = null, tail = null;
   let clears = 0, closing = false;

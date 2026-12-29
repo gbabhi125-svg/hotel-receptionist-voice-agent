@@ -20,7 +20,7 @@ const SPEAK = process.env.CARTESIA_URL || 'wss://api.cartesia.ai/tts/websocket?c
 
 export const OWN_VOICES = ['aadhya'];
 export const isOwn = (voice) => OWN_VOICES.includes(voice);
-export const hasOwn = () => Boolean(process.env.DEEPGRAM_API_KEY && process.env.GEMINI_API_KEY && process.env.CARTESIA_API_KEY) && !process.env.OWN_OFF;
+export const hasOwn = () => Boolean(process.env.DEEPGRAM_API_KEY && process.env.GEMINI_API_KEY && process.env.CARTESIA_API_KEY) && Boolean(process.env.OWN_ON);      // off: Aadhya speaks through the original engine instead
 
 // Who does the thinking, best first. Each has its own allowance; when one is used up or slow to answer, the
 // next takes that reply. The same checks apply to all of them. Dollars per million tokens read and written.
