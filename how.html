@@ -55,81 +55,85 @@
 <div class="stage"></div>
 <main>
   <h1>How Sini works and what a call costs</h1>
-  <p class="lead">Sini answers a hotel's phone in English and Hindi. Each part of a call is done by the service that suits it best, and our own code checks every price, date and facility before she says it. A phone call costs about ₹3.10 to ₹3.40 a minute.</p>
+  <p class="lead">Sini answers a hotel's phone in English and Hindi. She now runs on one voice model instead of three separate ones, which brings a call to about ₹3.20 a minute with the phone line, and makes her faster and easier to interrupt.</p>
   <p class="go"><a href="/">Talk to her on the website</a> <a href="https://github.com/gbabhi125-svg/hotel-receptionist-voice-agent">See the code</a></p>
 
-  <h2>What a minute costs</h2>
+  <h2>What changed</h2>
   <div class="glass"><table>
-    <thead><tr><th>Part</th><th>Service</th><th>Per minute</th></tr></thead>
+    <thead><tr><th></th><th>First version</th><th>Now</th></tr></thead>
     <tbody>
-      <tr><th>Hearing the guest</th><td>Deepgram Nova-3, $0.0048 a minute</td><td class="n">₹0.45</td></tr>
-      <tr><th>Thinking of the reply</th><td>Gemini 3.5 Flash-Lite, $0.30 in and $2.50 out per million tokens</td><td class="n">₹0.31</td></tr>
-      <tr><th>Checking the facts</th><td>Our own code</td><td class="n">₹0</td></tr>
-      <tr><th>Speaking</th><td>Cartesia Sonic 3.6, voice Aadhya, $5 for 100,000 characters</td><td class="n">₹1.94</td></tr>
-      <tr><th>Phone line</th><td>Incoming call, Vobiz's published rate</td><td class="n">₹0.42</td></tr>
-      <tr class="total"><th>Total</th><td></td><td class="n">₹3.11</td></tr>
+      <tr><th>Voice and brain, per minute</th><td class="n">₹7.00</td><td class="n now">about ₹2.80</td></tr>
+      <tr><th>Starts replying after the guest stops</th><td class="n">about 1.2 s</td><td class="n now">about 0.8 s</td></tr>
+      <tr><th>Stops when the guest cuts in</th><td class="n">about 0.9 s</td><td class="n now">about 0.3 s</td></tr>
+      <tr><th>Models in the chain</th><td>3</td><td class="now">1</td></tr>
     </tbody>
   </table></div>
-  <p class="small">Measured on a 52-second Hindi booking on the live phone address on 29 December 2026, at list prices, ₹93.50 to the dollar, before GST. She spoke about 415 characters a minute. A 76-second English booking, where she spoke more, came to ₹3.38.</p>
-
-  <h2>What a month costs</h2>
-  <p>Her voice is the biggest part, and it gets cheaper with a bigger Cartesia plan:</p>
-  <div class="glass"><table>
-    <thead><tr><th></th><th>1,000 minutes</th><th>3,000 minutes</th></tr></thead>
-    <tbody>
-      <tr><th>Hearing and thinking</th><td class="n">₹760</td><td class="n">₹2,280</td></tr>
-      <tr><th>Voice</th><td class="n">₹2,390</td><td class="n">₹4,580</td></tr>
-      <tr><th>Phone line</th><td class="n">₹420</td><td class="n">₹1,260</td></tr>
-      <tr class="total"><th>Per minute</th><td class="n">about ₹3.57</td><td class="n">about ₹2.70</td></tr>
-      <tr><th>Phone number and small server</th><td class="n">about ₹1,150</td><td class="n">about ₹1,150</td></tr>
-      <tr class="total"><th>Month in total</th><td class="n">about ₹4,700</td><td class="n">about ₹9,300</td></tr>
-    </tbody>
-  </table></div>
-  <p class="small">1,000 minutes uses Cartesia's $5 plan with extra characters at $65 a million. 3,000 minutes fits its $49 plan of 1.25 million characters. Exotel quotes its call rate per customer.</p>
+  <p class="small">Measured on test calls to the live phone address on 29 December 2026. Middle value of 26 replies and average of 5 interruptions for the new version.</p>
 
   <h2>What happens in a call</h2>
   <ol class="path">
     <li><b>Guest calls</b><span>A normal Indian phone number, from Exotel</span></li>
-    <li><b>Deepgram writes it down</b><span>In English and Hindi, as the guest speaks</span></li>
-    <li><b>Gemini decides the reply</b><span>With the hotel's facts and the call so far</span></li>
-    <li><b>Our code checks it</b><span>Prices, dates, times, phone number, facilities</span></li>
-    <li><b>Aadhya says it</b><span>About a second after the guest stops</span></li>
+    <li><b>Our server</b><span>Passes the sound both ways, live, on Vercel</span></li>
+    <li><b>Gemini Live 1</b><span>Hears the guest, decides, and speaks</span></li>
+    <li><b>Guest hears Sini</b><span>The reply starts in under a second</span></li>
   </ol>
+  <p>The first version turned speech into text, sent the text to a language model, and turned the answer back into speech. Each step added delay, and the tone of the guest's voice was lost on the way. Gemini Live 1 works on the sound itself, so nothing is lost in between, and it notices by itself when someone cuts in.</p>
 
-  <h2>How wrong answers are stopped</h2>
-  <ul>
-    <li><b>Prices.</b> Every amount is compared with the hotel's own rates, for that room and that number of nights. Totals with GST are worked out in code.</li>
-    <li><b>Dates.</b> 31 and 21 sound alike in Hindi (iktees, ikkees), so dates are always said in English with the weekday: "Thursday, thirty-first December". A date the guest never gave is not spoken.</li>
-    <li><b>Facilities.</b> If she is about to say the hotel has something that isn't in its facts, the sentence is thrown away and written again.</li>
-    <li><b>Bookings.</b> The phone number is the guest's own, digit for digit, and she can't say "booked" before reading it all back and hearing yes.</li>
-  </ul>
-
-  <h2>What we tried on the way</h2>
-  <div class="glass"><table>
-    <thead><tr><th>Setup</th><th>Per minute, without the phone line</th><th>Why we moved on</th></tr></thead>
+  <h2>Models used</h2>
+  <div class="glass"><table class="models">
+    <thead><tr><th>Model</th><th>What it does</th><th>Price</th></tr></thead>
     <tbody>
-      <tr><th>Deepgram's all-in-one voice agent</th><td class="n">₹7.00</td><td>Too costly. It is now the backup</td></tr>
-      <tr><th>Gemini Live 1</th><td class="n">about ₹2.80</td><td>Fast, but the voice sounded less human, and facts couldn't be checked before she spoke</td></tr>
-      <tr><th>Separate parts, as above</th><td class="n now">about ₹2.70</td><td>In use now. Any part can be changed on its own</td></tr>
+      <tr><th>Gemini Live 1 (Google)</th><td>The whole conversation: listening, understanding, speaking, interruptions. Her voice is one of Google's Indian voices, chosen by ear from eight. Typed questions on the website use it too.</td><td>Per million tokens: sound in $3, sound out $12, text in $0.75, text out $4.50</td></tr>
+      <tr><th>Backup: Deepgram Nova-3, Gemini 3.5 Flash-Lite, Cartesia Sonic 3.6</th><td>The first version. It answers if Google can't take the call at all, so the phone never goes unanswered.</td><td>$0.075 a minute, only when used</td></tr>
     </tbody>
   </table></div>
+
+  <h2>How the cost came down without touching the voice</h2>
+  <ul>
+    <li><b>One model instead of three.</b> The first version ran listening, thinking and speaking as separate models, bundled at $0.075 a minute.</li>
+    <li><b>The call is remembered as text.</b> Google charges for the whole call again on every reply, and past speech costs far more kept as sound than as text. Every few replies, in a quiet moment, she moves to a fresh connection that has the call so far in writing. The guest hears nothing. This is for the paid plan; the free demo doesn't need it.</li>
+    <li><b>Prices are worked out in code.</b> Room totals with GST are calculated beforehand and given to her, so she never does sums and her instructions stay short.</li>
+    <li><b>Nothing was cut from the sound.</b> She speaks at 24 kHz on the website. A phone line only carries 8 kHz, so for calls the sound is filtered first, the part that makes words clear is lifted a little, and loud peaks are eased down instead of being cut off. Every voice is brought to the same normal level, so she never booms or breaks up.</li>
+  </ul>
+
+  <h2>Cost for real use</h2>
+  <p>For 1,000 minutes of calls a month, at ₹93.50 to the dollar and before GST:</p>
+  <div class="glass"><table>
+    <tbody>
+      <tr><th>Gemini Live 1, about ₹2.80 a minute</th><td class="n">₹2,800</td></tr>
+      <tr><th>Incoming call, about ₹0.42 a minute</th><td class="n">₹420</td></tr>
+      <tr class="total"><th>Per minute</th><td class="n">about ₹3.20</td></tr>
+      <tr><th>Phone number, monthly rent</th><td class="n">₹499</td></tr>
+      <tr><th>Small server, monthly</th><td class="n">about ₹650</td></tr>
+      <tr class="total"><th>Month in total</th><td class="n">about ₹4,400</td></tr>
+    </tbody>
+  </table></div>
+  <p class="small">The Gemini figure is the average of five test calls, worked out from Google's own token counts and list prices. A real call of 2 minutes 40 seconds with 14 replies, without the text memory, came to ₹3.64 a minute, which shows what the text memory saves. The call rate is Vobiz's published price; Exotel quotes its rate per customer.</p>
+
+  <h2>Using it for a hotel</h2>
+  <ol>
+    <li>Get an Indian number from Exotel. In its call flow, add a Voicebot step and give it Sini's address.</li>
+    <li>Put the hotel's name, rooms, rates, timings and policies in one file. Totals and GST follow from the rates.</li>
+    <li>Pick her voice from Google's 117 Indian women's voices.</li>
+    <li>Turn on Google's paid plan before real guests call.</li>
+  </ol>
 
   <h2>What was tested</h2>
   <div class="glass"><table>
     <tbody>
-      <tr><th>Hindi booking where the guest answers in English words</th><td>Stayed in Hindi, everything read back correctly</td></tr>
-      <tr><th>English booking, then the total with tax</th><td>Correct, ₹4,725</td></tr>
+      <tr><th>Hindi booking where the guest answers in English words</th><td>Stayed in Hindi to the end</td></tr>
       <tr><th>Guest asks to change from English to Hindi</th><td>Changed at the next reply</td></tr>
-      <tr><th>Time to start replying</th><td>About 1.1 seconds, the middle of 19 replies</td></tr>
-      <tr><th>Cutting in while she talks</th><td>She stopped in 0.6 to 0.8 seconds</td></tr>
+      <tr><th>Cutting in twice in one call</th><td>Stopped and answered the new question both times</td></tr>
+      <tr><th>People talking and noise behind the guest</th><td>Answered only the guest. Replies after an interruption slowed to about 2 seconds</td></tr>
+      <tr><th>Prices, tax and a 10-digit number</th><td>Correct</td></tr>
+      <tr><th>Google refuses the call</th><td>The backup answered and finished the booking</td></tr>
     </tbody>
   </table></div>
 
   <h2>Limits to know about</h2>
   <ul>
-    <li>If someone talks loudly right next to the guest, she can take their words as the guest's.</li>
-    <li>Now and then a reply takes two seconds or more, when the language model is slow to answer.</li>
-    <li>This demo runs on free plans with monthly and per-minute limits. If one runs out, a backup carries on with the call in the same voice. Real guests need the paid plans: on Google's free plan, call content may be used to improve its products.</li>
+    <li>This demo runs on Google's free plan, which allows only a small number of calls a day. After that the backup answers, in a different voice. The paid plan removes this.</li>
+    <li>On the free plan Google may use call content to improve its products, so it is for demos only, not real guests.</li>
     <li>The hotel, its rates and its policies are samples. Bookings are spoken, not yet saved to a hotel's booking system.</li>
     <li>If a guest asks, she says honestly that she is the hotel's AI receptionist.</li>
   </ul>
