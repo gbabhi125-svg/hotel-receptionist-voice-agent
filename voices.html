@@ -17,7 +17,6 @@
   .stage{position:fixed; inset:0; z-index:-1; background:radial-gradient(48vmax 42vmax at 12% 8%, rgba(46,120,132,0.62), transparent 70%), radial-gradient(46vmax 46vmax at 96% 28%, rgba(64,82,150,0.5), transparent 70%), var(--ink);}
   main{max-width:560px; margin:0 auto; padding:32px 20px 48px;}
   h1{margin:0 0 4px; font-size:26px; font-weight:600; line-height:1.2; letter-spacing:-0.01em;}
-  h2{margin:26px 0 10px; font-size:17px; font-weight:600;}
   .lead{margin:0 0 20px; color:var(--muted);}
   .how{display:flex; gap:4px; padding:4px; margin:0 0 16px; border:1px solid var(--line); border-radius:14px; background:var(--glass);}
   .how button{flex:1; min-height:44px; border:0; border-radius:10px; background:none; color:var(--muted);}
@@ -39,21 +38,17 @@
 <div class="stage"></div>
 <main>
   <h1>Pick Sini's voice</h1>
-  <p class="lead">Tap Talk to her and speak, in English and in Hindi. Then tell me the number or letter you like.</p>
+  <p class="lead">Tap Talk to her and speak, in English and in Hindi. Then tell me the number you like.</p>
   <div class="how" role="group" aria-label="How it sounds">
     <button type="button" data-how="site" aria-pressed="true">On the website</button>
     <button type="button" data-how="phone" aria-pressed="false">On a phone call</button>
   </div>
-  <h2>Sarvam, talk to her any time</h2>
-  <ul id="sarvam"></ul>
-  <h2>Google, talk to her after 1:30 pm</h2>
   <ul id="list"></ul>
 </main>
 <script>
   const VOICES = [
     ['hi-in-tutor-7', 7, 'Bright and friendly, 29, Delhi'], ['hi-in-concierge-12', 8, 'Soft and relaxed, 25, Delhi'], ['en-in-commercial-5', 1, 'Warm, 30'],
     ['en-in-assistant-3', 5, 'Warm and calm, 37'], ['en-in-csagent-5', 2, 'Clear and friendly, 32']];
-  const SARVAM = [['aparna_hi_customer', 'A', 'Aparna, customer care'], ['ishita_enhi_companion', 'B', 'Ishita, friendly, mixes both'], ['shalini_enhi_companion', 'C', 'Shalini, friendly, mixes both'], ['aarti_hi_customer', 'D', 'Aarti, customer care'], ['simran_enhi_customer', 'E', 'Simran, customer care']];
   const PLAY = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z"/></svg>', STOP = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 3.5h9v9h-9z"/></svg>';
   const sounds = {}, list = document.getElementById('list');
   let audio = null, playing = null, how = 'site', turn = 0;
@@ -64,7 +59,7 @@
     list.append(li);
   };
   VOICES.forEach(add(list, true));
-  SARVAM.forEach(add(document.getElementById('sarvam'), true));
+
   const state = (row, text, on) => { row.querySelector('.state').textContent = text; row.classList.toggle('on', on); row.querySelector('.icon').innerHTML = on ? STOP : PLAY; };
   function stop(){ if (!playing) return; const p = playing; playing = null; if (p.node){ p.node.onended = null; try { p.node.stop(); } catch (e) {} } state(p.row, 'Hear the sample again', false); }
   // A phone line carries only 8,000 samples a second. Playing it back that way is what a caller hears.
