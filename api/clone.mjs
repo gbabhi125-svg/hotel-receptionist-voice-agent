@@ -21,13 +21,13 @@ export async function GET(req){
   if (!LINES[n]) return Response.json({ error: 'No such line' }, { status: 404 });
   if (!hasClone()) return Response.json({ error: 'FISH_API_KEY is not set' }, { status: 503 });
   try {
-    const q = new URL(req.url).searchParams, sent = q.get('sent') === '1', t0 = Date.now();
-    await (sent ? herClips() : herVoice());
+    const q = new URL(req.url).searchParams, sent = q.get('sent') === null ? 3 : q.get('sent') === 'saved' ? false : Number(q.get('sent')) | 0, t0 = Date.now();
+    await (sent === false ? herVoice() : herClips());
     const t1 = Date.now(), r = await speak(LINES[n], { format: 'mp3', sent }), t2 = Date.now(), pieces = [];
     let first = 0;
     for await (const b of r.body){ first = first || Date.now(); pieces.push(Buffer.from(b)); }
     const sound = Buffer.concat(pieces);
-    console.log(`Clone line ${n} ${sent ? 'clips sent' : 'saved voice'}: voice ready ${t1 - t0} ms, answered ${t2 - t1} ms, first sound ${first - t1} ms, all ${Date.now() - t1} ms, ${sound.length} bytes`);
-    return new Response(sound, { headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': 'public, max-age=86400, s-maxage=604800' } });
+    console.log(`Clone line ${n} ${sent === false ? 'saved voice' : sent + ' clips sent'}: voice ready ${t1 - t0} ms, answered ${t2 - t1} ms, first sound ${first - t1} ms, all ${Date.now() - t1} ms, ${sound.length} bytes`);
+    return new Response(sound, { headers: { 'Content-Type': 'audio/mpeg', 'Cache-Control': q.get('sent') === null ? 'public, max-age=86400, s-maxage=604800' : 'no-store' } });
   } catch (e) { console.error('Clone', e.message); return Response.json({ error: 'It did not work' }, { status: 502 }); }
 }

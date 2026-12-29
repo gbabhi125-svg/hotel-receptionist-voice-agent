@@ -47,7 +47,7 @@ export const herVoice = () => saved = saved || (async () => {
 })().catch(e => { saved = null; throw e; });
 
 export async function speak(text, { format = 'pcm', signal, sent = false, model = process.env.FISH_MODEL || 's3-pro-free' } = {}){
-  const who = sent ? { references: await herClips() } : { reference_id: await herVoice() };
+  const who = sent === false ? { reference_id: await herVoice() } : sent ? { references: (await herClips()).slice(0, sent) } : {};
   const r = await fetch(FISH + '/v1/tts', { method: 'POST', signal, headers: { ...key(), 'Content-Type': 'application/msgpack', model },
     body: packed({ text, ...who, format, ...(format === 'mp3' ? {} : { sample_rate: 24000 }), latency: 'balanced', chunk_length: 200, normalize: true }) });
   if (!r.ok) throw new Error('Fish ' + r.status + ' ' + (await r.text()).replace(/\s+/g, ' ').slice(0, 200));
