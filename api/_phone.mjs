@@ -26,11 +26,15 @@ export function phoneCall(phone, way, live = false){
 
   // Her speech arrives faster than she speaks. Hand it over a few seconds at a time, so the phone
   // company's buffer never overflows and an interruption has little to throw away.
+  let fresh = true, first = true, gaps = 0;
   const send = () => {
     clearTimeout(pump); pump = null;
     while (queue.length && playedTo - Date.now() < AHEAD_MS){
       const next = queue.shift();
       if (typeof next === 'string'){ tell(way.mark(id, next)); continue; }
+      // Counted only inside a reply: the silence before she starts one is not a gap.
+      if (!first && Date.now() - playedTo > 10) gaps++;
+      first = false;
       tell(way.play(id, next));
       playedTo = Math.max(playedTo, Date.now()) + next.length / way.perMs;
     }
@@ -38,10 +42,8 @@ export function phoneCall(phone, way, live = false){
   };
   // Gemini's voice arrives at talking speed over the internet, so a tenth of a second of quiet goes in
   // front of each reply. A late piece then uses that up instead of leaving a gap inside a word.
-  let fresh = true, gaps = 0;
   const cushion = Buffer.alloc(100 * way.perMs, way.encoding === 'mulaw' ? 255 : 0);
   const play = (sound) => {
-    if (!fresh && playedTo && Date.now() - playedTo > 10) gaps++;
     if (live && fresh) sound = Buffer.concat([cushion, sound]);
     fresh = false;
     rest = rest.length ? Buffer.concat([rest, sound]) : sound;
@@ -55,9 +57,9 @@ export function phoneCall(phone, way, live = false){
   const flush = () => {
     // A sliver that would come after a gap is only a click, so it is left out.
     if (rest.length >= 320 || rest.length && playedTo > Date.now()) queue.push(way.padTail ? Buffer.concat([rest, Buffer.alloc(way.chunk - rest.length)]) : rest);
-    rest = Buffer.alloc(0); send(); fresh = true;
+    rest = Buffer.alloc(0); send(); fresh = first = true;
   };
-  const hush = () => { fresh = true; clearTimeout(tail); queue = []; rest = Buffer.alloc(0); playedTo = Date.now(); tell(way.clear(id)); };
+  const hush = () => { fresh = first = true; clearTimeout(tail); queue = []; rest = Buffer.alloc(0); playedTo = Date.now(); tell(way.clear(id)); };
 
   // Hang up once the goodbye has been heard: the phone company reports back when playback reaches
   // the mark. If the guest speaks again first, the call carries on.
