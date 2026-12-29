@@ -116,7 +116,7 @@ export function phoneOf(guest){ const all = guest.flatMap(t => runs(t)).filter(r
 // ---- What the hotel has and charges
 
 const NIGHTS = 30, gst = (rate) => rate > 7500 ? 18 : 5, taxed = (n, rate) => Math.round(n * (100 + gst(rate)) / 100);
-const ROOM = { hotel: [/deluxe|डीलक्स|डिलक्स/i, /premier|प्रीमियर/i, /executive|एग्ज/i], resort: [/garden|cottage|गार्डन|कॉटेज/i, /villa|विला/i, /lake|लेक/i] };
+const ROOM = { hotel: [/deluxe|डीलक्स|डिलक्स/i, /premi(?:er|um)|प्रीमिय/i, /executive|एग्ज/i], resort: [/garden|cottage|गार्डन|कॉटेज/i, /villa|विला/i, /lake|लेक/i] };
 const about = (type, i, nights) => { const rate = RATES[type][i][1], ns = nights ? [1, nights] : Array.from({ length: NIGHTS }, (_, k) => k + 1); return ns.flatMap(k => [rate * k, taxed(rate * k, rate)]); };
 const together = (type, nights) => RATES[type].flatMap(([, x], i) => RATES[type].slice(i).flatMap(([, y]) => (nights ? [1, nights] : Array.from({ length: 10 }, (_, k) => k + 1)).flatMap(k => [(x + y) * k, taxed(x * k, x) + taxed(y * k, y)])));
 
@@ -270,7 +270,7 @@ export function spoken(text){
     .replace(/\b(room(?: number| no\.?)?|कमरा(?: नंबर)?|रूम(?: नंबर)?) (\d{3,4})\b/gi, (m, room, x) => room + ' ' + slowly(x))
     .replace(/\b112\b/g, 'one one two')
     .replace(/\b24 ?(?:x|\/) ?7\b/gi, hindi ? 'चौबीस घंटे' : 'twenty-four seven')
-    .replace(/₹\s?(\d[\d,]*)/g, hindi ? '$1 रुपये' : '$1 rupees')
+    .replace(/(\d) ?₹/g, hindi ? '$1 रुपये' : '$1 rupees').replace(/₹\s?(\d[\d,]*)/g, hindi ? '$1 रुपये' : '$1 rupees')
     .replace(/(\d)\s?[-–]\s?(?=\d)/g, hindi ? '$1 से ' : '$1 to ')
     .replace(/\b12(?::00)?\s?(?:noon|p\.?m\.?)(?![a-z])/gi, hindi ? 'दोपहर बारह बजे' : 'twelve noon')
     .replace(/\b(\d{1,2}(?::\d\d)?)\s?a\.?m\b\.?(?=\s|[,!?।]|$)/gi, hindi ? 'सुबह $1 बजे' : '$1 in the morning')

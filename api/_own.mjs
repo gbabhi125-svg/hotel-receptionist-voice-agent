@@ -12,7 +12,7 @@ import { WebSocket } from 'ws';
 import { callLanguage, saidBye } from './_words.js';
 import { check, notes, spoken } from './_facts.mjs';
 import { AVA_VOICES } from './_voices.js';
-import { toPhone, pack } from './_sound.js';
+import { toPhone, unpack, pack, onlyGuest } from './_sound.js';
 
 const LISTEN = process.env.LISTEN_URL || 'wss://api.deepgram.com/v1/listen';
 const GROQ = process.env.GROQ_URL || 'https://api.groq.com/openai/v1/chat/completions';
@@ -78,7 +78,7 @@ export class OwnAgent extends EventEmitter {
   #done = []; #now = []; #used = 0; #before = ''; #quiet = null; #guest = false; #lastWord = 0;
   #turn = null; #until = 0;
   #count = { turns: 0, read: 0, written: 0, spoken: 0, fixed: 0 }; #times = []; #hello = ''; #by = {};
-  #lost = ''; #mouth = null; #waiting = []; #n = 0; #mouthFalls = 0;
+  #lost = ''; #near = null; #mouth = null; #waiting = []; #n = 0; #mouthFalls = 0;
 
   constructor(){ super(); setImmediate(() => { this.readyState = 1; this.#tell({ type: 'Welcome' }); }); }
 
@@ -114,6 +114,9 @@ export class OwnAgent extends EventEmitter {
   #hear(data){
     if (!this.#s) return;
     this.#sent += data.length;
+    const mu = this.#s.audio.input.encoding === 'mulaw', near = this.#near ??= onlyGuest(this.#s.audio.input.sample_rate);
+    data = near(mu ? unpack(data) : data, this.#until < Date.now()); if (mu) data = pack(data);
+    if (!data.length) return;
     if (!this.#ears) this.#listen();
     if (this.#ears.readyState === 1) this.#ears.send(data); else if (this.#early.length < 500) this.#early.push(data);
     this.#last = Date.now();
@@ -239,7 +242,7 @@ export class OwnAgent extends EventEmitter {
     const pass = (sentence) => {
       if (t.parts.length > 2) return true;      // three sentences is plenty on a phone
       if (!saidBye(t.heard) && /शुभ (?:रात्रि|दिन|यात्रा)|good ?night|have a (?:good|great|nice|lovely|wonderful|pleasant)|see you|take care|नमस्ते/i.test(sentence) && t.text) return true;      // no goodbye before the guest's
-      sentence = sentence.replace(/धन्यवाद/g, 'शुक्रिया').replace(/अलविदा/g, 'नमस्ते');
+      sentence = sentence.replace(/धन्यवाद/g, 'शुक्रिया').replace(/अलविदा/g, 'नमस्ते').replace(/कृपया/g, 'please').replace(/(?:मुझे )?(?:माफ़|माफ|क्षमा) (?:कीजिए|कीजिएगा|करें|करना)/g, 'sorry').replace(/प्रति रात/g, 'एक रात का').replace(/उपलब्ध (?:है|हैं)/g, 'मिल जाएगा');
       const { text: right, wrong } = check(sentence, { type, guest, her: [...her, t.text] });
       if (!wrong.length){ if (right !== sentence.trim() && right.replace(/\s/g, '') !== sentence.replace(/\s/g, '')) this.#count.fixed++; this.#part(t, right); return true; }
       console.log('Not said:', sentence.trim().slice(0, 160), '|', wrong.join(' ').slice(0, 200)); this.#count.fixed++;
@@ -267,7 +270,7 @@ export class OwnAgent extends EventEmitter {
         }
       }
     }
-    this.#spent(usage, messages, text); if (process.env.LOG_TURNS !== '0') console.log('TURN', t.language, messages[messages.length - 1].content, '=>', text);
+    this.#spent(usage, messages, text); if (process.env.LOG_TURNS !== '0') console.log('TURN', t.language, t.heard, '=>', text);
     if (waiting.trim() && !t.over) pass(waiting);
   }
   #spent(usage, messages, text){
