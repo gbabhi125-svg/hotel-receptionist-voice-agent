@@ -32,10 +32,11 @@ export const hasOwn = (voice) => isOwn(voice) && Boolean(process.env.DEEPGRAM_AP
 // next takes that reply. The same checks apply to all of them. Dollars per million tokens read and written.
 const BRAINS = [
   { name: 'flash-lite 3.5', model: 'gemini-3.5-flash-lite', read: 0.3, write: 2.5, extra: { reasoning_effort: 'none' } },
-  { name: 'flash-lite 3.1', model: 'gemini-3.1-flash-lite', read: 0.25, write: 1.5, extra: { reasoning_effort: 'none' } }
+  { name: 'flash-lite 3.1', model: 'gemini-3.1-flash-lite', read: 0.25, write: 1.5, extra: { reasoning_effort: 'none' } },
+  { name: 'flash 3', model: 'gemini-3-flash-preview', read: 0.5, write: 3, extra: { reasoning_effort: 'minimal' } }
 ].map(b => ({ ...b, url: THINK, key: 'GEMINI_API_KEY' }));
 const FULL = 1900;            // a reply needs about this much of the minute's allowance
-const SLOW_MS = 550;          // no answer by then: the next one is asked too
+const SLOW_MS = 350;          // no answer by then: the next one is asked too, and the first to begin is used
 
 // Rupees, at 93.5 to the dollar, for a minute of listening.
 const HEAR = 0.0048 * 93.5;
@@ -365,8 +366,10 @@ export class OwnAgent extends EventEmitter {
         if (won || signal.aborted) return;
         if (++at >= line.length){ if (!open) no(last || new Error('nobody to ask')); return; }
         const b = line[at], stop = new AbortController(), from = Date.now(); stops.push(stop); open++;
+        if (at) this.#thought += messages.reduce((a, m) => a + m.content.length, 0) / 3.3 * line[at - 1].read * 93.5 / 1e6;      // asking twice is paid for twice
         timer = setTimeout(next, SLOW_MS);
-        ask(b.url, { Authorization: 'Bearer ' + process.env[b.key] }, { model: b.model, messages, stream: true, stream_options: { include_usage: true }, temperature: 0.4, max_tokens: 250, ...b.extra }, AbortSignal.any([signal, stop.signal])).then(res => {
+        ask(b.url, { Authorization: 'Bearer ' + process.env[b.key] }, { model: b.model, messages, stream: true, stream_options: { include_usage: true }, temperature: 0.4, max_tokens: 250, ...b.extra }, AbortSignal.any([signal, stop.signal])).then(async (res) => {
+          res.on('error', () => {}); await once(res, 'readable');      // it has really begun, not just picked up
           open--;
           const left = Number(res.headers['x-ratelimit-remaining-tokens']), of = Number(res.headers['x-ratelimit-limit-tokens']);
           if (left < FULL && of) b.until = Date.now() + (FULL - left) / of * 60000;
@@ -374,7 +377,7 @@ export class OwnAgent extends EventEmitter {
           won = true; clearTimeout(timer); stops.forEach(x => { if (x !== stop) x.abort(); });
           this.#by[b.name] = (this.#by[b.name] || 0) + 1; if (at) console.log('Thinking:', b.name, Date.now() - from, 'ms');
           res.brain = b; ok(res);
-        }, e => {
+        }).catch(e => {
           open--; if (won || signal.aborted){ if (signal.aborted && !won) no(e); return; }
           last = e; if (e.status === 429 || e.status >= 500 || e.status === 403) b.until = Date.now() + (e.wait ? e.wait * 1000 : 20000);
           console.error('Thinking', b.name, e.message.slice(0, 200)); next();
