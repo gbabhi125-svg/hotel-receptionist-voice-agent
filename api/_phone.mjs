@@ -15,6 +15,7 @@ export function phoneCall(phone, way, live = true){
   live = live && canLive('en-IN') && live;
   let agent = null, id = '', lastHeard = '', lastSaid = '', leaving = false, spoke = false, busyAt = Date.now(), early = [], turns = 0;
   let rest = Buffer.alloc(0), queue = [], playedTo = 0, pump = null, tail = null;
+  let clears = 0;
   const ease = easeMeera(8000);
   const began = Date.now(), language = followLanguage({ hotel: HOTEL, type: 'hotel', lang: 'en-IN' });
   const tell = (m) => { if (phone.readyState === 1 && id) phone.send(JSON.stringify(m)); };
@@ -26,14 +27,15 @@ export function phoneCall(phone, way, live = true){
 
   // Her speech arrives faster than she speaks. Hand it over a few seconds at a time, so the phone
   // company's buffer never overflows and an interruption has little to throw away.
-  let fresh = true, first = true, gaps = 0;
+  let fresh = true, first = true, gaps = 0, from = 0; const where = [];
   const send = () => {
     clearTimeout(pump); pump = null;
     while (queue.length && playedTo - Date.now() < AHEAD_MS){
       const next = queue.shift();
       if (typeof next === 'string'){ tell(way.mark(id, next)); continue; }
       // Counted only inside a reply: the silence before she starts one is not a gap.
-      if (!first && Date.now() - playedTo > 10) gaps++;
+      if (first) from = Date.now();
+      else if (Date.now() - playedTo > 10){ gaps++; if (where.length < 20) where.push(`${Date.now() - playedTo | 0}ms, ${((playedTo - from) / 1000).toFixed(1)}s in`); }
       first = false;
       tell(way.play(id, next));
       playedTo = Math.max(playedTo, Date.now()) + next.length / way.perMs;
@@ -59,7 +61,13 @@ export function phoneCall(phone, way, live = true){
     if (rest.length >= 320 || rest.length && playedTo > Date.now()) queue.push(way.padTail ? Buffer.concat([rest, Buffer.alloc(way.chunk - rest.length)]) : rest);
     rest = Buffer.alloc(0); send(); fresh = first = true;
   };
-  const hush = () => { fresh = first = true; clearTimeout(tail); queue = []; rest = Buffer.alloc(0); playedTo = Date.now(); tell(way.clear(id)); };
+  // The guest is speaking: stop her. Only when something is still playing, because the phone company can
+  // take a moment to act on "clear", and one sent just before she answers wipes out her first word.
+  const hush = () => {
+    const playing = queue.length || rest.length || playedTo > Date.now() - 300;
+    fresh = first = true; clearTimeout(tail); queue = []; rest = Buffer.alloc(0);
+    if (playing){ playedTo = Date.now(); clears++; tell(way.clear(id)); }
+  };
 
   // Hang up once the goodbye has been heard: the phone company reports back when playback reaches
   // the mark. If the guest speaks again first, the call carries on.
@@ -84,7 +92,7 @@ export function phoneCall(phone, way, live = true){
     else if (m.event === 'stop') close();
     else if (leaving && way.marked(m) === 'bye') close();
   });
-  phone.on('close', () => { console.log(way.name, 'phone call ended after', Math.round((Date.now() - began) / 1000), 's, guest turns', turns, `| gaps ${gaps}`, agent && agent.report ? '| ' + agent.report() : ''); close(); });
+  phone.on('close', () => { console.log(way.name, 'phone call ended after', Math.round((Date.now() - began) / 1000), 's, guest turns', turns, `| gaps ${gaps}${where.length ? ' (' + where.join('; ') + ')' : ''}, stopped ${clears} times`, agent && agent.report ? '| ' + agent.report() : ''); close(); });
   phone.on('error', close);
 
   function connect(){

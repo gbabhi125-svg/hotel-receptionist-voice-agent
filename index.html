@@ -66,6 +66,7 @@
   .status{display:flex; align-items:center; gap:9px; font-weight:600; white-space:nowrap;}
   .dot{width:10px; height:10px; border-radius:50%; background:rgba(255,255,255,0.35);}
   .dot.listening{background:var(--teal);} .dot.speaking{background:var(--sand);}
+  .nosound{align-self:flex-start; text-align:left; background:none; border:0; padding:4px 0; margin:0; font:inherit; font-size:14px; color:inherit; opacity:.8; text-decoration:underline; text-underline-offset:3px; cursor:pointer;}
   .hint{margin:0; color:var(--muted); font-size:15px;}
   .talk{position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; gap:11px; width:100%; padding:17px; border-radius:18px; border:1px solid rgba(255,255,255,0.35); font-size:18px; font-weight:600;
     color:#062a2e; background:linear-gradient(180deg, #a5e2e6, #67bcc6);}
@@ -194,6 +195,7 @@
     <div class="line">
       <div class="status" role="status"><span class="dot" id="statusDot"></span><span id="statusText">Ready</span></div>
       <p class="hint" id="talkHint">Tap once and just talk. English or Hindi, both are fine.</p>
+      <button type="button" class="nosound" id="soundCheck" hidden>Can't hear her?</button>
     </div>
     <button type="button" class="talk" id="talkBtn"><span id="talkLevel"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02z"/></svg><b id="talkText">Call the front desk</b></button>
     <div class="controls">
@@ -1493,6 +1495,23 @@
     if (ms) helpTimer = setTimeout(() => { micHelp.hidden = true; chat.scrollTop = chat.scrollHeight; }, ms);
   }
   micHelp.addEventListener('click', () => { clearTimeout(helpTimer); micHelp.hidden = true; });
+  // Two beeps made on the phone itself, so a guest can tell a volume or Bluetooth problem from ours.
+  const soundCheck = document.getElementById('soundCheck');
+  if (new URLSearchParams(location.search).has('sound')) soundCheck.hidden = false;
+  const soundState = () => vctx ? `sound ${vctx.state}, reaches the speaker in ${Math.round((vctx.outputLatency || 0) * 1000)}ms` : 'no sound output';
+  soundCheck.addEventListener('click', () => {
+    unlockAudio();
+    if (!vctx) return;
+    [[660, 0], [880, 0.28]].forEach(([pitch, wait]) => {
+      const tone = vctx.createOscillator(), vol = vctx.createGain(), at = vctx.currentTime + 0.05 + wait;
+      tone.frequency.value = pitch;
+      vol.gain.setValueAtTime(0, at); vol.gain.linearRampToValueAtTime(0.35, at + 0.02); vol.gain.linearRampToValueAtTime(0, at + 0.24);
+      tone.connect(vol).connect(vctx.destination);
+      tone.start(at); tone.stop(at + 0.25);
+    });
+    soundCheck.textContent = 'Heard two beeps? If not, turn the volume up and Bluetooth off, then tap here again.';
+    report('sound-check', soundState());
+  });
   talkHint.addEventListener('click', () => { if (talkHint.textContent.startsWith('Microphone is blocked')) showMicHelp(0); });
   let turn = null;           // { stream, rec, ctx, timer } while the guest is talking
   let opening = false;
@@ -1711,7 +1730,7 @@
       if (me.source) me.source.disconnect();
       if (me.stream) me.stream.getTracks().forEach(t => t.stop());
       if (call === me) call = null;
-      report(typed ? 'typed-end' : 'call-end', `${why} after ${Math.round((Date.now() - me.began) / 1000)}s, guest turns ${me.heard}, gaps in her voice ${me.gaps}`);
+      report(typed ? 'typed-end' : 'call-end', `${why} after ${Math.round((Date.now() - me.began) / 1000)}s, guest turns ${me.heard}, gaps in her voice ${me.gaps}, ${soundState()}`);
       if (typed){ if (why === 'bye') callOver = true; setStatus('idle', 'Ready'); return; }
       setStatus('idle', 'Call ended');
       talkHint.textContent = note || HINT;
@@ -1887,6 +1906,7 @@
       n.onended = () => { me.sources = me.sources.filter(x => x !== n); };
       me.sources.push(n);
       me.playEnd = Math.round((me.playEnd + buf.duration) * VOICE_RATE) / VOICE_RATE;
+      soundCheck.hidden = false;
       me.thinking = false;
       me.audioDone = false;
     }
