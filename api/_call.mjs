@@ -68,8 +68,8 @@ export function callSettings({ hotel, type, lang, voice, accent, greeting, messa
 // Which engine runs the call. Neeta and Aadhya run on separate parts, a Google voice on Gemini Live. Both speak
 // English and Hindi; everything else stays on Deepgram.
 export { isOwn };
-// Sini's usual voice is Neeta. Setting USUAL_VOICE to live goes back to the Google one.
-export const usual = () => { const voice = process.env.USUAL_VOICE || 'neeta'; return hasOwn(voice) ? voice : true; };
+// Sini's usual voice is Anisha. Setting USUAL_VOICE to live goes back to the Google one.
+export const usual = () => { const voice = process.env.USUAL_VOICE || 'anisha'; return hasOwn(voice) ? voice : true; };
 export const canLive = (lang, voice) => (isOwn(voice) ? hasOwn(voice) : hasLive()) && isBilingual(lang);
 export const openAgent = (live) => isOwn(live) ? new OwnAgent() : live ? new LiveAgent()
   : new WebSocket('wss://agent.deepgram.com/v1/agent/converse', { headers: { Authorization: `Token ${process.env.DEEPGRAM_API_KEY}` } });

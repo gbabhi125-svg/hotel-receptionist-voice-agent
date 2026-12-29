@@ -228,7 +228,7 @@
   const langSelect = document.getElementById('langSelect');
   const avaVoice = document.getElementById('avaVoice');
   const TRY = (new URLSearchParams(location.search).get('try') || '').replace(/[^\w-]/g, '');     // ?try=<voice> talks to her in that live voice
-  const TRY_NAMES = { 'en-in-commercial-5': 1, 'en-in-csagent-5': 2, 'en-in-assistant-3': 5, 'hi-in-tutor-7': 7, 'hi-in-concierge-12': 8, aadhya: 'Aadhya', neeta: 'Neeta' };
+  const TRY_NAMES = { 'en-in-commercial-5': 1, 'en-in-csagent-5': 2, 'en-in-assistant-3': 5, 'hi-in-tutor-7': 7, 'hi-in-concierge-12': 8, aadhya: 'Aadhya', neeta: 'Neeta', anisha: 'Anisha' };
   const BUSY = TRY === 'aadhya' || TRY === 'neeta' ? "Her voice didn't connect. Please tap to try again." : "Google's free limit is used up for now. This voice is back after 1:30 pm.";
   const settingsToggle = document.getElementById('settingsToggle');
   const settingsPanel = document.getElementById('settingsPanel');

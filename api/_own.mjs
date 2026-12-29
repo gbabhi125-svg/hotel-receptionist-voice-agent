@@ -23,6 +23,7 @@ const SPEAK = process.env.CARTESIA_URL || 'wss://api.cartesia.ai/tts/websocket?c
 // Whose voice each one is, and dollars per million characters spoken.
 const MOUTHS = {
   neeta: { from: 'murf', id: 'hi-IN-neeta', price: 10, key: 'MURF_API_KEY' },
+  anisha: { from: 'murf', id: 'en-IN-anisha', price: 10, key: 'MURF_API_KEY' },
   aadhya: { from: 'cartesia', id: AVA_VOICES.aadhya, price: 50, key: 'CARTESIA_API_KEY' }
 };
 export const isOwn = (voice) => Object.hasOwn(MOUTHS, voice);
