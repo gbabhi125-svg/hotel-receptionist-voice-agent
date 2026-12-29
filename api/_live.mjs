@@ -23,10 +23,13 @@ const MOVE_AFTER = process.env.GEMINI_PAID ? 400 : Infinity;
 // Both have her voice and the same price list, and each has its own free daily limit. The first
 // answers faster and thinks in fewer tokens; the second takes over when the first won't.
 const MODELS = ['gemini-live-1', 'gemini-3.8-live'];
+const LEVEL = [1, 0.68];      // the second speaks louder; this makes them match
 const REPLAY_MS = 1000;       // sound heard again by the new connection, so no first word is lost
 
 // Dollars per million tokens. "Again" is Google's price for what it recognises from the last reply.
 const PRICE = { hearing: 3, speaking: 12, reading: 0.75, writing: 4.5, hearingAgain: 0.15, readingAgain: 0.0375 };
+
+const level = (b, by) => { if (by !== 1) for (let i = 0; i + 1 < b.length; i += 2) b.writeInt16LE(Math.round(b.readInt16LE(i) * by), i); return b; };
 
 export class LiveAgent extends EventEmitter {
   readyState = 0;
@@ -164,7 +167,7 @@ export class LiveAgent extends EventEmitter {
         if (!p.inlineData || !p.inlineData.data) continue;
         this.#passOn();
         this.#talking = true; this.#guest = false;
-        const sound = this.#toLine(Buffer.from(p.inlineData.data, 'base64'));
+        const sound = this.#toLine(level(Buffer.from(p.inlineData.data, 'base64'), LEVEL[this.#model]));
         if (sound.length) this.emit('message', sound, true);
       }
       if (c.turnComplete){

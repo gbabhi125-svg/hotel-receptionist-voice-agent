@@ -43,7 +43,7 @@ const samples = (list) => { const b = Buffer.alloc(list.length * 2); list.forEac
 const TAPS = 96, CUT = 3700 / 24000;
 const FILTER = Float32Array.from({ length: TAPS }, (_, i) => { const x = i - (TAPS - 1) / 2; return Math.sin(2 * Math.PI * CUT * x) / (Math.PI * x) * (0.54 - 0.46 * Math.cos(2 * Math.PI * i / (TAPS - 1))); });
 const SUM = FILTER.reduce((a, b) => a + b, 0);
-export function toPhone(loudness = 1.15){
+export function toPhone(loudness = 1){
   let past = new Float32Array(TAPS - 1), step = 0, odd = null;
   const low = highPass(8000, 130), clear = lift(8000, 2600, 0.9, 2.5), top = ceiling(8000, 0.8);
   return (bytes) => {
