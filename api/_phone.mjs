@@ -8,7 +8,7 @@ import { AVA_VOICES } from './_voices.js';
 
 const LIMIT_MS = 280000;          // Vercel closes a connection at five minutes
 const AHEAD_MS = 4000;            // how much of her speech to hand over in advance
-const VOICE = 'meera', HOTEL = process.env.PHONE_HOTEL || 'Grand Horizon Hotel';
+const VOICE = 'meera', HOTEL = process.env.PHONE_HOTEL || 'Four Leaf Hotels';
 
 const daypart = () => { const h = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Kolkata' }).format(new Date())); return h < 12 ? 'good morning' : h < 17 ? 'good afternoon' : 'good evening'; };
 

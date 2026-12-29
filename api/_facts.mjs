@@ -4,6 +4,7 @@
 // rest is sent back to be written again, and the guest never hears it.
 
 import { RATES } from './_receptionist.mjs';
+import { FOUR, notesFour, checkFour } from './_fourleaf.mjs';
 import { words, nth } from './_words.js';
 
 // ---- Numbers, in figures and in words
@@ -182,8 +183,10 @@ export function check(text, { type = 'hotel', guest = [], her = [] } = {}){
     else if (!numbers.has(d.getUTCDate()) && !(relative && d - today() <= 8 * 864e5) && !leaving) wrong.push(`The guest never said ${written(d)}. Use only the date they gave${numbers.size ? '' : ', or ask for it'}.`);
   }
 
+  const bareText = text.replace(PHONE, ' ').replace(DAY_MONTH, ' '), R = RATES[type], clear = SURE.test(text);
+  if (FOUR) wrong.push(...checkFour(text, bareText, guest, her));
+  else {
   // Prices.
-  const bareText = text.replace(PHONE, ' ').replace(DAY_MONTH, ' '), R = RATES[type];
   const nights = (bareText.match(/(\d{1,2}|one|two|three|four|five|six|seven) (?:nights?|रात)/i) || [])[1], n = nights ? +nights || ENGLISH[nights.toLowerCase()] : 0;
   const theirAmounts = new Set(guest.flatMap(t => (figures(t).match(/\d[\d,]*/g) || []).map(x => +x.replace(/,/g, ''))));
   let from = 0, rooms = [];
@@ -201,7 +204,7 @@ export function check(text, { type = 'hotel', guest = [], her = [] } = {}){
   for (const m of bareText.matchAll(/(\d+(?:\.\d+)?) ?(?:%|percent|प्रतिशत|परसेंट)/gi)) if (![5, 18].includes(+m[1])) wrong.push(`There is no ${m[1]}% anything. The only percentages are GST, 5% or 18%, and there are no discounts.`);
 
   // Times.
-  const clear = SURE.test(text), named = FACILITY.filter(f => f[1].test(text));
+  const named = FACILITY.filter(f => f[1].test(text));
   if (named.length){
     const allowed = new Set(named.flatMap(f => f[2]));
     for (const m of text.replace(PHONE, ' ').matchAll(TIME)) for (const [h, min] of [[m[1], m[2]], [m[3], m[4]], [m[5], m[6]]]){
@@ -225,8 +228,10 @@ export function check(text, { type = 'hotel', guest = [], her = [] } = {}){
   if (/address|पता(?= (?:लिख|बता|दे|नोट|भेज))|एड्रेस|ऐड्रेस/i.test(text) && /लिखव|लिखा दे|बता दे|बता सक|भेज|दे देती|नोट कर|\b(?:i'll|i will|i can|let me) (?:give|tell|send|share|read)|(?:the|our) address is/i.test(text) && !/front desk|फ्रंट|reception/i.test(text)) wrong.push('You do not have the street address. Say only where the hotel is, and that the front desk will give the full address.');
   if (/\b(?:i can|i'll|let me|we can) (?:give|offer|do|get) you (?:a |some )?(?:small |special )?(?:discount|better (?:rate|price))|discount (?:दे दूँ|कर देती|मिल जाएगा)/i.test(text)) wrong.push('Never promise a discount. The rates are fixed.');
 
+  }
+
   // Said in one breath, except the three rates and reading a booking back.
-  if (text.split(/\s+/).length > 24 && !theirsIn(text) && (text.match(/\d,\d{3}/g) || []).length < 2) wrong.push('Too long. Say only the answer, in under twelve words.');
+  if (text.split(/\s+/).length > (FOUR ? 45 : 24) && !theirsIn(text) && (text.match(/\d,\d{3}/g) || []).length < 2) wrong.push('Too long. Say only the answer, in under twelve words.');
 
   // "It's booked" only after she has read it back and the guest has said yes.
   if (BOOKED.test(text) && !/\?\s*$/.test(text) && !clear && !her.some(h => BOOKED.test(h) && !/\?/.test(h))){
@@ -245,6 +250,7 @@ export function check(text, { type = 'hotel', guest = [], her = [] } = {}){
 const ASKING = /\?|\b(?:what|how|when|where|which|why|who|is there|are there|do you|can|could|will|would|rate|price|tell me|want to know|kya|kitn|kab|kahan|kaise)\b|क्या|कित|कब|कहाँ|कहां|कैसे|कौन|क्यों|बताइ|बताओ|चाहिए|दीजिए|कर दो/i;
 const NIGHT = { ek: 1, 'एक': 1, 'वन': 1, do: 2, 'दो': 2, 'टू': 2, teen: 3, 'तीन': 3, 'थ्री': 3, chaar: 4, 'चार': 4, 'फोर': 4, paanch: 5, 'पांच': 5, 'पाँच': 5, 'फाइव': 5, 'छह': 6, 'सात': 7 };
 export function notes(guest, her, type){
+  if (FOUR) return notesFour(guest, her, { day: guest.some(t => daysSaid(t).size || RELATIVE.test(t)), nights: nightsSaid(guest), phone: phoneOf(guest) });
   const last = guest[guest.length - 1] || '', all = guest.join(' . '), out = [];
   const nights = nightsSaid([...guest, ...her.slice(-1)]);
   const asked = ROOM[type].map((r, i) => r.test(last) ? i : -1).filter(i => i >= 0), before = ROOM[type].map((r, i) => r.test(all) || her.slice(-1).some(h => r.test(h)) ? i : -1).filter(i => i >= 0);

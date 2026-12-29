@@ -9,7 +9,7 @@ import { callLanguage } from './_words.js';
 const LISTEN = { 'kn-IN': 'kn', 'ta-IN': 'ta', 'te-IN': 'te', 'mr-IN': 'mr', 'bn-IN': 'bn', 'gu-IN': 'gu' };
 
 // Words guests use at a hotel desk, so fast or noisy speech is still heard right.
-const DESK_WORDS = ['room', 'Deluxe Room', 'Premier Suite', 'Executive Suite', 'Garden Cottage', 'Pool Villa', 'Lake View Suite', 'booking', 'check-in', 'check-out', 'breakfast', 'extra bed', 'airport pickup', 'wifi password', 'parking', 'swimming pool', 'cancel', 'refund', 'AC', 'इकतीस', 'इक्कीस', 'thirty-first', 'twenty-first', 'कमरा', 'किराया', 'नाश्ता', 'खाना', 'रुकना', 'कितना', 'रात', 'कल', 'परसों', 'खाली', 'बच्चा', 'पैसे'];
+const DESK_WORDS = ['Four Leaf Hotels', 'Siddha Wellness Village', 'Sapphire Blue', 'Varanasi', 'Faridabad', 'Superior Room', 'Premium Room', 'Super Deluxe', 'Family Suite', 'discount', 'room', 'Deluxe Room', 'Premier Suite', 'Executive Suite', 'Garden Cottage', 'Pool Villa', 'Lake View Suite', 'booking', 'check-in', 'check-out', 'breakfast', 'extra bed', 'airport pickup', 'wifi password', 'parking', 'swimming pool', 'cancel', 'refund', 'AC', 'इकतीस', 'इक्कीस', 'thirty-first', 'twenty-first', 'कमरा', 'किराया', 'नाश्ता', 'खाना', 'रुकना', 'कितना', 'रात', 'कल', 'परसों', 'खाली', 'बच्चा', 'पैसे'];
 
 // The language the call has reached, from what the guest has said so far.
 const languageSoFar = (messages, lang) => (messages || []).filter(m => m.role === 'user').reduce((now, m) => callLanguage(m.content, now), lang === 'hi-IN' ? 'Hindi' : 'open');

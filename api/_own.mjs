@@ -10,6 +10,7 @@ import http from 'node:http';
 import https from 'node:https';
 import { WebSocket } from 'ws';
 import { callLanguage, saidBye } from './_words.js';
+import { deal } from './_fourleaf.mjs';
 import { brief, check, notes, spoken } from './_facts.mjs';
 import { AVA_VOICES } from './_voices.js';
 import { toPhone, unpack, pack, onlyGuest } from './_sound.js';
@@ -130,6 +131,7 @@ class MurfMouth extends EventEmitter {
 }
 
 export class OwnAgent extends EventEmitter {
+  #offer; #held = null;
   readyState = 0; quick = true;
   #s = null; #ears = null; #early = []; #sent = 0; #ticker = null; #falls = 0;
   #history = []; #language = 'open'; #toLine = (b) => b; #began = Date.now();
@@ -143,7 +145,7 @@ export class OwnAgent extends EventEmitter {
   close(){
     if (this.readyState === 3) return;
     if (this.#turn && !this.#turn.out) this.#lost = this.#turn.heard;
-    this.readyState = 3; clearInterval(this.#ticker); clearTimeout(this.#quiet); this.#drop();
+    this.readyState = 3; clearInterval(this.#ticker); clearTimeout(this.#quiet); clearTimeout(this.#offer); this.#drop();
     for (const w of [this.#ears, this.#mouth]) if (w) try { w.close(1000); } catch (e) {}
     this.emit('close');
   }
@@ -268,6 +270,15 @@ export class OwnAgent extends EventEmitter {
       this.#part(t, (t.language === 'Hindi' ? ['शुक्रिया जी, नमस्ते!', 'शुक्रिया, अपना ख़याल रखिए। नमस्ते!'] : ['Thank you for calling. Bye!', 'Thank you, take care. Bye!'])[this.#count.turns % 2]);
       t.whole = true; this.#end(t); this.#play(t); return;
     }
+    // A better price: asked for, agreed to, checked, offered. The lines and the sums are the code's.
+    clearTimeout(this.#offer);
+    const good = deal([...this.#said('user'), heard], this.#said('assistant'), t.language === 'Hindi');
+    if (this.#held && !good){ const after = this.#held; this.#offer = setTimeout(() => this.#give(after), 6000); }
+    if (good){
+      this.#part(t, good.line); t.whole = true; this.#end(t); this.#play(t);
+      if (good.after){ this.#held = { lines: good.after, language: t.language }; this.#offer = setTimeout(() => this.#give(this.#held), 13500); }
+      return;
+    }
     // Half a phone number: no point in working out a reply until it is clear the rest isn't coming.
     const early = t.wait - Date.now() - 400; if (early > 0) await new Promise(r => setTimeout(r, early)); if (t.over) return;
     // A sentence that doesn't pass the checks is written again, once, with what was wrong. After that she
@@ -286,6 +297,14 @@ export class OwnAgent extends EventEmitter {
         : (hindi ? 'Sorry, फिर से बोलिए?' : 'Sorry, could you say that again?'));
     }
     t.whole = true; this.#end(t); this.#play(t);
+  }
+
+  // The offer, once she has "checked". If the guest is talking just then, it waits a little.
+  #give(held){
+    if (this.readyState !== 1 || !this.#held) return;
+    if (this.#guest || this.#until > Date.now()){ this.#offer = setTimeout(() => this.#give(held), 1500); return; }
+    this.#held = null; const t = this.#new('', 0); t.language = held.language;
+    held.lines.forEach(x => this.#part(t, x)); t.whole = true; this.#end(t); this.#play(t);
   }
 
   // What has been said, for the model and for the checks.

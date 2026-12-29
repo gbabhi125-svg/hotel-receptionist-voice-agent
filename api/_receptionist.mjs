@@ -8,6 +8,7 @@ export const LANGS = {
 };
 
 import { words, nth, hindiPrice } from './_words.js';
+import { FOUR, promptFour } from './_fourleaf.mjs';
 
 export const RATES = {
   hotel: [['Deluxe Room', 4500], ['Premier Suite', 7800], ['Executive Suite', 12500]],
@@ -126,6 +127,7 @@ function rightNow(){
 // live = an open phone call, where words are spoken as they're written; otherwise one typed or
 // recorded turn, answered through the reply_to_guest function.
 export function systemPrompt(hotel, type, lang, live, now = 'open'){
+  if (FOUR) return promptFour(lang === 'en-IN' || lang === 'hi-IN' ? SPEAK[now] : `- Speak ${LANGS[lang]}. If the guest speaks English or Hindi, use that.`) + (live ? '\nWhen the guest says bye, call end_call after your goodbye.' : '');
   if (lang !== 'en-IN' && lang !== 'hi-IN') now = 'open';
   const calls = CALLS(type);
   const today = new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -221,6 +223,7 @@ const VOICE_LANGUAGE = {
   Hindi: `${FOLLOW}\n- JUST NOW THE CALL IS IN HINDI. "Two nights, two people", "Deluxe", "yes, book it", a name and phone number, or "okay, thank you, bye" said in English are answers, not a change: your reply to each is in Hindi, and so is reading the booking back. A whole question or request in English does change it.`
 };
 export function voicePrompt(hotel, type, now = 'open'){
+  if (FOUR) return promptFour(VOICE_LANGUAGE[now]) + '\nWhen the guest says bye, call end_call after your goodbye.';
   const R = RATES[type];
   const day = (k) => new Date(Date.now() + k * 864e5).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' });
   return `You are Sini, the receptionist at ${hotel}, a ${type} in India, on a live phone call. A warm Indian woman around thirty who likes her job.
@@ -283,6 +286,7 @@ const REPLY_IN = {
   Hindi: `YOUR NEXT REPLY IS IN HINDI, all of it: questions, prices, reading the booking back, saying bye. Short answers from the guest like "Deluxe", "two nights", "yes" or "thank you" still get Hindi. ${ASKED} "हाँ जी, मिल जाएगा। कौन सा room चाहिए?"`
 };
 export function writtenPrompt(hotel, type, now = 'open'){
+  if (FOUR) return promptFour(WRITE, REPLY_IN[now].replace(/ ?(?:Give rates only|\$\{ASKED\})[\s\S]*$/, ''));
   const same = voicePrompt(hotel, type, now), from = same.indexOf('LANGUAGE\n'), to = same.indexOf('- If they clearly speak a third language');
   return same.slice(0, from) + 'HOW YOU WRITE\n' + WRITE + '\n' + same.slice(to).replace('say a short warm goodbye and call end_call. Never call it otherwise.', 'say a short warm goodbye. Never say goodbye otherwise, not even once a room is booked.') + '\n\n' + REPLY_IN[now];
 }

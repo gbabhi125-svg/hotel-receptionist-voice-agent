@@ -1,4 +1,4 @@
-// Sini on a phone number from Vobiz. When someone calls, Vobiz asks this address what to do, is told
+// Sini on a phone number from Plivo (or Vobiz, which works the same way). When someone calls, Plivo asks this address what to do, is told
 // to stream the call back here, and the sound goes to and from the voice service.
 
 import http from 'node:http';
@@ -18,7 +18,7 @@ const allowed = (p) => {
 };
 
 const VOBIZ = {
-  name: 'Vobiz', encoding: 'mulaw', perMs: 8, chunk: 480,
+  name: 'Plivo', encoding: 'mulaw', perMs: 8, chunk: 480,
   id: (m) => m.start && m.start.streamId || m.streamId || '',
   play: (id, sound) => ({ event: 'playAudio', streamId: id, media: { contentType: 'audio/x-mulaw', sampleRate: 8000, payload: sound.toString('base64') } }),
   clear: (id) => ({ event: 'clearAudio', streamId: id }),

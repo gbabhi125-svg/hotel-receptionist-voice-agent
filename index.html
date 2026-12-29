@@ -135,11 +135,11 @@
   </header>
 
   <div class="settings collapsed" id="settingsPanel">
-    <div class="field">
+    <div class="field" hidden>
       <label for="hotelNameInput">Property name</label>
-      <input id="hotelNameInput" type="text" placeholder="e.g. Shivani Grand Hotel, Lake View Resort" value="Grand Horizon Hotel &amp; Resort">
+      <input id="hotelNameInput" type="text" placeholder="e.g. Shivani Grand Hotel, Lake View Resort" value="Four Leaf Hotels">
     </div>
-    <div class="field">
+    <div class="field" hidden>
       <label for="propertyType">Property type</label>
       <select id="propertyType">
         <option value="hotel">Hotel</option>
@@ -178,7 +178,7 @@
       <label for="voiceSelect">Backup voice (Malayalam, Punjabi)</label>
       <select id="voiceSelect"><option value="">Loading voices…</option></select>
     </div>
-    <div class="note">Works for any Indian hotel or resort, just change the name and type above and Sini adapts her answers (business-centre info for a hotel, beach/pool activities for a resort). Rates are shown in ₹.</div>
+    <div class="note">Sini answers for both Four Leaf hotels, in Faridabad and Varanasi.</div>
   </div>
 
   <main class="panel" id="callTile">
@@ -1163,38 +1163,13 @@
     setStatus('idle', 'One moment…');
     askAva().then(res => {
       if (ticket !== speechTicket) return;      // the guest said something else meanwhile
-      if (!res) return ruleReply(text);
+      if (!res){ botSay("Sorry, I didn't catch that. Could you say it once more?"); return; }
       callOver = !!res.end;
       botSay(res.reply);
     });
   }
 
-  // The quick questions have fixed answers, so they skip the AI and their audio is cached.
-  // Used once each per call; asked again, or once a booking or complaint is under way, the AI
-  // answers with the whole conversation in mind.
-  const QUICK_ANSWERS = {
-    "I'd like to book a room": () => "Sure, happy to help! So, which dates are you looking at, and how many guests?",
-    "What time is check-in?": () => "Check-in's from 12 noon, and check-out is 11 in the morning. So, what time are you planning to come in?",
-    "What are your rates?": () => {
-      const [a, b, c] = rooms().map(r => `the ${r.type} is ${r.rate.toLocaleString('en-IN')}`);
-      return `So, ${a} rupees a night, ${b}, and ${c}. Breakfast's included, and tax is extra.`;
-    },
-    "Do you have a pool and spa?": () => "Yeah, we have both! The pool's open from 7 in the morning till 9 at night, and the spa is 9 in the morning till 8 in the evening.",
-    "What's the Wi-Fi password?": () => "The password's on the welcome card in your room, and the Wi-Fi is free. If you can't find the card, just give us a call, okay?",
-    "Do you have veg or non-veg food?": () => "Both, veg and non-veg. And if you need Jain food, just tell us, the kitchen can do that too.",
-    "Can you arrange an airport pickup?": () => "Yeah, sure, we can arrange that. What's your flight number, and when do you land?",
-    "What documents do I need at check-in?": () => "Just a government ID for each guest. Aadhaar, passport, voter ID or driving licence, any of those is fine.",
-    "Is there a bar on-site?": () => "Yes, there's a bar, and it's open till about 11 at night.",
-    "I have a problem with my room": () => "Oh no, I'm so sorry about that. Which room are you in, and what's going wrong?",
-    "What's your cancellation policy?": () => "You can cancel for free up to 48 hours before check-in. After that, it's one night's charge."
-  };
-  function quickAnswer(text){
-    if (LANG !== 'en-IN' || !QUICK_ANSWERS[text]) return null;
-    const said = history.filter(m => m.role === 'user').map(m => m.content);
-    if (said.filter(x => x === text).length > 1) return null;
-    if (/book a room|problem with my room/.test(text) && said.length > 1) return null;
-    return QUICK_ANSWERS[text]();
-  }
+  function quickAnswer(){ return null; }      // every answer comes from the server, which holds the hotels' details
   // The AI model holds the conversation. Null means it couldn't be reached.
   async function askAva(){
     try {
@@ -1459,15 +1434,12 @@
   // Quick suggestion chips
   const QUICK = [
     "I'd like to book a room",
+    "What are the rates in Varanasi?",
+    "Do you have a hotel in Delhi?",
+    "Does the Faridabad hotel have a pool?",
+    "How far is the Kashi Vishwanath Temple?",
     "What time is check-in?",
-    "What are your rates?",
-    "Do you have a pool and spa?",
-    "What's the Wi-Fi password?",
-    "Do you have veg or non-veg food?",
-    "Can you arrange an airport pickup?",
-    "What documents do I need at check-in?",
-    "Is there a bar on-site?",
-    "I have a problem with my room",
+    "Can you reduce the price?",
     "What's your cancellation policy?"
   ];
   QUICK.forEach(q => {
