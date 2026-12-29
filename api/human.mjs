@@ -6,7 +6,7 @@ export const maxDuration = 60;
 const ARCHIVE = 'https://huggingface.co/datasets/sulabhkatiyar/indic-tts-mini-24k/resolve/8fe16c93456540d567f4ae952adb18ab173912b3/shards/hi/hi_F/hi_F_0000';
 const FIRST = 48 * 1024 * 1024;
 
-const part = async (shard, from, size) => {
+export const part = async (shard, from, size) => {
   const r = await fetch(ARCHIVE + shard + '.tar', { headers: { Range: `bytes=${from}-${from + size - 1}` } });
   if (r.status !== 206) throw new Error('Recordings answered ' + r.status);
   return Buffer.from(await r.arrayBuffer());
