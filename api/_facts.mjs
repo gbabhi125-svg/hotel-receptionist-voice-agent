@@ -239,6 +239,13 @@ export function notes(guest, her, type){
   const price = /tax|gst|total|how much|cost|price|rate|amount|टैक्स|जीएसटी|टोटल|कितन|रेट|प्राइस|पैसे|बिल|bill/i.test(last), rooms = asked.length ? asked : before.length < 3 ? before : [];
   if (price && nights > 1 && nights <= NIGHTS) for (const i of rooms.length ? rooms : [0, 1, 2]){ const [room, rate] = RATES[type][i]; out.push(`${room}, ${nights} nights: ${comma(rate * nights)}, with GST ${comma(taxed(rate * nights, rate))}`); }
   if (price && /\b(two|2) rooms|both|दो (?:रूम|कमरे|room)|दोनों/i.test(all)) RATES[type].forEach(([p, x], i) => RATES[type].slice(i).forEach(([q, y]) => { const k = nights || 1; out.push(`${p === q ? 'two ' + p + 's' : p + ' and ' + q}, ${k} night${k > 1 ? 's' : ''}: ${comma((x + y) * k)}, with GST ${comma(taxed(x * k, x) + taxed(y * k, y))}`); }));
+  // What the guest has already told her, so she never asks twice.
+  const has = [], on = [], said = guest.map(t => dates(figures(t), on)).join(' . '), date = on.filter(Boolean).pop(), word = [[2, /day after tomorrow|parso|परसों|परसो/i], [1, /tomorrow|\bkal\b|कल|टुमॉरो/i], [0, /\btoday|tonight|\baaj\b|आज/i]].find(x => x[1].test(said));
+  if (date || word) has.push('from ' + written(date || dayOn(word[0])).replace(/^\S+ /, ''));
+  if (nights) has.push(nights + (nights > 1 ? ' nights' : ' night'));
+  const people = [...all.toLowerCase().matchAll(/([\p{L}\p{M}]+|\d{1,2}) (?:people|persons?|guests?|adults?|of us|log\b|लोग|जने|गेस्ट|एडल्ट)/gu)].map(m => +m[1] || ENGLISH[m[1]] || NIGHT[m[1]]).filter(Boolean).pop(); if (people) has.push(people + ' guests');
+  const mine = ROOM[type].map((r, i) => r.test(all) ? i : -1).filter(i => i >= 0); if (mine.length === 1) has.push(RATES[type][mine[0]][0]);
+  if (has.length > 1 || has.length && /name|naam|नाम|nights|रात|how many|कितने लोग|room चाहिए/i.test(her.slice(-1)[0] || '')) out.push('they have already told you: ' + has.join(', '));
   const no = unknown(last, type); if (no.length) out.push(`the facts don't mention ${no.join(' or ')}, so you're not sure and will check with the team`);
   const theirs = phoneOf(guest); if (theirs) out.push(`the guest's phone number is ${theirs.slice(0, 5)} ${theirs.slice(5)}`);
   else { const some = guest.slice(-2).flatMap(runs).filter(r => r.length >= 4).join(''); if (some) out.push(`the guest has given only ${some.length} digits of the phone number so far; ask for the full number again`); }

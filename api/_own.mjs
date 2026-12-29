@@ -40,6 +40,7 @@ const PRICE = { hear: 0.0048 * 93.5, read: 0.33 * 93.5 / 1e6, write: 0.71 * 93.5
 const PAUSE_MS = 250;         // silence after which she starts to work out a reply
 const QUIET_MS = 1100;        // no new words for this long also counts, for a guest in a noisy place
 const RATE = 24000, PER_MS = 48;
+const SAID = new Map();
 
 // Small noises people make while listening. They don't stop her.
 const NODS = new Set('hmm hm mm mhm uh um ah oh ok okay haan han ha ji achha acha accha right theek thik hai yeah हम्म हं हूँ हूं अं ओके हाँ हां जी अच्छा ठीक है ओह'.split(' '));
@@ -102,7 +103,7 @@ export class OwnAgent extends EventEmitter {
     this.#s = s; this.#language = s.live.language || 'open';
     this.#history = (s.live.messages || []).map(m => ({ role: m.role, content: m.content }));
     const { output } = s.audio;
-    if (output.sample_rate === 8000){ const down = toPhone(); this.#toLine = output.encoding === 'mulaw' ? (b) => pack(down(b)) : down; }
+    if (output.sample_rate === 8000){ const down = toPhone(0.8); this.#toLine = output.encoding === 'mulaw' ? (b) => pack(down(b)) : down; }
     this.#open(); warm();
     this.#tell({ type: 'SettingsApplied' });
     if (s.agent.greeting) this.#say(s.agent.greeting);
@@ -190,12 +191,17 @@ export class OwnAgent extends EventEmitter {
 
   // ---- Thinking
 
-  #new(heard, wait){ return this.#turn = { heard, wait: wait || 0, from: Date.now(), stop: new AbortController(), parts: [], sound: [], text: '', ms: 0, out: false, over: false, whole: false, line: null }; }
+  #new(heard, wait){ return this.#turn = { heard, wait: wait || 0, from: Date.now(), stop: new AbortController(), parts: [], sound: [], kept: [], text: '', ms: 0, out: false, over: false, whole: false, line: null }; }
 
   async #reply(heard, wait){
     const t = this.#new(heard, wait);
     this.#guest = false; clearTimeout(this.#quiet);
     t.language = callLanguage(heard, this.#language);
+    // A plain goodbye needs no thinking.
+    if (saidBye(heard) && heard.trim().split(/\s+/).length < 7 && !/\?|what|which|how|where|when|क्या|कित|कब|कहाँ|कैसे/i.test(heard) && this.#count.turns){
+      this.#part(t, (t.language === 'Hindi' ? ['शुक्रिया जी, नमस्ते!', 'शुक्रिया, अपना ख़याल रखिए। नमस्ते!'] : ['Thank you for calling. Bye!', 'Thank you, take care. Bye!'])[this.#count.turns % 2]);
+      t.whole = true; this.#end(t); this.#play(t); return;
+    }
     // Half a phone number: no point in working out a reply until it is clear the rest isn't coming.
     const early = t.wait - Date.now() - 400; if (early > 0) await new Promise(r => setTimeout(r, early)); if (t.over) return;
     // A sentence that doesn't pass the checks is written again, once, with what was wrong. After that she
@@ -231,6 +237,8 @@ export class OwnAgent extends EventEmitter {
     let rest = '', waiting = '', usage = null, text = '';
     // One sentence at a time: checked, put right, and only then sent to be spoken.
     const pass = (sentence) => {
+      if (t.parts.length > 2) return true;      // three sentences is plenty on a phone
+      sentence = sentence.replace(/धन्यवाद/g, 'शुक्रिया').replace(/अलविदा/g, 'नमस्ते');
       const { text: right, wrong } = check(sentence, { type, guest, her: [...her, t.text] });
       if (!wrong.length){ if (right !== sentence.trim() && right.replace(/\s/g, '') !== sentence.replace(/\s/g, '')) this.#count.fixed++; this.#part(t, right); return true; }
       console.log('Not said:', sentence.trim().slice(0, 160), '|', wrong.join(' ').slice(0, 200)); this.#count.fixed++;
@@ -316,11 +324,18 @@ export class OwnAgent extends EventEmitter {
     });
   }
   #put(m){ m = JSON.stringify(m); if (this.#mouth && this.#mouth.readyState === 1) this.#mouth.send(m); else this.#waiting.push(m); }
+  // Whole replies she has given before on this server (the greeting, above all) are played again as they
+  // were: no wait and nothing to pay.
+  #known(t, p){
+    const key = p.spoken, was = SAID.get(key);
+    if (!was || t.parts.length > 1 || t.id) return false;
+    SAID.delete(key); SAID.set(key, was); t.started = true; t.sound.push(...was); this.#count.spoken -= p.spoken.length; return true;
+  }
   #ask(t, transcript, more = true){
     if (!t.id) t.id = 'r' + ++this.#n;
     this.#put({ model_id: 'sonic-3.6', voice: AVA_VOICES[this.#s.live.voice], language: 'hi', output_format: { container: 'raw', encoding: 'pcm_s16le', sample_rate: RATE }, max_buffer_delay_ms: 0, context_id: t.id, transcript, continue: more });
   }
-  #end(t){ if (t.id && !t.ended){ t.ended = true; this.#ask(t, '', false); } }
+  #end(t){ if (!t.id) t.done = true; if (t.id && !t.ended){ t.ended = true; this.#ask(t, '', false); } }
 
   // A line that isn't an answer: the greeting, or a notice.
   #say(text){ const t = this.#new('', 0); t.language = this.#language; this.#part(t, text); t.whole = true; this.#end(t); this.#play(t); }
@@ -331,7 +346,8 @@ export class OwnAgent extends EventEmitter {
     const p = { text, spoken: spoken(text) + ' ' };
     t.text += (t.text ? ' ' : '') + text; t.parts.push(p);
     this.#count.spoken += p.spoken.length;
-    this.#ask(t, p.spoken); this.#play(t);
+    if (!this.#known(t, p)) this.#ask(t, p.spoken);
+    this.#play(t);
   }
 
   #voice(m){
@@ -352,9 +368,12 @@ export class OwnAgent extends EventEmitter {
         if (i >= b.length - 1) return;
         t.started = true; b = b.subarray(Math.max(0, i - 40 * PER_MS));
       }
-      t.sound.push(b); this.#play(t);
+      t.kept.push(b); t.sound.push(b); this.#play(t);
     }
-    else if (m.type === 'done'){ t.done = true; this.#play(t); }
+    else if (m.type === 'done'){
+      if (t.parts.length === 1 && t.kept.length){ SAID.set(t.parts[0].spoken, t.kept); if (SAID.size > 40) SAID.delete(SAID.keys().next().value); }
+      t.done = true; this.#play(t);
+    }
   }
 
   // Hands over whatever is ready. Nothing goes out before the guest has clearly finished.
