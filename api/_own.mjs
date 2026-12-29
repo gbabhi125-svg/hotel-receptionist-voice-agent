@@ -238,6 +238,7 @@ export class OwnAgent extends EventEmitter {
     // One sentence at a time: checked, put right, and only then sent to be spoken.
     const pass = (sentence) => {
       if (t.parts.length > 2) return true;      // three sentences is plenty on a phone
+      if (!saidBye(t.heard) && /शुभ (?:रात्रि|दिन|यात्रा)|good ?night|have a (?:good|great|nice|lovely|wonderful|pleasant)|see you|take care|नमस्ते/i.test(sentence) && t.text) return true;      // no goodbye before the guest's
       sentence = sentence.replace(/धन्यवाद/g, 'शुक्रिया').replace(/अलविदा/g, 'नमस्ते');
       const { text: right, wrong } = check(sentence, { type, guest, her: [...her, t.text] });
       if (!wrong.length){ if (right !== sentence.trim() && right.replace(/\s/g, '') !== sentence.replace(/\s/g, '')) this.#count.fixed++; this.#part(t, right); return true; }
@@ -266,7 +267,7 @@ export class OwnAgent extends EventEmitter {
         }
       }
     }
-    this.#spent(usage, messages, text);
+    this.#spent(usage, messages, text); if (process.env.LOG_TURNS !== '0') console.log('TURN', t.language, messages[messages.length - 1].content, '=>', text);
     if (waiting.trim() && !t.over) pass(waiting);
   }
   #spent(usage, messages, text){
