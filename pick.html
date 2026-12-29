@@ -91,6 +91,9 @@
   choices(document.getElementById('how'), ['On the website', 'On a phone call'], n => { how = n ? 'phone' : 'site'; });
   choices(document.getElementById('lines'), LINES.map(l => l[0]), n => { line = n; show(); ahead(n); });
   show();
+  // ?v=18,19,2 shows only those voices, in that order, numbered 1, 2, 3.
+  const ONLY = (new URLSearchParams(location.search).get('v') || '').split(',').map(Number).filter(n => n >= 1 && n <= VOICES.length);
+  if (ONLY.length){ const keep = ONLY.map(n => VOICES[n - 1]); VOICES.length = 0; VOICES.push(...keep); }
   VOICES.forEach(([id, name, about], n) => {
     const li = document.createElement('li');
     li.innerHTML = `<button type="button" class="voice"><span class="num">${n + 1}</span><span><span class="who">${name}</span><span class="state">${about}</span></span><span class="icon">${PLAY}</span></button>`;
