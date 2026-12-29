@@ -705,7 +705,7 @@
       if (!begun){ begun = true; clearTimeout(slow); started(ticket, 'live'); }
     };
     try {
-      const r = await fetch((bilingual() ? '/api/say?v=7&voice=' + avaVoice.value + (fixed ? '&keep=1' : '') : '/api/tts?fmt=pcm') + '&lang=' + encodeURIComponent(LANG) + '&text=' + encodeURIComponent(toSpeech(text)), { signal: abort.signal });
+      const r = await fetch((bilingual() ? '/api/say?v=6&voice=' + voiceNow() + (fixed ? '&keep=1' : '') : '/api/tts?fmt=pcm') + '&lang=' + encodeURIComponent(LANG) + '&text=' + encodeURIComponent(toSpeech(text)), { signal: abort.signal });
       if (!r.ok || !r.body) throw new Error('status ' + r.status);
       const reader = r.body.getReader();
       for (;;){
@@ -1137,12 +1137,18 @@
     const text = raw.trim();
     if (!text) return;
     if (call && call.ready){ call.say(text); return; }
+    if (call && call.typed){ addMessage('user', text); history.push({ role: 'user', content: text }); call.first += ' ' + text; return; }
     endTalking(false);
     stopSpeaking();   // a new question cuts the previous answer off straight away
     if (callOver) freshCall();
     askedAt.t = Date.now();
     addMessage('user', text);
     history.push({ role: 'user', content: text });
+    if (voiceNow() === 'live' && !muted && bilingual() && canCall()){ startCall(text); return; }
+    answerTyped(text);
+  }
+
+  function answerTyped(text){
     const quick = quickAnswer(text);
     if (quick){ botSay(quick, true); return; }
     const ticket = speechTicket;
@@ -1664,18 +1670,29 @@
     return ear;
   }
 
-  async function startCall(){
+  // Sini keeps one voice for the whole visit. If Google can't give her the live one (its free daily
+  // limit, say), everything from then on, typed or spoken, is in the other voice.
+  let visitVoice = '';
+  function voiceNow(){ return avaVoice.value !== 'live' ? avaVoice.value : visitVoice === 'usual' ? 'meera' : 'live'; }
+
+  // A call. With "first" it is a typed question instead: the same line and the same voice, without
+  // the microphone, kept open a while for the next question.
+  async function startCall(first){
+    const typed = typeof first === 'string';
+    if (call) call.end('new call');
     endTalking(false);
     stopSpeaking();
     unlockAudio();
-    clearTimeout(helpTimer);
-    micHelp.hidden = true;
-    const me = call = { ready: false, over: false, hangUp: false, playEnd: 0, sources: [], levels: [], gaps: 0, bubble: null, tries: 0, quietSince: Date.now(), began: Date.now(), heard: 0 };
+    if (!typed){ clearTimeout(helpTimer); micHelp.hidden = true; }
+    const me = call = { typed, first, ready: false, over: false, hangUp: false, playEnd: 0, sources: [], levels: [], gaps: 0, bubble: null, tries: 0, quietSince: Date.now(), began: Date.now(), heard: 0 };
     const live = () => call === me && !me.over;
-    talkBtn.classList.add('on');
-    talkText.textContent = 'Connecting…';
-    setStatus('idle', 'Connecting…');
-    talkHint.textContent = 'Allow the microphone if your phone asks.';
+    if (typed) setStatus('idle', 'One moment…');
+    else {
+      talkBtn.classList.add('on');
+      talkText.textContent = 'Connecting…';
+      setStatus('idle', 'Connecting…');
+      talkHint.textContent = 'Allow the microphone if your phone asks.';
+    }
 
     me.end = (why, note) => {
       if (me.over) return;
@@ -1687,7 +1704,8 @@
       if (me.source) me.source.disconnect();
       if (me.stream) me.stream.getTracks().forEach(t => t.stop());
       if (call === me) call = null;
-      report('call-end', `${why} after ${Math.round((Date.now() - me.began) / 1000)}s, guest turns ${me.heard}, gaps in her voice ${me.gaps}`);
+      report(typed ? 'typed-end' : 'call-end', `${why} after ${Math.round((Date.now() - me.began) / 1000)}s, guest turns ${me.heard}, gaps in her voice ${me.gaps}`);
+      if (typed){ if (why === 'bye') callOver = true; setStatus('idle', 'Ready'); return; }
       setStatus('idle', 'Call ended');
       talkHint.textContent = note || HINT;
       showTalk();
@@ -1700,8 +1718,16 @@
       me.ws.send(JSON.stringify({ type: 'Say', text }));
     };
 
+    if (typed){
+      try { await vctx.resume(); } catch (e) {}
+      if (!live()) return;
+      me.out = vctx.createGain();
+      me.out.gain.value = LOUD;
+      me.out.connect(vctx.destination);
+      me.ear = { rest(){}, note: 'typed', since: Date.now() };
+    }
     // Microphone first, inside the tap, so the browser asks for permission right away.
-    try {
+    else try {
       if (!navigator.mediaDevices) throw new Error('unsupported');
       me.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       if (!live()){ me.stream.getTracks().forEach(t => t.stop()); return; }
@@ -1730,6 +1756,7 @@
       return;
     }
 
+    if (!typed){
     const ear = makeEar({
       send: (pcm) => me.ws.send(pcm.buffer),
       duck: (low) => me.out.gain.setTargetAtTime(muted ? 0 : low ? LOUD * 0.12 : LOUD, vctx.currentTime, 0.03)
@@ -1749,11 +1776,19 @@
       ear.hear(data.pcm, data.level, talking ? me.loudness() : 0, talking, Date.now());
       talkLevel.style.transform = `scaleX(${talking && !ear.open ? 0 : Math.min(1, data.level * 6)})`;
     };
+    }
 
     me.clock = setInterval(() => {
       if (!me.ready) return;
       const talking = me.playEnd > vctx.currentTime;
       if (talking) me.quietSince = Date.now();
+      if (typed){
+        const now = talking ? 'Speaking…' : me.thinking ? 'One moment…' : 'Ready';
+        if (statusText.textContent !== now) setStatus(talking ? 'speaking' : 'idle', now);
+        if (me.hangUp && !talking && Date.now() - me.hangUp > (me.audioDone ? 400 : 6000)) me.end('bye');
+        else if (Date.now() - me.quietSince > 75000) me.end('quiet');
+        return;
+      }
       const label = talking ? 'Speaking…' : me.thinking ? 'Thinking…' : 'Listening…';
       if (statusText.textContent !== label) setStatus(talking ? 'speaking' : me.thinking ? 'idle' : 'listening', label);
       const hint = talking ? 'Sini is speaking. You can cut in any time.' : 'Your turn, just talk.';
@@ -1763,7 +1798,7 @@
       else if (Date.now() - me.quietSince > 60000) me.end('silence', 'Call ended because nobody was talking. Tap to call again.');
     }, 150);
 
-    if (callOver || !history.some(m => m.role === 'user')){
+    if (!typed && (callOver || !history.some(m => m.role === 'user'))){
       callOver = false;
       chat.innerHTML = '';
       history.length = 0;
@@ -1773,15 +1808,17 @@
     function connect(again){
       const fresh = !history.length;
       // A question cut off by a dropped line gets asked again for the guest.
-      const unanswered = again && !fresh && history[history.length - 1].role === 'user' ? history[history.length - 1].content : '';
+      const unanswered = (again || typed) && !fresh && history[history.length - 1].role === 'user' ? history[history.length - 1].content : '';
       const ws = me.ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/call');
       ws.binaryType = 'arraybuffer';
       me.ready = false;
       let renewed = false;
-      const slow = setTimeout(() => { if (live() && !me.ready) me.end('slow connect', "Couldn't connect. Check your internet and tap again."); }, 12000);
+      // The live voice isn't there: this question, and the rest of the visit, go the other way.
+      const plain = () => { clearTimeout(slow); if (avaVoice.value === 'live') visitVoice = 'usual'; me.end('no live voice'); setStatus('idle', 'One moment…'); answerTyped(me.first); };
+      const slow = setTimeout(() => { if (!live() || me.ready) return; if (typed) plain(); else me.end('slow connect', "Couldn't connect. Check your internet and tap again."); }, typed ? 6000 : 12000);
       ws.onopen = () => ws.send(JSON.stringify({
-        type: 'Start', live: avaVoice.value === 'live' ? '1' : '', hotel: HOTEL, property: TYPE, lang: LANG, voice: avaVoice.value, messages: (unanswered ? history.slice(0, -1) : history).slice(-30),
-        greeting: again ? '' : fresh ? t('callGreet', { hotel: HOTEL, daypart: daypart() }) : t('callBack')
+        type: 'Start', typed, live: voiceNow() === 'live' ? '1' : '', hotel: HOTEL, property: TYPE, lang: LANG, voice: avaVoice.value, messages: (unanswered ? history.slice(0, -1) : history).slice(-30),
+        greeting: again || typed ? '' : fresh ? t('callGreet', { hotel: HOTEL, daypart: daypart() }) : t('callBack')
       }));
       ws.onmessage = ({ data }) => {
         if (!live() || me.ws !== ws) return;
@@ -1791,10 +1828,13 @@
           clearTimeout(slow);
           me.ready = true;
           me.quietSince = Date.now();
+          if (avaVoice.value === 'live' && m.voice) visitVoice = m.voice;
+          if (typed){ me.already = me.first; me.thinking = true; me.say(me.first); return; }
           talkText.textContent = 'End call';
           report('call-ready', `${Date.now() - me.began}ms`);
           if (unanswered){ me.already = unanswered; me.say(unanswered); }
-        } else if (m.type === 'UserStartedSpeaking'){
+        } else if (m.type === 'Voice'){ if (avaVoice.value === 'live') visitVoice = m.voice; }
+        else if (m.type === 'UserStartedSpeaking'){
           if (me.playEnd > vctx.currentTime) report('cut-in', `stopped ${Date.now() - me.ear.since}ms after the guest spoke, ${me.ear.note}`);
           me.hush();
           me.ear.rest();
@@ -1806,11 +1846,13 @@
         else if (m.type === 'InjectionRefused'){
           if (me.pending && me.tries++ < 6) setTimeout(() => { if (live() && me.pending) ws.send(JSON.stringify({ type: 'Say', text: me.pending })); }, 500);
         } else if (m.type === 'Renew') renewed = true;
+        else if (m.type === 'Failed' && typed){ if (me.ready) me.end('failed'); else plain(); }
         else if (m.type === 'Failed'){ clearTimeout(slow); report('call-failed', m.reason); me.end('failed', "The call didn't go through. Please tap to try again."); }
       };
       ws.onclose = () => {
         clearTimeout(slow);
         if (!live() || me.ws !== ws) return;
+        if (typed){ if (me.ready) me.end('closed'); else plain(); return; }
         if (renewed || (me.ready && me.drops !== 1)){ if (!renewed) me.drops = 1; report('call-reconnect', renewed ? 'renew' : 'dropped'); connect(true); return; }
         me.end('dropped', 'The line dropped. Please tap to call again.');
       };
@@ -1876,14 +1918,15 @@
   window.addEventListener('pagehide', () => { if (call) call.end('page closed'); });
 
   talkBtn.addEventListener('click', () => {
-    if (call) endCall();
+    if (call && !call.typed) endCall();
     else if (turn) endTalking(true);
     else if (canCall()) startCall();
     else startTalking();
   });
   avaVoice.addEventListener('change', () => {
     if (call) endCall();
-    if (!muted){ unlockAudio(); askedAt.t = Date.now(); speak('Hi, this is Sini at the front desk. How can I help?', true); }
+    visitVoice = '';
+    if (!muted && avaVoice.value !== 'live'){ unlockAudio(); askedAt.t = Date.now(); speak('Hi, this is Sini at the front desk. How can I help?', true); }
   });
 
   function freshCall(){

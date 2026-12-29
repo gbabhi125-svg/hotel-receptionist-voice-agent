@@ -66,7 +66,7 @@ wss.on('connection', (guest, req) => {
       let m;
       try { m = JSON.parse(text); } catch (e) { return; }
       if (m.type === 'Welcome') agent.send(JSON.stringify(settings));
-      else if (m.type === 'SettingsApplied'){ if (!ready) say({ type: 'Ready' }); ready = true; }
+      else if (m.type === 'SettingsApplied'){ say({ type: ready ? 'Voice' : 'Ready', voice: live ? 'live' : 'usual' }); ready = true; }
       else if (m.type === 'FunctionCallRequest'){
         for (const f of m.functions || []){
           if (f.name !== 'end_call') continue;
@@ -92,7 +92,10 @@ wss.on('connection', (guest, req) => {
     });
     agent.on('close', () => {
       // Google wouldn't take the call (its daily limit, say): the other engine answers instead.
-      if (live && !spoke && guest.readyState === 1){ console.error('New engine unavailable, using the other one'); connect(start, true); return; }
+      if (live && !spoke && guest.readyState === 1){
+        if (start.typed){ say({ type: 'Failed', reason: 'voice busy' }); close('voice busy'); return; }
+        console.error('New engine unavailable, using the other one'); connect(start, true); return;
+      }
       close('agent closed');
     });
     agent.on('error', (e) => { console.error('Call connection failed', e.message); say({ type: 'Failed', reason: 'connect' }); close('agent error'); });

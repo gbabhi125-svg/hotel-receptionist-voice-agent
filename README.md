@@ -8,7 +8,7 @@ Sini is a voice receptionist for Indian hotels and resorts. Tap once on the webs
 
 - **Hands-free calls.** One connection stays open for the whole call. Turn-taking, interruptions and hanging up on "bye" need no button presses.
 - **The guest's language, all the way through.** A call in Hindi stays in Hindi, even when the guest answers "Deluxe", "two nights" or "yes". It moves to English when they ask something in English, or ask for English. The code follows the language and hands her a fresh set of instructions when it changes, because left to decide for herself she drifted back to English after short answers. The transcript stays in English letters.
-- **An Indian voice.** Her usual one is from Google's library of Indian voices and speaks both languages, on calls and for typed questions. Seven more are in Settings.
+- **An Indian voice.** Her usual one is from Google's library of Indian voices and speaks both languages, on calls and for typed questions. The website keeps one voice for the whole visit. Seven more are in Settings.
 - **You can talk over her.** A browser turns the microphone down while its speaker is playing, so an interruption arrives faint. The page learns how much of her own voice leaks back and treats anything above that as the guest, so she stops and listens. It also measures how noisy the place is, so a crowd doesn't keep turning her volume down.
 - **Fast Hindi and noisy places.** The listener knows hotel words in both languages and follows the guest when other people are talking nearby. If she still isn't sure, she asks instead of guessing.
 - **Front desk rules.** She politely refuses to cut the rate, reads a booking back before confirming it, and says she'll check when she doesn't know something.
@@ -54,7 +54,7 @@ The keys stay on the server. A call that drops in the middle is picked up again 
 |---|---|---|
 | Middle reply time | about 0.8 s, 26 replies | about 1.2 s, 19 replies |
 | Stops after the guest cuts in | about 0.3 s, 5 times | about 0.9 s |
-| Cost a minute, without the phone line | ₹2.20 to ₹2.80 | about ₹7 |
+| Cost a minute, without the phone line | about ₹2.80 | about ₹7 |
 
 Measured on 29 December 2026 on test calls to the live phone address, with a synthetic guest speaking English, Hindi and a mix. With people talking behind the guest, replies after an interruption took about 2 seconds. Each call logs its own cost from Google's token counts. [How the cost is worked out](https://hotel-receptionist-voice-agent.vercel.app/how.html).
 

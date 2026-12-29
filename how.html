@@ -55,14 +55,14 @@
 <div class="stage"></div>
 <main>
   <h1>How Sini works and what a call costs</h1>
-  <p class="lead">Sini answers a hotel's phone in English and Hindi. She now runs on one voice model instead of three separate ones, which brings a call to about ₹3 a minute and makes her faster and easier to interrupt.</p>
+  <p class="lead">Sini answers a hotel's phone in English and Hindi. She now runs on one voice model instead of three separate ones, which brings a call to about ₹3.20 a minute with the phone line, and makes her faster and easier to interrupt.</p>
   <p class="go"><a href="/">Talk to her on the website</a> <a href="https://github.com/gbabhi125-svg/hotel-receptionist-voice-agent">See the code</a></p>
 
   <h2>What changed</h2>
   <div class="glass"><table>
     <thead><tr><th></th><th>First version</th><th>Now</th></tr></thead>
     <tbody>
-      <tr><th>Voice and brain, per minute</th><td class="n">₹7.00</td><td class="n now">₹2.20 to ₹2.80</td></tr>
+      <tr><th>Voice and brain, per minute</th><td class="n">₹7.00</td><td class="n now">about ₹2.80</td></tr>
       <tr><th>Starts replying after the guest stops</th><td class="n">about 1.2 s</td><td class="n now">about 0.8 s</td></tr>
       <tr><th>Stops when the guest cuts in</th><td class="n">about 0.9 s</td><td class="n now">about 0.3 s</td></tr>
       <tr><th>Models in the chain</th><td>3</td><td class="now">1</td></tr>
@@ -83,8 +83,7 @@
   <div class="glass"><table class="models">
     <thead><tr><th>Model</th><th>What it does</th><th>Price</th></tr></thead>
     <tbody>
-      <tr><th>Gemini Live 1 (Google)</th><td>The whole conversation: listening, understanding, speaking, interruptions. Her voice is one of Google's Indian voices, chosen by ear from eight.</td><td>Per million tokens: sound in $3, sound out $12, text in $0.75, text out $4.50</td></tr>
-      <tr><th>Gemini 3.8 Flash TTS (Google)</th><td>The same voice for typed questions on the website, outside a call.</td><td>Not used on phone calls</td></tr>
+      <tr><th>Gemini Live 1 (Google)</th><td>The whole conversation: listening, understanding, speaking, interruptions. Her voice is one of Google's Indian voices, chosen by ear from eight. Typed questions on the website use it too.</td><td>Per million tokens: sound in $3, sound out $12, text in $0.75, text out $4.50</td></tr>
       <tr><th>Backup: Deepgram Nova-3, Gemini 3.5 Flash-Lite, Cartesia Sonic 3.6</th><td>The first version. It answers by itself if Google can't take a call, so the phone never goes unanswered.</td><td>$0.075 a minute, only when used</td></tr>
     </tbody>
   </table></div>
@@ -94,22 +93,22 @@
     <li><b>One model instead of three.</b> The first version ran listening, thinking and speaking as separate models, bundled at $0.075 a minute.</li>
     <li><b>The call is remembered as text.</b> Google charges for the whole call again on every reply, and past speech costs far more kept as sound than as text. Every few replies, in a quiet moment, she moves to a fresh connection that has the call so far in writing. The guest hears nothing. This is for the paid plan; the free demo doesn't need it.</li>
     <li><b>Prices are worked out in code.</b> Room totals with GST are calculated beforehand and given to her, so she never does sums and her instructions stay short.</li>
-    <li><b>Nothing was cut from the sound.</b> She speaks at 24 kHz on the website. A phone line only carries 8 kHz, so for calls the sound is filtered properly before it is converted, which keeps it clear.</li>
+    <li><b>Nothing was cut from the sound.</b> She speaks at 24 kHz on the website. A phone line only carries 8 kHz, so for calls the sound is filtered first, the part that makes words clear is lifted a little, and loud peaks are eased down instead of being cut off.</li>
   </ul>
 
   <h2>Cost for real use</h2>
   <p>For 1,000 minutes of calls a month, at ₹93.50 to the dollar and before GST:</p>
   <div class="glass"><table>
     <tbody>
-      <tr><th>Gemini Live 1, ₹2.20 to ₹2.80 a minute</th><td class="n">₹2,200 to ₹2,800</td></tr>
+      <tr><th>Gemini Live 1, about ₹2.80 a minute</th><td class="n">₹2,800</td></tr>
       <tr><th>Incoming call, about ₹0.42 a minute</th><td class="n">₹420</td></tr>
-      <tr class="total"><th>Per minute</th><td class="n">₹2.60 to ₹3.20</td></tr>
+      <tr class="total"><th>Per minute</th><td class="n">about ₹3.20</td></tr>
       <tr><th>Phone number, monthly rent</th><td class="n">₹499</td></tr>
       <tr><th>Small server, monthly</th><td class="n">about ₹650</td></tr>
-      <tr class="total"><th>Month in total</th><td class="n">₹3,800 to ₹4,400</td></tr>
+      <tr class="total"><th>Month in total</th><td class="n">about ₹4,400</td></tr>
     </tbody>
   </table></div>
-  <p class="small">The higher Gemini figure is what five quick back-and-forth test calls cost, worked out from Google's own token counts and list prices. The lower one is the same cost per reply at the pace of a real 2.5-minute call with 14 questions. The call rate is Vobiz's published price; Exotel quotes its rate per customer.</p>
+  <p class="small">The Gemini figure is the average of five test calls, worked out from Google's own token counts and list prices. A real call of 2 minutes 40 seconds with 14 replies, without the text memory, came to ₹3.64 a minute, which shows what the text memory saves. The call rate is Vobiz's published price; Exotel quotes its rate per customer.</p>
 
   <h2>Using it for a hotel</h2>
   <ol>

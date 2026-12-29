@@ -34,7 +34,14 @@ export function phoneCall(phone, way, live = false){
     }
     if (queue.length) pump = setTimeout(send, 200);
   };
+  // Gemini's voice arrives at talking speed over the internet, so a tenth of a second of quiet goes in
+  // front of each reply. A late piece then uses that up instead of leaving a gap inside a word.
+  let fresh = true, gaps = 0;
+  const cushion = Buffer.alloc(100 * way.perMs, way.encoding === 'mulaw' ? 255 : 0);
   const play = (sound) => {
+    if (live && !fresh && playedTo && Date.now() - playedTo > 10) gaps++;
+    if (live && fresh) sound = Buffer.concat([cushion, sound]);
+    fresh = false;
     rest = rest.length ? Buffer.concat([rest, sound]) : sound;
     while (rest.length >= way.chunk){ queue.push(rest.subarray(0, way.chunk)); rest = rest.subarray(way.chunk); }
     send();
@@ -45,9 +52,9 @@ export function phoneCall(phone, way, live = false){
   const trickle = () => { const n = rest.length - rest.length % 320; if (!n || queue.length) return; queue.push(rest.subarray(0, n)); rest = rest.subarray(n); send(); };
   const flush = () => {
     if (rest.length) queue.push(way.padTail ? Buffer.concat([rest, Buffer.alloc(way.chunk - rest.length)]) : rest);
-    rest = Buffer.alloc(0); send();
+    rest = Buffer.alloc(0); send(); fresh = true;
   };
-  const hush = () => { clearTimeout(tail); queue = []; rest = Buffer.alloc(0); playedTo = Date.now(); tell(way.clear(id)); };
+  const hush = () => { fresh = true; clearTimeout(tail); queue = []; rest = Buffer.alloc(0); playedTo = Date.now(); tell(way.clear(id)); };
 
   // Hang up once the goodbye has been heard: the phone company reports back when playback reaches
   // the mark. If the guest speaks again first, the call carries on.
@@ -72,7 +79,7 @@ export function phoneCall(phone, way, live = false){
     else if (m.event === 'stop') close();
     else if (leaving && way.marked(m) === 'bye') close();
   });
-  phone.on('close', () => { console.log(way.name, 'phone call ended after', Math.round((Date.now() - began) / 1000), 's, guest turns', turns, agent && agent.report ? '| ' + agent.report() : ''); close(); });
+  phone.on('close', () => { console.log(way.name, 'phone call ended after', Math.round((Date.now() - began) / 1000), 's, guest turns', turns, agent && agent.report ? `| gaps ${gaps} | ` + agent.report() : ''); close(); });
   phone.on('error', close);
 
   function connect(){

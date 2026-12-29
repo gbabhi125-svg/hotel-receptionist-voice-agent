@@ -119,6 +119,8 @@ export class LiveAgent extends EventEmitter {
       if (rescue){ this.#talking = false; this.#ask('(The line dropped for a second. Say a quick sorry and ask them to say that again, in the language of the call.)'); }
     }) };
   }
+  // An English call needs nothing new: the first instructions already cover it.
+  #changed(){ return this.#language !== this.#using && !(MOVE_AFTER === Infinity && this.#using === 'open' && this.#language === 'English'); }
   #stay(){ if (this.#next){ const w = this.#next.ws; this.#next = null; w.close(1000); this.#note('stayed'); } }
 
   // Everything the guest said this turn, passed on the moment she starts to answer.
@@ -168,7 +170,7 @@ export class LiveAgent extends EventEmitter {
     }
     if (m.usageMetadata) this.#count(m.usageMetadata);
     if (m.goAway) this.#held = 1e9;
-    if (done && !this.#tool && !this.#stuck && !this.#next && (this.#held > MOVE_AFTER || this.#language !== this.#using) && this.readyState === 1) this.#move();
+    if (done && !this.#tool && !this.#stuck && !this.#next && (this.#held > MOVE_AFTER || this.#changed()) && this.readyState === 1) this.#move();
   }
 
   // What happened when, for checking her timing in the logs.
