@@ -1,7 +1,7 @@
 // A phone call with Sini, whichever phone company carries it. Each company wraps the sound in its
 // own messages ("way" describes those); the conversation is the same one the website uses.
 
-import { callSettings, followLanguage, openAgent, canLive, NOT_YET } from './_call.mjs';
+import { callSettings, followLanguage, openAgent, canLive, isOwn, NOT_YET } from './_call.mjs';
 import { saidBye, bothSaidBye } from './_words.js';
 import { easeMeera, unpack, pack } from './_sound.js';
 
@@ -12,11 +12,13 @@ const VOICE = 'meera', HOTEL = process.env.PHONE_HOTEL || 'Grand Horizon Hotel';
 const daypart = () => { const h = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Kolkata' }).format(new Date())); return h < 12 ? 'good morning' : h < 17 ? 'good afternoon' : 'good evening'; };
 
 export function phoneCall(phone, way, live = true){
-  live = live && canLive('en-IN') && live;
+  live = live && canLive('en-IN', live) && live;
+  // If the engine can't go on, the backup carries on from the same point, in the same voice when it has it.
+  const own = isOwn(live), voice = own ? live : VOICE;
   let agent = null, id = '', lastHeard = '', lastSaid = '', leaving = false, spoke = false, busyAt = Date.now(), early = [], turns = 0;
   let rest = Buffer.alloc(0), queue = [], playedTo = 0, pump = null, tail = null;
   let clears = 0;
-  const ease = easeMeera(8000);
+  const ease = voice === VOICE ? easeMeera(8000) : (b) => b;
   const began = Date.now(), language = followLanguage({ hotel: HOTEL, type: 'hotel', lang: 'en-IN' });
   const tell = (m) => { if (phone.readyState === 1 && id) phone.send(JSON.stringify(m)); };
   const close = () => {
@@ -46,7 +48,7 @@ export function phoneCall(phone, way, live = true){
   // front of each reply. A late piece then uses that up instead of leaving a gap inside a word.
   const cushion = Buffer.alloc(160 * way.perMs, way.encoding === 'mulaw' ? 255 : 0);
   const play = (sound) => {
-    if (live && fresh) sound = Buffer.concat([cushion, sound]);
+    if (live && fresh && !agent.quick) sound = Buffer.concat([cushion, sound]);
     fresh = false;
     rest = rest.length ? Buffer.concat([rest, sound]) : sound;
     while (rest.length >= way.chunk){ queue.push(rest.subarray(0, way.chunk)); rest = rest.subarray(way.chunk); }
@@ -95,8 +97,8 @@ export function phoneCall(phone, way, live = true){
   phone.on('close', () => { console.log(way.name, 'phone call ended after', Math.round((Date.now() - began) / 1000), 's, guest turns', turns, `| gaps ${gaps}${where.length ? ' (' + where.join('; ') + ')' : ''}, stopped ${clears} times`, agent && agent.report ? '| ' + agent.report() : ''); close(); });
   phone.on('error', close);
 
-  function connect(){
-    const settings = callSettings({ hotel: HOTEL, type: 'hotel', lang: 'en-IN', voice: VOICE, live, greeting: `Hi, ${daypart()}! ${HOTEL}, this is Sini. How can I help you?` });
+  function connect(past = [], pending = ''){
+    const settings = callSettings({ hotel: HOTEL, type: 'hotel', lang: 'en-IN', voice, live, messages: past, greeting: past.length || pending ? undefined : `Hi, ${daypart()}! ${HOTEL}, this is Sini. How can I help you?` });
     settings.audio = { input: { encoding: way.encoding, sample_rate: 8000 }, output: { encoding: way.encoding, sample_rate: 8000, container: 'none' } };
     const mine = agent = openAgent(live);
     agent.on('message', (data, binary) => {
@@ -104,7 +106,7 @@ export function phoneCall(phone, way, live = true){
       let m;
       try { m = JSON.parse(data.toString()); } catch (e) { return; }
       if (m.type === 'Welcome') agent.send(JSON.stringify(settings));
-      else if (m.type === 'SettingsApplied'){ agent.ready = true; early.forEach(s => agent.send(s, { binary: true })); early = []; }
+      else if (m.type === 'SettingsApplied'){ agent.ready = true; early.forEach(s => agent.send(s, { binary: true })); early = []; if (pending){ agent.send(JSON.stringify({ type: 'InjectUserMessage', content: pending })); pending = ''; } }
       else if (m.type === 'UserStartedSpeaking'){ language.tell(agent); stay(); hush(); }
       else if (m.type === 'AgentAudioDone'){
         language.tell(agent);
@@ -125,8 +127,8 @@ export function phoneCall(phone, way, live = true){
       else if (m.type === 'Error'){ console.error('Phone call error', m.code, m.description); close(); }
     });
     agent.on('close', () => {
-      // Google wouldn't take the call (its daily limit, say): the other engine answers instead.
-      if (live && !spoke && mine === agent && phone.readyState === 1){ console.error('New engine unavailable, using the other one'); live = false; connect(); return; }
+      // The engine wouldn't take the call, or couldn't go on (its allowance, say): the backup does.
+      if (live && (own || !spoke) && !leaving && mine === agent && phone.readyState === 1){ console.error('New engine unavailable, using the other one', own ? mine.report() : ''); live = false; connect(mine.past, mine.pending); return; }
       if (!leaving) close();
     });
     agent.on('error', (e) => { console.error('Phone call connection failed', e.message); close(); });

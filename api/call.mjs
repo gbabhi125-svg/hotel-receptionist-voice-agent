@@ -4,7 +4,7 @@
 
 import http from 'node:http';
 import { WebSocketServer } from 'ws';
-import { callSettings, followLanguage, openAgent, canLive, NOT_YET } from './_call.mjs';
+import { callSettings, followLanguage, openAgent, canLive, isOwn, NOT_YET } from './_call.mjs';
 import { speakProvider, isBilingual, AVA_VOICES } from './_voices.js';
 import { easeMeera } from './_sound.js';
 import { hasHindi, saidBye, bothSaidBye } from './_words.js';
@@ -54,7 +54,8 @@ wss.on('connection', (guest, req) => {
       .filter(h => h && (h.role === 'user' || h.role === 'assistant') && typeof h.content === 'string' && h.content.trim())
       .slice(-30).map(h => ({ role: h.role, content: h.content.slice(0, 600) }));
     // "1" means the usual new voice; anything else is a voice to try.
-    const asked = String(start.live || '').replace(/[^\w-]/g, '').slice(0, 80), live = !usual && asked && canLive(start.lang) ? asked === '1' || asked : false;
+    const asked = String(start.live || '').replace(/[^\w-]/g, '').slice(0, 80), live = !usual && asked && canLive(start.lang, asked) ? asked === '1' || asked : false;
+    if (!live && isOwn(asked)) start = { ...start, voice: asked };
     const settings = callSettings({ live, hotel: start.hotel, type: start.property, lang: start.lang, voice: start.voice, accent: start.accent, greeting: String(start.greeting || '').slice(0, 300) || undefined, messages, site });
     hindi = start.lang === 'hi-IN';
     language = followLanguage({ hotel: start.hotel, type: start.property, lang: start.lang, messages });
@@ -68,7 +69,7 @@ wss.on('connection', (guest, req) => {
       let m;
       try { m = JSON.parse(text); } catch (e) { return; }
       if (m.type === 'Welcome') agent.send(JSON.stringify(settings));
-      else if (m.type === 'SettingsApplied'){ say({ type: ready ? 'Voice' : 'Ready', voice: live ? 'live' : 'usual' }); ready = true; }
+      else if (m.type === 'SettingsApplied'){ say({ type: ready ? 'Voice' : 'Ready', voice: live ? 'live' : 'usual' }); ready = true; if (start.pending) agent.send(JSON.stringify({ type: 'InjectUserMessage', content: start.pending })); }
       else if (m.type === 'FunctionCallRequest'){
         for (const f of m.functions || []){
           if (f.name !== 'end_call') continue;
@@ -94,6 +95,11 @@ wss.on('connection', (guest, req) => {
     });
     agent.on('close', () => {
       // Google wouldn't take the call (its daily limit, say): the other engine answers instead.
+      if (isOwn(live) && guest.readyState === 1){
+        // The backup carries on from the same point in the same voice.
+        console.error('New engine unavailable, using the other one', agent.report());
+        connect({ ...start, voice: live, messages: agent.past, greeting: agent.past.length || agent.pending ? '' : start.greeting, pending: agent.pending }, true); return;
+      }
       if (live && !spoke && guest.readyState === 1){
         if (start.typed || start.only){ say({ type: 'Failed', reason: 'voice busy' }); close('voice busy'); return; }
         console.error('New engine unavailable, using the other one'); connect(start, true); return;

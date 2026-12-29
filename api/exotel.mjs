@@ -18,7 +18,7 @@ const EXOTEL = {
 
 const server = http.createServer((req, res) => { res.setHeader('Content-Type', 'text/plain'); res.end('Sini is ready. Put this address in an Exotel Voicebot applet, starting with wss:// instead of https://'); });
 
-// ?old=1 is for testing the backup engine on the line.
-new WebSocketServer({ server, maxPayload: 128 * 1024 }).on('connection', (phone, req) => phoneCall(phone, EXOTEL, !/[?&]old=1/.test(req.url)));
+// ?old=1 is for testing the backup engine on the line, ?try=<voice> for testing a voice.
+new WebSocketServer({ server, maxPayload: 128 * 1024 }).on('connection', (phone, req) => phoneCall(phone, EXOTEL, !/[?&]old=1/.test(req.url) && ((req.url.match(/[?&]try=([\w-]+)/) || [])[1] || true)));
 
 export default server;

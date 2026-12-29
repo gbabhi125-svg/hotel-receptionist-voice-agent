@@ -1,0 +1,395 @@
+// Sini put together from separate parts: Deepgram writes down what the guest says, an open language model
+// on Groq decides the reply, _facts.mjs checks it against the hotel's facts, and Cartesia's Aadhya speaks
+// it. Each is paid for only while it is used, and any of them can be swapped without touching the rest.
+//
+// It is wrapped to look like the Deepgram connection the phone line and the website already use
+// (same messages in and out), so everything around it stays the same.
+
+import { EventEmitter } from 'node:events';
+import http from 'node:http';
+import https from 'node:https';
+import { WebSocket } from 'ws';
+import { callLanguage, saidBye } from './_words.js';
+import { check, notes, spoken } from './_facts.mjs';
+import { AVA_VOICES } from './_voices.js';
+import { toPhone, pack } from './_sound.js';
+
+const LISTEN = process.env.LISTEN_URL || 'wss://api.deepgram.com/v1/listen';
+const GROQ = process.env.GROQ_URL || 'https://api.groq.com/openai/v1/chat/completions';
+const GOOGLE = process.env.GOOGLE_URL || 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions';
+const SPEAK = process.env.CARTESIA_URL || 'wss://api.cartesia.ai/tts/websocket?cartesia_version=2026-08-14';
+
+export const OWN_VOICES = ['aadhya'];
+export const isOwn = (voice) => OWN_VOICES.includes(voice);
+export const hasOwn = () => Boolean(process.env.DEEPGRAM_API_KEY && process.env.GROQ_API_KEY && process.env.CARTESIA_API_KEY) && !process.env.OWN_OFF;
+
+// Who does the thinking, best first. Each has its own allowance; when one is used up or slow to answer, the
+// next takes that reply. The same checks apply to all of them.
+const BRAINS = [
+  { name: 'gpt-oss-120b', url: GROQ, model: 'openai/gpt-oss-120b', key: 'GROQ_API_KEY', extra: { reasoning_effort: 'low' } },
+  { name: 'qwen', url: GROQ, model: 'qwen/qwen3.8-27b', key: 'GROQ_API_KEY', extra: { reasoning_effort: 'none' } },
+  { name: 'gpt-oss-20b', url: GROQ, model: 'openai/gpt-oss-20b', key: 'GROQ_API_KEY', extra: { reasoning_effort: 'low' } },
+  { name: 'flash-lite', url: GOOGLE, model: 'gemini-3.5-flash-lite', key: 'GEMINI_API_KEY', extra: { reasoning_effort: 'none' } }
+];
+const FULL = 1900;            // a reply needs about this much of the minute's allowance
+const SLOW_MS = 800;          // no answer by then: the next one is asked too
+
+// Prices in rupees, at 93.5 to the dollar: a minute of listening, a million tokens read and written, a character spoken.
+const PRICE = { hear: 0.0048 * 93.5, read: 0.33 * 93.5 / 1e6, write: 0.71 * 93.5 / 1e6, speak: 50 * 93.5 / 1e6 };
+
+const PAUSE_MS = 250;         // silence after which she starts to work out a reply
+const QUIET_MS = 1100;        // no new words for this long also counts, for a guest in a noisy place
+const RATE = 24000, PER_MS = 48;
+
+// Small noises people make while listening. They don't stop her.
+const NODS = new Set('hmm hm mm mhm uh um ah oh ok okay haan han ha ji achha acha accha right theek thik hai yeah हम्म हं हूँ हूं अं ओके हाँ हां जी अच्छा ठीक है ओह'.split(' '));
+const plain = (text) => text.toLowerCase().replace(/[^\p{L}\p{M}\p{N} ]+/gu, ' ').trim().split(/\s+/).filter(Boolean);
+const onlyNods = (text) => plain(text).every(w => NODS.has(w));
+
+// Has the guest stopped in the middle of something? Then she gives them longer.
+const NUMBER = { zero: 1, oh: 1, one: 1, two: 1, three: 1, four: 1, five: 1, six: 1, seven: 1, eight: 1, nine: 1, double: 1, triple: 1, 'जीरो': 1, 'ज़ीरो': 1, 'वन': 1, 'टू': 1, 'थ्री': 1, 'फोर': 1, 'फ़ोर': 1, 'फाइव': 1, 'फाइव्ह': 1, 'सिक्स': 1, 'सेवन': 1, 'एट': 1, 'नाइन': 1, 'एक': 1, 'दो': 1, 'तीन': 1, 'चार': 1, 'पांच': 1, 'पाँच': 1, 'छह': 1, 'सात': 1, 'आठ': 1, 'नौ': 1 };
+const digitsIn = (text) => plain(text).reduce((n, w) => n + (/^\d+$/.test(w) ? w.length : NUMBER[w] || 0), 0);
+const HANGING = /(?:^|\s)(and|or|but|to|the|a|an|for|with|is|my|name is|number is|because|so|from|और|या|लेकिन|मेरा|मेरी|मेरा नाम|नंबर|नंबर है|कि|से|के|की|का|के लिए)[\s,]*$/i;
+function patience(text){
+  const n = digitsIn(text);
+  if (n >= 4 && n < 10) return 1500;
+  return HANGING.test(text.replace(/[.।]+$/, '')) ? 1100 : 0;
+}
+
+// Kept open between replies, so none of them waits for a new connection.
+const lines = { 'https:': new https.Agent({ keepAlive: true, maxSockets: 20 }), 'http:': new http.Agent({ keepAlive: true }) };
+function ask(url, headers, body, signal){
+  const u = new URL(url), data = body ? JSON.stringify(body) : '';
+  return new Promise((ok, no) => {
+    const r = (u.protocol === 'http:' ? http : https).request(u, { method: body ? 'POST' : 'HEAD', agent: lines[u.protocol], signal, headers: { ...headers, ...(body ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) } : {}) } }, (res) => {
+      if (!body || res.statusCode < 300) return ok(res);
+      let why = ''; res.on('data', d => { why += d; }); res.on('end', () => no(Object.assign(new Error(res.statusCode + ' ' + why.replace(/\s+/g, ' ').slice(0, 300)), { status: res.statusCode, wait: Number(res.headers['retry-after']) || 0 }))); res.on('error', no);
+    });
+    r.on('error', no); r.end(data);
+  });
+}
+const warm = () => { ask(new URL('/', GROQ).href, {}).then(r => r.resume(), () => {}); };
+
+export class OwnAgent extends EventEmitter {
+  readyState = 0; quick = true;
+  #s = null; #ears = null; #early = []; #sent = 0; #ticker = null; #falls = 0;
+  #history = []; #language = 'open'; #toLine = (b) => b; #began = Date.now();
+  #done = []; #now = []; #used = 0; #before = ''; #quiet = null; #guest = false; #lastWord = 0;
+  #turn = null; #until = 0;
+  #count = { turns: 0, read: 0, written: 0, spoken: 0, fixed: 0 }; #times = []; #hello = ''; #by = {};
+  #lost = ''; #mouth = null; #waiting = []; #n = 0; #mouthFalls = 0;
+
+  constructor(){ super(); setImmediate(() => { this.readyState = 1; this.#tell({ type: 'Welcome' }); }); }
+
+  close(){
+    if (this.readyState === 3) return;
+    if (this.#turn && !this.#turn.out) this.#lost = this.#turn.heard;
+    this.readyState = 3; clearInterval(this.#ticker); clearTimeout(this.#quiet); this.#drop();
+    for (const w of [this.#ears, this.#mouth]) if (w) try { w.close(1000); } catch (e) {}
+    this.emit('close');
+  }
+  #tell(m){ this.emit('message', Buffer.from(JSON.stringify(m)), false); }
+
+  send(data, { binary } = {}){
+    if (binary) return this.#hear(data);
+    const m = JSON.parse(data);
+    if (m.type === 'Settings') this.#start(m);
+    else if (m.type === 'InjectUserMessage'){ this.#cutIn(); this.#take(); this.#before = ''; this.#reply(m.content, 0); }
+    else if (m.type === 'InjectAgentMessage'){ this.#cutIn(); this.#say(m.message); }
+  }
+
+  #start(s){
+    this.#s = s; this.#language = s.live.language || 'open';
+    this.#history = (s.live.messages || []).map(m => ({ role: m.role, content: m.content }));
+    const { output } = s.audio;
+    if (output.sample_rate === 8000){ const down = toPhone(); this.#toLine = output.encoding === 'mulaw' ? (b) => pack(down(b)) : down; }
+    this.#open(); warm();
+    this.#tell({ type: 'SettingsApplied' });
+    if (s.agent.greeting) this.#say(s.agent.greeting);
+  }
+
+  // ---- Listening
+
+  #hear(data){
+    if (!this.#s) return;
+    this.#sent += data.length;
+    if (!this.#ears) this.#listen();
+    if (this.#ears.readyState === 1) this.#ears.send(data); else if (this.#early.length < 500) this.#early.push(data);
+    this.#last = Date.now();
+  }
+  #last = 0;
+  #listen(){
+    const { input } = this.#s.audio, q = new URLSearchParams({ model: 'nova-3', language: 'hi', encoding: input.encoding, sample_rate: input.sample_rate, channels: 1, interim_results: true, endpointing: PAUSE_MS, punctuate: true });
+    for (const w of this.#s.agent.listen.provider.keyterms || []) q.append('keyterm', w);
+    const ws = this.#ears = new WebSocket(LISTEN + '?' + q, { headers: { Authorization: 'Token ' + process.env.DEEPGRAM_API_KEY } });
+    this.#used = 0; this.#done = []; this.#now = [];
+    ws.on('open', () => { this.#early.forEach(b => ws.send(b)); this.#early = []; });
+    ws.on('message', (d) => { let m; try { m = JSON.parse(d.toString()); } catch (e) { return; } if (m.type === 'Results' && ws === this.#ears) this.#heard(m); });
+    ws.on('error', (e) => { console.error('Listening failed', e.message); });
+    ws.on('close', (code) => {
+      if (this.readyState !== 1 || ws !== this.#ears) return;
+      this.#ears = null;
+      console.error('Listening stopped', code);
+      if (this.#falls++ > 3) this.close();
+    });
+    clearInterval(this.#ticker);
+    this.#ticker = setInterval(() => { if (this.#ears && this.#ears.readyState === 1 && Date.now() - this.#last > 4000) this.#ears.send('{"type":"KeepAlive"}'); }, 4000);
+  }
+
+  // Words come with the moment they were said. Any she has already answered are skipped when they
+  // come round again.
+  #heard(m){
+    const best = m.channel && m.channel.alternatives && m.channel.alternatives[0] || {};
+    const words = (best.words || []).filter(w => w.start >= this.#used - 0.02);
+    const was = this.#text();
+    if (m.is_final){ this.#done.push(...words); this.#now = []; } else this.#now = words;
+    const text = this.#text(), talking = this.#until - Date.now();
+    if (!text){ if (!was) return; }
+    if (text && text !== was){
+      this.#lastWord = Date.now();
+      if (talking > 600 && onlyNods(text)){ if (m.speech_final) this.#take(); return; }
+      if (!this.#guest){ this.#guest = true; this.#cutIn(); warm(); }
+      // Still talking: whatever she was about to answer was not the whole of it.
+      else if (this.#turn && !this.#turn.out){ this.#before = this.#turn.heard; this.#drop(); }
+      clearTimeout(this.#quiet); this.#quiet = setTimeout(() => this.#answer(), QUIET_MS);
+    }
+    if (m.speech_final && text) this.#answer();
+  }
+  #text(){ return [...this.#done, ...this.#now].map(w => w.punctuated_word || w.word).join(' ').trim(); }
+  #take(){
+    const all = [...this.#done, ...this.#now], text = this.#text();
+    if (all.length) this.#used = all[all.length - 1].end;
+    this.#done = []; this.#now = []; clearTimeout(this.#quiet);
+    return text;
+  }
+  #answer(){
+    const text = [this.#before, this.#take()].filter(Boolean).join(' ').trim();
+    this.#before = '';
+    if (!text) return;
+    if (this.#until - Date.now() > 600 && onlyNods(text)) return;
+    this.#drop();
+    this.#reply(text, patience(text) && this.#lastWord + patience(text));
+  }
+
+  // The guest is speaking. If she was, she stops there and remembers how far she got.
+  #cutIn(){
+    const t = this.#turn, left = this.#until - Date.now();
+    if (t && t.out && left > 0){
+      const part = Math.max(0, 1 - left / Math.max(1, t.ms)), said = t.text.trim().split(/\s+/);
+      const upto = said.slice(0, Math.round(said.length * part)).join(' ');
+      if (t.line){ if (upto) t.line.content = upto + '...'; else this.#history = this.#history.filter(x => x !== t.line); }
+    }
+    if (t && !t.out && t.heard) this.#before = t.heard;
+    this.#drop(); this.#until = 0;
+    this.#tell({ type: 'UserStartedSpeaking' });
+  }
+  #drop(){ const t = this.#turn; this.#turn = null; if (t){ t.over = true; clearTimeout(t.timer); t.stop.abort(); if (t.id && !t.done) this.#put({ context_id: t.id, cancel: true }); } }
+  // The call so far, for the backup to carry on with.
+  get past(){ return this.#history.filter(m => m.content && m.content.trim()); }
+  get pending(){ return this.#lost; }
+
+  // ---- Thinking
+
+  #new(heard, wait){ return this.#turn = { heard, wait: wait || 0, from: Date.now(), stop: new AbortController(), parts: [], sound: [], text: '', ms: 0, out: false, over: false, whole: false, line: null }; }
+
+  async #reply(heard, wait){
+    const t = this.#new(heard, wait);
+    this.#guest = false; clearTimeout(this.#quiet);
+    t.language = callLanguage(heard, this.#language);
+    // Half a phone number: no point in working out a reply until it is clear the rest isn't coming.
+    const early = t.wait - Date.now() - 400; if (early > 0) await new Promise(r => setTimeout(r, early)); if (t.over) return;
+    // A sentence that doesn't pass the checks is written again, once, with what was wrong. After that she
+    // says something that is always true.
+    for (let go = 0; go < 3 && !t.over && !t.text; go++){
+      try { await this.#think(t); } catch (e) { if (t.over) return; console.error('Thinking failed', e.message); await new Promise(r => setTimeout(r, 150)); }
+      if (go && t.again) break;
+    }
+    if (t.over) return;
+    if (!t.text){
+      const hindi = t.language === 'Hindi';
+      this.#part(t, saidBye(heard) ? (hindi ? 'शुक्रिया, नमस्ते!' : 'Thank you, bye!')
+        : t.again && /phone number/.test(t.again.wrong[0]) ? (hindi ? 'Sorry, अपना दस अंकों का phone number एक बार फिर से बताइए?' : 'Sorry, could you tell me your ten-digit phone number once more?')
+        : t.again && /date|The guest never said/.test(t.again.wrong[0]) ? (hindi ? 'Sorry, कौन सी date के लिए चाहिए?' : 'Sorry, which date was that for?')
+        : t.again ? (hindi ? 'हम्म, इसका मुझे पक्का नहीं पता, मैं team से पूछकर बताती हूँ।' : "Hmm, I'm not sure about that one. Let me check with my team.")
+        : (hindi ? 'Sorry, फिर से बोलिए?' : 'Sorry, could you say that again?'));
+    }
+    t.whole = true; this.#end(t); this.#play(t);
+  }
+
+  // What has been said, for the model and for the checks.
+  #said(role){ return this.#history.filter(m => m.role === role).map(m => m.content); }
+
+  async #think(t){
+    const type = this.#s.live.type || 'hotel', guest = [...this.#said('user'), t.heard], her = this.#said('assistant'), told = notes(guest, her, type);
+    const asides = [...told, ...(t.again ? [`your last try was wrong: "${t.again.text}". ${t.again.wrong.join(' ')} Reply again, correctly, without mentioning this`] : [])];
+    const messages = [{ role: 'system', content: this.#s.live.prompts[t.language] || this.#s.live.prompts.open }];
+    for (const m of [...this.#history.slice(-24), { role: 'user', content: t.heard + (asides.length ? `\n(For you, not said by the guest: ${asides.join('; ')}.)` : '') }]){
+      const before = messages[messages.length - 1];
+      if (before.role === m.role) before.content += ' ' + m.content; else messages.push({ role: m.role, content: m.content });
+    }
+    const stop = new AbortController(), res = await this.#brain(messages, AbortSignal.any([t.stop.signal, stop.signal]));
+    let rest = '', waiting = '', usage = null, text = '';
+    // One sentence at a time: checked, put right, and only then sent to be spoken.
+    const pass = (sentence) => {
+      const { text: right, wrong } = check(sentence, { type, guest, her: [...her, t.text] });
+      if (!wrong.length){ if (right !== sentence.trim() && right.replace(/\s/g, '') !== sentence.replace(/\s/g, '')) this.#count.fixed++; this.#part(t, right); return true; }
+      console.log('Not said:', sentence.trim().slice(0, 160), '|', wrong.join(' ').slice(0, 200)); this.#count.fixed++;
+      // The first sentence was fine and is already on its way: she just leaves the wrong one out.
+      if (!t.text) t.again = { text: sentence.trim(), wrong };
+      return false;
+    };
+    res.setEncoding('utf8');
+    for await (const d of res){
+      rest += d;
+      const got = rest.split(/\r?\n/); rest = got.pop();
+      for (const line of got){
+        if (!line.startsWith('data:') || line.includes('[DONE]')) continue;
+        let m; try { m = JSON.parse(line.slice(5)); } catch (e) { continue; }
+        usage = m.usage || m.x_groq && m.x_groq.usage || usage;
+        const add = m.choices && m.choices[0] && m.choices[0].delta && m.choices[0].delta.content;
+        if (!add) continue;
+        if (!t.thought) t.thought = Date.now() - t.from;
+        waiting += add; text += add;
+        for (;;){
+          const one = waiting.match(/^([\s\S]{6,}?(?<!\b(?:a|p|Rs|Mr|Dr|Mrs|No|a\.m|p\.m))[.!?।]+)\s+(?=\S)/);
+          if (!one || t.over) break;
+          waiting = waiting.slice(one[0].length);
+          if (!pass(one[1]) && t.again && !t.text){ stop.abort(); this.#spent(usage, messages, text); return; }
+        }
+      }
+    }
+    this.#spent(usage, messages, text);
+    if (waiting.trim() && !t.over) pass(waiting);
+  }
+  #spent(usage, messages, text){
+    this.#count.read += usage ? usage.prompt_tokens : Math.round(messages.reduce((a, m) => a + m.content.length, 0) / 3.3);
+    this.#count.written += usage ? usage.completion_tokens : 40 + Math.round(text.length / 3);
+  }
+
+  // Asks the first brain that has room, and the next one too if that is slow or says no.
+  #brain(messages, signal){
+    const now = Date.now(), able = BRAINS.filter(b => process.env[b.key]), free = able.filter(b => !(b.until > now));
+    const line = free.length ? free : able.slice(-1), stops = [];
+    return new Promise((ok, no) => {
+      let at = -1, open = 0, won = false, timer, last;
+      const next = () => {
+        clearTimeout(timer);
+        if (won || signal.aborted) return;
+        if (++at >= line.length){ if (!open) no(last || new Error('nobody to ask')); return; }
+        const b = line[at], stop = new AbortController(), from = Date.now(); stops.push(stop); open++;
+        timer = setTimeout(() => { b.until = Date.now() + 20000; next(); }, SLOW_MS);
+        ask(b.url, { Authorization: 'Bearer ' + process.env[b.key] }, { model: b.model, messages, stream: true, stream_options: { include_usage: true }, temperature: 0.4, max_tokens: 250, ...b.extra }, AbortSignal.any([signal, stop.signal])).then(res => {
+          open--;
+          const left = Number(res.headers['x-ratelimit-remaining-tokens']), of = Number(res.headers['x-ratelimit-limit-tokens']);
+          if (left < FULL && of) b.until = Date.now() + (FULL - left) / of * 60000;
+          if (won){ res.destroy(); return; }
+          won = true; clearTimeout(timer); stops.forEach(x => { if (x !== stop) x.abort(); });
+          this.#by[b.name] = (this.#by[b.name] || 0) + 1; if (at) console.log('Thinking:', b.name, Date.now() - from, 'ms');
+          ok(res);
+        }, e => {
+          open--; if (won || signal.aborted){ if (signal.aborted && !won) no(e); return; }
+          last = e; if (e.status === 429 || e.status >= 500 || e.status === 403) b.until = Date.now() + (e.wait ? e.wait * 1000 : 20000);
+          console.error('Thinking', b.name, e.message.slice(0, 200)); next();
+        });
+      };
+      signal.addEventListener('abort', () => { clearTimeout(timer); no(signal.reason); }, { once: true });
+      next();
+    });
+  }
+
+  // ---- Speaking
+
+  // One connection to her voice for the whole call. Every reply is one context on it, so her tone carries
+  // over from one sentence to the next.
+  #open(){
+    const ws = this.#mouth = new WebSocket(SPEAK, { headers: { 'X-API-Key': process.env.CARTESIA_API_KEY || '' } });
+    ws.on('open', () => { if (ws === this.#mouth){ this.#waiting.forEach(m => ws.send(m)); this.#waiting = []; } });
+    ws.on('message', (d) => { let m; try { m = JSON.parse(d.toString()); } catch (e) { return; } if (ws === this.#mouth) this.#voice(m); });
+    ws.on('error', (e) => { console.error('Voice failed', e.message); });
+    ws.on('close', (code) => {
+      if (this.readyState !== 1 || ws !== this.#mouth) return;
+      this.#mouth = null;
+      if (this.#mouthFalls++ > 2){ console.error('Voice stopped', code); this.close(); return; }
+      // The line dropped. If she was in the middle of a reply, that reply is asked for again.
+      const t = this.#turn; this.#waiting = []; this.#open();
+      if (t && !t.done && t.parts.length){ t.id = ''; if (t.out) t.done = true; else t.parts.forEach(p => this.#ask(t, p.spoken)); if (t.whole) this.#end(t); this.#play(t); }
+    });
+  }
+  #put(m){ m = JSON.stringify(m); if (this.#mouth && this.#mouth.readyState === 1) this.#mouth.send(m); else this.#waiting.push(m); }
+  #ask(t, transcript, more = true){
+    if (!t.id) t.id = 'r' + ++this.#n;
+    this.#put({ model_id: 'sonic-3.6', voice: AVA_VOICES[this.#s.live.voice], language: 'hi', output_format: { container: 'raw', encoding: 'pcm_s16le', sample_rate: RATE }, max_buffer_delay_ms: 0, context_id: t.id, transcript, continue: more });
+  }
+  #end(t){ if (t.id && !t.ended){ t.ended = true; this.#ask(t, '', false); } }
+
+  // A line that isn't an answer: the greeting, or a notice.
+  #say(text){ const t = this.#new('', 0); t.language = this.#language; this.#part(t, text); t.whole = true; this.#end(t); this.#play(t); }
+
+  #part(t, text){
+    text = text.replace(/[*_#`"“”()[\]]/g, '').replace(/\s+/g, ' ').trim();
+    if (!text || t.over) return;
+    const p = { text, spoken: spoken(text) + ' ' };
+    t.text += (t.text ? ' ' : '') + text; t.parts.push(p);
+    this.#count.spoken += p.spoken.length;
+    this.#ask(t, p.spoken); this.#play(t);
+  }
+
+  #voice(m){
+    const t = this.#turn;
+    if (m.type === 'error' && m.context_id && !(t && t.id === m.context_id)) return;      // about a reply she has already dropped
+    if (m.type === 'error'){
+      console.error('Voice', m.status_code, m.title || '', m.message || m.error || '');
+      // Out of credit or not allowed: the backup takes the call from here, in the same voice.
+      if (t && !t.sound.length && !t.out) this.close(); else if (t){ t.done = true; this.#play(t); }
+      return;
+    }
+    if (!t || t.id !== m.context_id || t.over) return;
+    if (m.type === 'chunk' && m.data){
+      let b = Buffer.from(m.data, 'base64');
+      if (!t.started){
+        // The quiet before her first word is only a delay.
+        let i = 0; while (i < b.length - 1 && Math.abs(b.readInt16LE(i)) < 400) i += 2;
+        if (i >= b.length - 1) return;
+        t.started = true; b = b.subarray(Math.max(0, i - 40 * PER_MS));
+      }
+      t.sound.push(b); this.#play(t);
+    }
+    else if (m.type === 'done'){ t.done = true; this.#play(t); }
+  }
+
+  // Hands over whatever is ready. Nothing goes out before the guest has clearly finished.
+  #play(t){
+    if (t.over || t !== this.#turn || t.finished) return;
+    if (!t.out && t.wait > Date.now()){ clearTimeout(t.timer); t.timer = setTimeout(() => this.#play(t), t.wait - Date.now() + 5); return; }
+    while (t.sound.length){
+      const b = t.sound.shift();
+      if (!t.out) this.#begin(t);
+      const ms = b.length / PER_MS; t.ms += ms; this.#until = Math.max(this.#until, Date.now()) + ms;
+      const out = this.#toLine(b); if (out.length) this.emit('message', out, true);
+      if (t.over) return;
+    }
+    if (t.out) for (const p of t.parts) if (!p.told){ p.told = true; this.#tell({ type: 'ConversationText', role: 'assistant', content: p.text }); }
+    if (!t.whole || !t.done) return;
+    if (!t.out) this.#begin(t);
+    t.finished = true;
+    if (t.line) t.line.content = t.text;
+    this.#tell({ type: 'AgentAudioDone' });
+  }
+  #begin(t){
+    t.out = true; this.#until = 0;
+    if (t.heard){
+      this.#count.turns++; this.#language = t.language;
+      this.#times.push(`${t.thought || 0}/${Date.now() - t.from}`);
+      this.#history.push({ role: 'user', content: t.heard });
+      this.#tell({ type: 'ConversationText', role: 'user', content: t.heard });
+    } else if (!this.#hello) this.#hello = `${Date.now() - t.from} ms`;
+    this.#history.push(t.line = { role: 'assistant', content: t.text });
+  }
+
+  // What the call cost and how long she took: to her first word written / to her first sound.
+  report(){
+    const a = this.#s ? this.#s.audio.input : { sample_rate: 16000 }, minutes = this.#sent / (a.sample_rate * (a.encoding === 'mulaw' ? 1 : 2)) / 60, c = this.#count;
+    const hear = minutes * PRICE.hear, think = c.read * PRICE.read + c.written * PRICE.write, speak = c.spoken * PRICE.speak, all = hear + think + speak, long = (Date.now() - this.#began) / 60000;
+    return `Own ₹${all.toFixed(2)} = ₹${(all / long).toFixed(2)}/min (hearing ${hear.toFixed(2)}, thinking ${think.toFixed(2)}, speaking ${speak.toFixed(2)}) ${JSON.stringify(c)} by ${JSON.stringify(this.#by)} greeting ${this.#hello} replies ${this.#times.join(' ')}`;
+  }
+}
