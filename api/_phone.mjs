@@ -18,11 +18,12 @@ export function phoneCall(phone, way, live = true){
   const own = isOwn(live), voice = own ? live : VOICE;
   let agent = null, id = '', lastHeard = '', lastSaid = '', leaving = false, spoke = false, busyAt = Date.now(), early = [], turns = 0;
   let rest = Buffer.alloc(0), queue = [], playedTo = 0, pump = null, tail = null;
-  let clears = 0;
+  let clears = 0, closing = false;
   const ease = voice === VOICE ? easeMeera(8000) : (b) => b;
   const began = Date.now(), language = followLanguage({ hotel: HOTEL, type: 'hotel', lang: 'en-IN' });
   const tell = (m) => { if (phone.readyState === 1 && id) phone.send(JSON.stringify(m)); };
   const close = () => {
+    closing = true;
     clearInterval(idle); clearTimeout(limit); clearTimeout(warn); clearTimeout(bye); clearTimeout(pump); clearTimeout(tail);
     if (agent && agent.readyState < 2) agent.close();
     if (phone.readyState < 2) phone.close(1000);
@@ -129,7 +130,7 @@ export function phoneCall(phone, way, live = true){
     });
     agent.on('close', () => {
       // The engine wouldn't take the call, or couldn't go on (its allowance, say): the backup does.
-      if (live && (own || !spoke) && !leaving && mine === agent && phone.readyState === 1){ console.error('New engine unavailable, using the other one', own ? mine.report() : ''); live = false; connect(mine.past, mine.pending); return; }
+      if (live && (own || !spoke) && !leaving && !closing && mine === agent && phone.readyState === 1){ console.error('New engine unavailable, using the other one', own ? mine.report() : ''); live = false; connect(mine.past, mine.pending); return; }
       if (!leaving) close();
     });
     agent.on('error', (e) => { console.error('Phone call connection failed', e.message); close(); });

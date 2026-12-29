@@ -27,7 +27,9 @@ wss.on('connection', (guest, req) => {
   let agent = null, ready = false, lastHeard = '', lastSaid = '', hindi = false, language = null;
   const began = Date.now();
   const say = (m) => { if (guest.readyState === 1) guest.send(JSON.stringify(m)); };
+  let closing = false;
   const close = (why) => {
+    closing = true;
     clearTimeout(limit);
     clearTimeout(waiting);
     if (agent && agent.readyState < 2) agent.close();
@@ -95,7 +97,7 @@ wss.on('connection', (guest, req) => {
     });
     agent.on('close', () => {
       // Google wouldn't take the call (its daily limit, say): the other engine answers instead.
-      if (isOwn(live) && guest.readyState === 1){
+      if (isOwn(live) && !closing && guest.readyState === 1){
         // The backup carries on from the same point in the same voice.
         console.error('New engine unavailable, using the other one', agent.report());
         connect({ ...start, voice: live, messages: agent.past, greeting: agent.past.length || agent.pending ? '' : start.greeting, pending: agent.pending }, true); return;

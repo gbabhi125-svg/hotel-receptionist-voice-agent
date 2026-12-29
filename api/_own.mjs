@@ -244,7 +244,8 @@ export class OwnAgent extends EventEmitter {
       if (t.asked) return true;      // one question, then it's the guest's turn
       sentence = brief(sentence);
       if (!sentence) return true;
-      const { text: right, wrong } = check(sentence, { type, guest, her: [...her, t.text] });
+      const { text: right, wrong, again } = check(sentence, { type, guest, her: [...her, t.text] });
+      if (!t.twice && again.length && !t.text){ t.twice = true; wrong.push(...again); }
       if (!wrong.length){ if (right !== sentence.trim() && right.replace(/\s/g, '') !== sentence.replace(/\s/g, '')) this.#count.fixed++; this.#part(t, right); t.asked = /\?\s*$/.test(right); return true; }
       if (process.env.LOG_TURNS) console.log('Not said:', sentence.trim().slice(0, 160), '|', wrong.join(' ').slice(0, 200)); this.#count.fixed++;
       // The first sentence was fine and is already on its way: she just leaves the wrong one out.

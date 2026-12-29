@@ -230,7 +230,11 @@ export function check(text, { type = 'hotel', guest = [], her = [] } = {}){
     if (!theirs) wrong.push('It is not booked yet: you still need the ten-digit phone number. Ask for it.');
     else if (!her.some(h => /(?:book|बुक)[^.!।]*\?/i.test(h))) wrong.push('It is not booked yet. Read the whole booking back and ask if you should book it.');
   }
-  return { text, wrong };
+  // Saying the same thing over and over is the quickest way to sound like a machine. Worth one more try.
+  const again = [], same = (s) => s.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim(), before = her.flatMap(h => h.split(/(?<=[.!?।])\s+/)).map(same);
+  if (/manager|मैनेजर/i.test(text) && her.some(h => /manager|मैनेजर/i.test(h)) && !/manager|मैनेजर|person|human|senior|बात करा/i.test(last)) again.push('You have already mentioned the manager. Do not mention the manager again; answer what the guest just said.');
+  else if (same(text).split(' ').length > 2 && before.includes(same(text))) again.push('You already said exactly that. Look at what the guest said now and answer that, in different words.');
+  return { text, wrong, again };
 }
 
 // What the code already knows and she would otherwise have to work out: totals for the rooms and nights

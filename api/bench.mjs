@@ -1,0 +1,34 @@
+// Temporary: whole conversations, in writing, on different models.
+import { writtenPrompt } from './_receptionist.mjs';
+import { brief, check, notes } from './_facts.mjs';
+import { callLanguage } from './_words.js';
+export const maxDuration = 200;
+const TALKS = [
+  ['कल के लिए रूम चाहिए', 'कहाँ answer दूँ मैं, तो तुझे बताना है ना.', 'मेरा नाम क्यों चाहिए? पहले room बताओ.', 'हाँ, वो जो बोल रहे हैं वो जो', 'वही करो, ज़्यादा मत करो.', 'अबे छोटे, मैं क्या कह रहा हूँ तुझे, जो बोल रहा है उतना कर.', 'Deluxe ठीक है'],
+  ['रेट क्या है?', 'थोड़ा कम करो ना', 'अरे कम करो ना यार', 'तीन हज़ार में दे दो', 'manager को क्यों बोलना है, तू ही कर दे', 'ठीक है Deluxe दे दो कल के लिए'],
+  ['दो room बच्चों के लिए और तीन room बड़ों के लिए चाहिए.', 'दस room चाहिए', 'क्या है?', 'मुझे हज़ार room सौ बच्चे के लिए चाहिए.', 'तुम book कर सकती हो या नहीं?'],
+  ['I want ten rooms for a wedding', 'Can you give me a discount?', 'Come on, just a little', 'Why do you keep saying that?', 'Okay what is the total for one Premier Suite for two nights with tax?', 'Is there a jacuzzi?']
+];
+const M = { g120: ['https://api.groq.com/openai/v1/chat/completions', 'openai/gpt-oss-120b', 'GROQ_API_KEY', { reasoning_effort: 'medium' }] };
+export async function GET(req){
+  const u = new URL(req.url).searchParams, id = u.get('m') || 'gemini-3.5-flash-lite', [url, model, key, extra] = M[id] || ['https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', id, 'GEMINI_API_KEY', { reasoning_effort: u.get('think') || 'none' }], out = [];
+  for (const talk of TALKS.slice(Number(u.get('from') || 0), Number(u.get('to') || 9))){
+    const guest = [], her = [], history = [{ role: 'assistant', content: 'Hi, good evening! Grand Horizon Hotel, this is Sini. How can I help you?' }], log = []; let now = 'open';
+    for (const heard of talk){
+      now = callLanguage(heard, now); guest.push(heard);
+      let said = '', ms = 0, bad = [];
+      for (let go = 0; go < 2 && !said; go++){
+        const told = [...notes(guest, her, 'hotel'), ...(bad.length ? ['your last try was wrong: ' + bad.join(' ') + ' Reply again, correctly'] : [])], t = Date.now();
+        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env[key] }, body: JSON.stringify({ model, temperature: 0.4, max_tokens: 400, ...extra, messages: [{ role: 'system', content: writtenPrompt('Grand Horizon Hotel', 'hotel', now) }, ...history, { role: 'user', content: heard + (told.length ? `\n(For you, not said by the guest: ${told.join('; ')}.)` : '') }] }) });
+        const j = await r.json(); ms += Date.now() - t;
+        if (!r.ok){ out.push(log); return new Response(out.map(l => l.join('\n')).join('\n\n') + '\nERROR ' + r.status + JSON.stringify(j).slice(0, 300)); }
+        const parts = (j.choices[0].message.content || '').split(/(?<=[.!?।])\s+/).map(s => check(brief(s), { type: 'hotel', guest, her: [...her] })); if (!go && parts[0].again.length) parts[0].wrong.push(...parts[0].again);
+        bad = parts.flatMap(p => p.wrong); said = parts.filter(p => !p.wrong.length).map(p => p.text).join(' ');
+        if (bad.length) log.push('   [blocked] ' + bad[0]);
+      }
+      log.push('G: ' + heard, `S (${ms}): ` + said); her.push(said); history.push({ role: 'user', content: heard }, { role: 'assistant', content: said || '...' });
+    }
+    out.push(log);
+  }
+  return new Response(out.map(l => l.join('\n')).join('\n\n'), { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+}
