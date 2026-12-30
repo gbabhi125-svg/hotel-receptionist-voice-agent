@@ -81,7 +81,7 @@ export function phoneCall(phone, way, live = true, log = false){
   const finish = () => { clearTimeout(bye); if (leaving){ flush(); queue.push('bye'); send(); bye = setTimeout(close, 12000); } };
   const leave = () => { leaving = true; clearTimeout(bye); bye = setTimeout(finish, 3000); };
   const stay = () => { leaving = false; clearTimeout(bye); };
-  const warn = setTimeout(() => { if (agent && agent.readyState === 1) agent.send(JSON.stringify({ type: 'InjectAgentMessage', message: language.now() === 'Hindi' ? 'Sorry, is demo line par paanch minute ki limit hai, isliye call ab band ho jayegi. Kuch aur chahiye toh please dobara call kijiye.' : 'Sorry, this demo line has a five minute limit, so the call will end now. Please ring again if you need anything else.' })); }, LIMIT_MS - 18000);
+  const warn = setTimeout(() => { if (agent && agent.readyState === 1) agent.send(JSON.stringify({ type: 'InjectAgentMessage', message: language.now() === 'Hindi' ? 'Ek baat bata doon, is demo line par paanch minute ki limit hai, toh call bas thodi der mein band ho jayegi. Kuch aur chahiye toh please dobara call kijiye.' : 'Just so you know, this demo line has a five minute limit, so the call will end in about half a minute. Please ring again if you need anything else.' })); }, LIMIT_MS - 35000);
   const limit = setTimeout(close, LIMIT_MS);
   // Not a real call, or someone put the phone down without hanging up: don't keep the line open.
   const idle = setInterval(() => { if (Date.now() - busyAt > (agent ? 60000 : 10000)) close(); }, 5000);
