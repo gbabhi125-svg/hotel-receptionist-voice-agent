@@ -4,14 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Front Desk</title>
-<meta name="theme-color" content="#0c1420">
+<meta name="theme-color" content="#f2f6f0">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700&family=Figtree:wght@400;600&display=swap">
 <style>
+  /* Four Leaf: daylight, leaf green and a marigold welcome. */
   :root{
-    --ink:#0c1420; --text:#eef3f8; --muted:#a9b8c8; --line:rgba(255,255,255,0.14); --glass:rgba(255,255,255,0.07);
-    --teal:#7fd0d8; --sand:#e2bd84;
+    --ink:#f2f6f0; --text:#16241c; --muted:#56675d; --line:#d7e2d9; --glass:#ffffff;
+    --teal:#1f7a4d; --sand:#e3a21a; --leaf:#1f7a4d; --leaf-deep:#14563a; --mist:#e7f1e9;
   }
   *{box-sizing:border-box;}
   html{background:var(--ink);}
@@ -19,83 +20,83 @@
   button,input,select{font:inherit; color:inherit;}
   button{cursor:pointer;}
   [hidden]{display:none !important;}
-  :focus-visible{outline:2px solid var(--sand); outline-offset:3px;}
+  :focus-visible{outline:2px solid var(--leaf); outline-offset:3px;}
 
-  /* Soft light behind the glass. Still, so it costs nothing while you talk. */
   .stage{position:fixed; inset:0; z-index:-1;
     background:
-      radial-gradient(48vmax 42vmax at 12% 8%, rgba(46,120,132,0.62), transparent 70%),
-      radial-gradient(46vmax 46vmax at 96% 28%, rgba(64,82,150,0.5), transparent 70%),
-      radial-gradient(50vmax 40vmax at 60% 108%, rgba(150,108,62,0.38), transparent 70%),
+      radial-gradient(60vmax 38vmax at 0% 0%, #dcebdc, transparent 70%),
+      radial-gradient(50vmax 34vmax at 100% 100%, #f7ead0, transparent 70%),
       var(--ink);}
 
   .app{max-width:860px; margin:0 auto; padding:32px 20px 40px;}
   header{display:flex; align-items:center; justify-content:space-between; gap:16px; margin:0 6px 18px;}
-  h1{margin:0; font-size:26px; font-weight:600; line-height:1.2; letter-spacing:-0.01em; text-wrap:balance;}
+  .brand{display:flex; flex-direction:column; padding-left:52px; position:relative; min-height:42px; justify-content:center;}
+  .brand::before{content:""; position:absolute; left:0; top:50%; width:42px; height:42px; transform:translateY(-50%);
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cg fill='%231f7a4d'%3E%3Cpath d='M20 19C14 19 10 15 10 10.5 10 7 13 5 15.5 6.5 17 3 23 3 24.5 6.5 27 5 30 7 30 10.5 30 15 26 19 20 19Z' transform='rotate(0 20 20)'/%3E%3Cpath d='M20 19C14 19 10 15 10 10.5 10 7 13 5 15.5 6.5 17 3 23 3 24.5 6.5 27 5 30 7 30 10.5 30 15 26 19 20 19Z' transform='rotate(90 20 20)'/%3E%3Cpath d='M20 19C14 19 10 15 10 10.5 10 7 13 5 15.5 6.5 17 3 23 3 24.5 6.5 27 5 30 7 30 10.5 30 15 26 19 20 19Z' transform='rotate(180 20 20)'/%3E%3Cpath d='M20 19C14 19 10 15 10 10.5 10 7 13 5 15.5 6.5 17 3 23 3 24.5 6.5 27 5 30 7 30 10.5 30 15 26 19 20 19Z' transform='rotate(270 20 20)'/%3E%3C/g%3E%3Ccircle cx='20' cy='20' r='2.6' fill='%23e3a21a'/%3E%3C/svg%3E") center/contain no-repeat;}
+  h1{margin:0; font-family:'Bricolage Grotesque','Figtree',sans-serif; font-size:28px; font-weight:700; line-height:1.15; letter-spacing:-0.02em; color:var(--leaf-deep); text-wrap:balance;}
   .brand p{margin:2px 0 0; color:var(--muted);}
 
-  /* Glass: a panel, and lighter layers resting on it */
-  .panel{border-radius:28px; padding:22px; border:1px solid var(--line);
-    background:linear-gradient(160deg, rgba(255,255,255,0.13), rgba(255,255,255,0.05) 60%);
-    box-shadow:0 30px 70px -20px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.2);
-    -webkit-backdrop-filter:blur(22px) saturate(130%); backdrop-filter:blur(22px) saturate(130%);}
-  .settings-toggle, .chip, .send, .mute-btn{border:1px solid var(--line); background:var(--glass);}
-  .settings-toggle:hover, .chip:hover, .send:hover, .mute-btn:hover{background:rgba(255,255,255,0.14);}
+  .panel{border-radius:24px; padding:22px; border:1px solid var(--line); background:#fff;
+    box-shadow:0 1px 2px rgba(20,86,58,0.06), 0 18px 44px -24px rgba(20,86,58,0.28);}
+  .settings-toggle, .chip, .send, .mute-btn{border:1px solid var(--line); background:#fff;}
+  .settings-toggle:hover, .send:hover, .mute-btn:hover{background:var(--mist);}
   .settings-toggle{flex-shrink:0; padding:9px 16px; border-radius:999px;}
 
-  .settings{display:flex; flex-wrap:wrap; align-items:flex-end; gap:14px; padding:18px 20px; margin-bottom:16px; border-radius:20px; border:1px solid var(--line); background:rgba(255,255,255,0.08);}
+  .settings{display:flex; flex-wrap:wrap; align-items:flex-end; gap:14px; padding:18px 20px; margin-bottom:16px; border-radius:18px; border:1px solid var(--line); background:#fff;}
   .settings.collapsed{display:none;}
   .settings .field{display:flex; flex-direction:column; gap:5px;}
   .settings label{font-size:14px; color:var(--muted);}
-  .settings input, .settings select{padding:10px 12px; border-radius:12px; border:1px solid var(--line); background:#1b2735; min-width:150px;}
+  .settings input, .settings select{padding:10px 12px; border-radius:12px; border:1px solid var(--line); background:#fafcf9; min-width:150px;}
   #hotelNameInput{min-width:250px;}
-  .settings button{padding:10px 18px; border-radius:12px; border:0; background:var(--sand); color:#2a1c06; font-weight:600;}
+  .settings button{padding:10px 18px; border-radius:12px; border:0; background:var(--leaf); color:#fff; font-weight:600;}
   .settings .note{flex-basis:100%; font-size:14px; color:var(--muted); max-width:75ch;}
 
-  .chat{height:min(46vh, 420px); overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding:4px 6px 4px 2px; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,0.25) transparent;}
+  .chat{height:min(46vh, 420px); overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding:4px 6px 4px 2px; scrollbar-width:thin; scrollbar-color:#c5d6c9 transparent;}
   .msg{max-width:80%; padding:10px 15px; border-radius:18px;}
   .msg .tag{display:block; font-size:13px; color:var(--muted);}
-  .msg.bot{align-self:flex-start; background:rgba(255,255,255,0.1); border-bottom-left-radius:5px;}
-  .msg.user{align-self:flex-end; background:rgba(127,208,216,0.2); border-bottom-right-radius:5px;}
+  .msg.bot{align-self:flex-start; background:var(--mist); border-bottom-left-radius:5px;}
+  .msg.bot .tag{color:var(--leaf);}
+  .msg.user{align-self:flex-end; background:#fbefd3; border-bottom-right-radius:5px;}
 
-  .mic-help{margin:14px 0 0; padding:14px 16px; border-radius:16px; background:#f6e5c9; color:#33240b; font-size:15px;}
+  .mic-help{margin:14px 0 0; padding:14px 16px; border-radius:16px; background:#fbefd3; color:#3d2a05; font-size:15px;}
   .mic-help ol{margin:6px 0; padding-left:20px;}
 
-  /* The call */
   .line{display:flex; align-items:center; gap:9px; margin:18px 4px 12px; min-height:24px;}
   .status{display:flex; align-items:center; gap:9px; font-weight:600; white-space:nowrap;}
-  .dot{width:10px; height:10px; border-radius:50%; background:rgba(255,255,255,0.35);}
-  .dot.listening{background:var(--teal);} .dot.speaking{background:var(--sand);}
+  .dot{width:10px; height:10px; border-radius:50%; background:#c2cec5;}
+  .dot.listening{background:var(--leaf);} .dot.speaking{background:var(--sand);}
   .nosound{align-self:flex-start; text-align:left; background:none; border:0; padding:4px 0; margin:0; font:inherit; font-size:14px; color:inherit; opacity:.8; text-decoration:underline; text-underline-offset:3px; cursor:pointer;}
   .hint{margin:0; color:var(--muted); font-size:15px;}
-  .talk{position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; gap:11px; width:100%; padding:17px; border-radius:18px; border:1px solid rgba(255,255,255,0.35); font-size:18px; font-weight:600;
-    color:#062a2e; background:linear-gradient(180deg, #a5e2e6, #67bcc6);}
+  .talk{position:relative; overflow:hidden; display:flex; align-items:center; justify-content:center; gap:11px; width:100%; padding:17px; border-radius:18px; border:0; font-size:18px; font-weight:600;
+    color:#fff; background:linear-gradient(180deg, #24905a, var(--leaf-deep)); box-shadow:0 10px 24px -12px rgba(20,86,58,0.7);}
+  .talk:hover{filter:brightness(1.06);}
   .talk svg{position:relative; width:21px; height:21px; fill:currentColor;}
   .talk b{position:relative; font-weight:600;}
-  .talk.on{color:#fff; background:linear-gradient(180deg, #d9645f, #b5403d); border-color:rgba(255,255,255,0.25);}
+  .talk.on{color:#fff; background:linear-gradient(180deg, #d9584f, #b23a33); box-shadow:0 10px 24px -12px rgba(178,58,51,0.7);}
   .talk.on svg{transform:rotate(135deg);}
   .talk:disabled{opacity:.7;}
-  /* Your voice level, so you can see you're being heard */
   #talkLevel{position:absolute; inset:0; background:rgba(255,255,255,0.22); transform:scaleX(0); transform-origin:0 50%; transition:transform .1s linear;}
 
   .controls{display:flex; gap:10px; margin-top:12px;}
   .text-input{flex:1; min-width:0; display:flex; gap:8px;}
-  .text-input input{flex:1; min-width:0; padding:13px 16px; border-radius:14px; border:1px solid var(--line); background:rgba(6,12,20,0.38);}
-  .text-input input::placeholder{color:#9fb0c2;}
+  .text-input input{flex:1; min-width:0; padding:13px 16px; border-radius:14px; border:1px solid var(--line); background:#fafcf9;}
+  .text-input input::placeholder{color:#7d8c83;}
   .send, .mute-btn{border-radius:14px; padding:0 17px;}
+  .send{background:var(--leaf); color:#fff; border-color:var(--leaf); font-weight:600;}
+  .send:hover{background:var(--leaf-deep);}
   .mute-btn{display:grid; place-items:center; width:50px; padding:0; flex-shrink:0;}
   .mute-btn svg{width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round;}
   .mute-btn .cross{display:none;}
   .mute-btn.off .waves{display:none;} .mute-btn.off .cross{display:inline;}
 
   .quickrow{display:flex; flex-wrap:wrap; gap:8px; margin-top:18px; justify-content:center;}
-  .chip{padding:9px 15px; border-radius:999px; font-size:15px;}
+  .chip{padding:9px 15px; border-radius:999px; font-size:15px; color:var(--leaf-deep);}
+  .chip:hover{background:var(--mist); border-color:#b9d3bf;}
 
-  /* Phone: same glass, drawn without live blur so it stays smooth; the call button stays under your thumb. */
-  html.phone .panel{-webkit-backdrop-filter:none; backdrop-filter:none; border-radius:24px; padding:14px;}
+  html.phone .panel{border-radius:22px; padding:14px;}
   html.phone .app{padding:16px 12px 110px;}
   html.phone header{margin:0 4px 14px;}
-  html.phone h1{font-size:21px;}
+  html.phone h1{font-size:22px;}
   html.phone .settings-toggle{padding:7px 13px; font-size:15px;}
   html.phone .settings .field{flex:1 1 45%;} html.phone .settings input, html.phone .settings select{min-width:0; width:100%;}
   html.phone .chat{height:44vh; min-height:250px;}
@@ -103,8 +104,8 @@
   html.phone .line{flex-wrap:wrap; margin:12px 4px 0; gap:3px 9px;}
   html.phone .text-input input{font-size:16px;}
   html.phone .mute-btn, html.phone .send{min-height:50px;}
-  html.phone .talk{position:fixed; z-index:5; left:12px; right:12px; bottom:16px; width:auto; box-shadow:0 14px 34px rgba(0,0,0,0.5);}
-  html.phone .app::after{content:""; position:fixed; z-index:4; left:0; right:0; bottom:0; height:112px; pointer-events:none; background:linear-gradient(180deg, transparent, rgba(12,20,32,0.94) 60%);}
+  html.phone .talk{position:fixed; z-index:5; left:12px; right:12px; bottom:16px; width:auto;}
+  html.phone .app::after{content:""; position:fixed; z-index:4; left:0; right:0; bottom:0; height:112px; pointer-events:none; background:linear-gradient(180deg, transparent, rgba(242,246,240,0.96) 60%);}
   html.phone .chip{font-size:14.5px; padding:8px 12px;}
 
   @media (prefers-reduced-motion:reduce){ *{transition:none !important;} }
