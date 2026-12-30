@@ -212,14 +212,14 @@ export class OwnAgent extends EventEmitter {
   // come round again.
   #heard(m){
     const best = m.channel && m.channel.alternatives && m.channel.alternatives[0] || {};
-    const words = (best.words || []).filter(w => w.start >= this.#used - 0.02);
+    const words = (best.words || []).filter(w => w.start >= this.#used - 0.02 && (w.confidence ?? 1) >= 0.45);      // faint words are usually the room behind them
     const was = this.#text();
     if (m.is_final){ this.#done.push(...words); this.#now = []; } else this.#now = words;
     const text = this.#text(), talking = this.#until - Date.now();
     if (!text){ if (!was) return; }
     if (text && text !== was){
       this.#lastWord = Date.now();
-      if (talking > 600 && onlyNods(text)){ if (m.speech_final) this.#take(); return; }
+      if (talking > 600 && (onlyNods(text) || text.split(' ').length < 2 && !/^(?:wait|stop|sorry|hello|no|nahi|nahin|ruko|suniye|excuse)\b/i.test(text))){ if (m.speech_final) this.#take(); return; }
       if (!this.#guest){ this.#guest = true; this.#cutIn(); warm(); }
       // Still talking: whatever she was about to answer was not the whole of it.
       else if (this.#turn && !this.#turn.out){ this.#before = this.#turn.heard; this.#drop(); }
@@ -336,7 +336,7 @@ export class OwnAgent extends EventEmitter {
       // Never the same line twice in a call, the welcome above all, unless the guest asked to hear it again.
       if (!/repeat|again|once more|फिर से|dobara|दोबारा|phir se|samjha nahi|समझ नहीं/i.test(t.heard)){
         const key = (x) => x.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim(), k = key(sentence), past = her.join(' ');
-        if (/welcome to|स्वागत|swagat/i.test(sentence) && /welcome to|स्वागत|swagat/i.test(past)) return true;
+        if (/welcome to|स्वागत|swagat/i.test(sentence)) return true;      // the welcome is only in the greeting
         if (k.split(' ').length >= 5 && her.some(x => key(x).includes(k))) return true;
       }
       const { text: right, wrong, again } = check(sentence, { type, guest, her: [...her, t.text] });

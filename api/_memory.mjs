@@ -27,6 +27,5 @@ export async function remember(number, past, cut){
 export function earlier(m){
   if (!m) return '';
   const when = new Date(m.at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-  const talk = m.past.map(x => (x.role === 'user' ? 'Guest: ' : 'You: ') + x.content).join('\n');
-  return `\n\nAN EARLIER CALL from this phone number, on ${when}${m.cut ? ', was cut off before it finished' : ''}:\n${talk}\n\nIf the guest wants to carry on ("shall we continue", "हम कहाँ थे", "pichhli baat", or talks about that booking), first ask their name and check it is the name in the earlier call. If it matches, say you have it, and carry on from where the call stopped, without asking again for what they already gave. If it doesn't match or they want something new, start fresh and never mention the earlier call.`;
+  return `\n\nTHE CONVERSATION BEFORE YOUR GREETING is AN EARLIER CALL from this phone number, on ${when}${m.cut ? ', which was cut off before it finished' : ''}. This is a new call. If the guest wants to carry on ("shall we continue", "हम कहाँ थे", "pichhli baat", or talks about that booking), first ask their name and check it is the name in the earlier call. If it matches, say you have it, and carry on from where the call stopped, without asking again for what they already gave and without welcoming them or listing the hotels again. If it doesn't match or they want something new, start fresh and never mention the earlier call.`;
 }
