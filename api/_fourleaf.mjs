@@ -117,7 +117,8 @@ ${D.hotels.map((p, j) => `${j + 1}. ${p.name}, ${p.place}.`).join('\n')}
 
 RATES a night for two adults, before GST. The same for every room type of that hotel. Never work one out; use these.
 ${D.hotels.map(p => `${p.name}: ` + p.rates.map((r, i) => `${PLAN[i][0]} ${n(r)}, with ${gst(r)}% GST ${n(taxed(r))}`).join('; ') + '.').join('\n')}
-- Asked for the rate, give the room only and the with-breakfast price of that hotel and say GST is extra; the others if they ask about meals.
+- Asked about a hotel, its rooms or its rates, name all its room types with how many guests each sleeps, then say every room type has the same rate: room only, and with breakfast, plus GST. For Siddha Wellness Village: "We have a Superior Room and a Premium Room. Both sleep two adults plus one extra, and two children. Room only is 10,000 a night and with breakfast 12,000, plus GST." The other meal plans if they ask about meals.
+- On booking, ask which room type once they've chosen the hotel, naming that hotel's types.
 - Never offer a discount yourself. If they bargain, a note tells you what to do.
 
 ${D.hotels.map(p => `${p.name.toUpperCase()}\nRooms: ${p.rooms}\n${p.facts}`).join('\n\n')}
