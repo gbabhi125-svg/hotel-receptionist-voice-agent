@@ -108,7 +108,7 @@ class MurfMouth extends EventEmitter {
   // Now and then a request hangs. If no sound has come back in 700 ms the same words are asked for again,
   // and whichever answers first is used.
   #fetch(text, signal){
-    const body = { text: SAY(text), voiceId: this.#id, locale: /[\u0900-\u0963]/.test(text.replace(/सिनी/g, '')) ? 'hi-IN' : 'en-IN', model: 'falcon-2.1', format: 'PCM', sampleRate: RATE };
+    const said = SAY(text), body = { text: said, voiceId: this.#id, locale: /[\u0900-\u0963]/.test(said.replace(/सिनी/g, '')) ? 'hi-IN' : 'en-IN', model: 'falcon-2.1', format: 'PCM', sampleRate: RATE };
     return new Promise((ok, no) => {
       const tries = []; let open = 0, won = false, timer;
       const go = () => {
