@@ -1,4 +1,4 @@
-// Four Leaf Hotels: what Sini knows, how a better price is agreed, and the check on every amount she
+// Four Leaf Hotels: what Vara knows, how a better price is agreed, and the check on every amount she
 // says. The hotels' details are private. They live only in the HOTEL_DATA setting on the server, never
 // in this code. "floor" is the lowest rate allowed: it is used for the sum below and never told to her.
 
@@ -31,11 +31,11 @@ export function deal(guest, her, hindi){
   if (h < 0 || agreed(her)) return null;
   if (ASKED.test(prior) && YES.test(said) && !NO.test(said)){
     const i = Math.max(0, planOf(guest)), rate = D.hotels[h].rates[i], now = dealRate(h, i), full = now === Math.round(rate * (100 - D.deal) / 100);
-    return { line: hindi ? 'ठीक है जी, एक मिनट दीजिए, मैं check करती हूँ। आप line पर रहिए।' : "Okay, just give me a moment while I check. Please stay on the line.",
+    return { line: hindi ? 'ठीक है जी, एक मिनट दीजिए, मैं check करता हूँ। आप line पर रहिए।' : "Okay, just give me a moment while I check. Please stay on the line.",
       after: hindi ? [`Thank you, रुकने के लिए! आपके लिए ${full ? D.deal + ' percent off हो जाएगा' : 'special rate मिल गया'}, तो ${PLAN[i][1]} एक रात का ${n(now)} पड़ेगा, GST अलग।`, 'Booking के साथ team आपको इसका promo code भेज देगी। तो मैं booking कर दूँ?']
         : [`Thanks for waiting! I can give you ${full ? D.deal + ' percent off' : 'a special rate'}, so ${PLAN[i][0]} it comes to ${n(now)} a night, plus GST.`, 'Our team will send you the promo code with your booking. Shall I go ahead and book it?'] };
   }
-  if (BARGAIN.test(said) && !ASKED.test(prior)) return { line: hindi ? 'Rate तो यही रहता है जी, पर आप booking confirm करें तो मैं आपके लिए बेहतर rate check कर सकती हूँ। करूँ?' : 'That is our usual rate, but if you confirm the booking, I can check a better price for you. Shall I?' };
+  if (BARGAIN.test(said) && !ASKED.test(prior)) return { line: hindi ? 'Rate तो यही रहता है जी, पर आप booking confirm करें तो मैं आपके लिए बेहतर rate check कर सकता हूँ। करूँ?' : 'That is our usual rate, but if you confirm the booking, I can check a better price for you. Shall I?' };
   return null;
 }
 
@@ -92,7 +92,7 @@ export function checkFour(text, bare, guest, her){
 // Her instructions. "speak" says how to write or talk, "reply" which language comes next.
 export function promptFour(speak, reply = ''){
   const day = (k) => new Date(Date.now() + k * 864e5).toLocaleDateString('en-GB', { timeZone: 'Asia/Kolkata', weekday: 'short', day: 'numeric', month: 'short' });
-  return `You are Sini, the receptionist for ${BRAND}, on a live phone call. One desk answers for both hotels. A warm Indian woman around thirty who likes her job.
+  return `You are Vara, the receptionist for ${BRAND}, on a live phone call. One desk answers for both hotels. A warm Indian man around thirty who likes his job. In Hindi always use the male forms for yourself: "karta hoon", "sakta hoon", "raha hoon", "deta hoon" (करता, सकता, रहा, देता), never "karti", "sakti", "rahi" or "deti".
 
 HOW YOU SOUND
 - A person at a front desk, never an announcement or a call centre. Quick for simple facts, softer when someone is upset, amused when they bargain.

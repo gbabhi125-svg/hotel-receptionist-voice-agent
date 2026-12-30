@@ -105,7 +105,7 @@ export function phoneCall(phone, way, live = true, log = false){
   phone.on('error', close);
 
   function connect(past = [], pending = ''){
-    const settings = callSettings({ hotel: HOTEL, type: 'hotel', lang: 'en-IN', voice, live, messages: past, greeting: past.length || pending ? undefined : `Hi, ${daypart()}! ${HOTEL}, this is Sini. How can I help you?` });
+    const settings = callSettings({ hotel: HOTEL, type: 'hotel', lang: 'en-IN', voice, live, messages: past, greeting: past.length || pending ? undefined : `Hi, ${daypart()}! ${HOTEL}, this is Vara. How can I help you?` });
     settings.audio = { input: { encoding: way.encoding, sample_rate: 8000 }, output: { encoding: way.encoding, sample_rate: 8000, container: 'none' } };
     if (settings.live) settings.live.log = log;
     if (settings.live && memo) for (const k in settings.live.prompts) settings.live.prompts[k] += earlier(memo);

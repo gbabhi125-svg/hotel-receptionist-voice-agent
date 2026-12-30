@@ -23,7 +23,7 @@ const SPEAK = process.env.CARTESIA_URL || 'wss://api.cartesia.ai/tts/websocket?c
 // Whose voice each one is, and dollars per million characters spoken.
 const MOUTHS = {
   neeta: { from: 'murf', id: 'hi-IN-neeta', price: 10, key: 'MURF_API_KEY' },
-  sini: { from: 'murf', id: 'cln_017985489815991Y1_017985759421691P6', price: 10, key: 'MURF_API_KEY' },
+  vara: { from: 'murf', id: 'cln_017985489815991Y1_017986178082062EK', price: 10, key: 'MURF_API_KEY' },
   anisha: { from: 'murf', id: 'en-IN-anisha', price: 10, key: 'MURF_API_KEY' },
   aadhya: { from: 'cartesia', id: AVA_VOICES.aadhya, price: 50, key: 'CARTESIA_API_KEY' }
 };
@@ -84,7 +84,7 @@ const warm = (url = THINK) => { ask(new URL('/', url).href, {}).then(r => r.resu
 // Murf's voices. Each sentence is a request of its own, and they are handed over in order. It takes and
 // gives the same messages as the Cartesia connection, so the rest of the call can't tell them apart.
 // Indian names are written in Hindi letters for her voice, so she says them the Indian way.
-const NAMES = [[/\bSini\b/g, 'सिनी'], [/\bSiddha\b/gi, 'सिद्धा'], [/\bManjh?awali\b/gi, 'मंझावली'], [/\bFaridabad\b/gi, 'फ़रीदाबाद'], [/\bHaryana\b/gi, 'हरियाणा'], [/\bVaranasi\b/gi, 'वाराणसी'], [/\bUttar Pradesh\b/gi, 'उत्तर प्रदेश'], [/\bKashi Vishwanath\b/gi, 'काशी विश्वनाथ'], [/\bJasana\b/gi, 'जसाना'], [/\bAkbarpur\b/gi, 'अकबरपुर'], [/\bNizamuddin\b/gi, 'निज़ामुद्दीन'], [/\bCantonment\b/gi, 'कैंटोनमेंट']];
+const NAMES = [[/\bVara\b/g, 'वरा'], [/\bSiddha\b/gi, 'सिद्धा'], [/\bManjh?awali\b/gi, 'मंझावली'], [/\bFaridabad\b/gi, 'फ़रीदाबाद'], [/\bHaryana\b/gi, 'हरियाणा'], [/\bVaranasi\b/gi, 'वाराणसी'], [/\bUttar Pradesh\b/gi, 'उत्तर प्रदेश'], [/\bKashi Vishwanath\b/gi, 'काशी विश्वनाथ'], [/\bJasana\b/gi, 'जसाना'], [/\bAkbarpur\b/gi, 'अकबरपुर'], [/\bNizamuddin\b/gi, 'निज़ामुद्दीन'], [/\bCantonment\b/gi, 'कैंटोनमेंट']];
 const SAY = (t) => NAMES.reduce((s, [r, w]) => s.replace(r, w), t);
 class MurfMouth extends EventEmitter {
   readyState = 1; #id; #turns = new Map();
@@ -108,7 +108,7 @@ class MurfMouth extends EventEmitter {
   // Now and then a request hangs. If no sound has come back in 700 ms the same words are asked for again,
   // and whichever answers first is used.
   #fetch(text, signal){
-    const said = SAY(text), body = { text: said, voiceId: this.#id, locale: /[\u0900-\u0963]/.test(said.replace(/सिनी/g, '')) ? 'hi-IN' : 'en-IN', model: 'falcon-2.1', format: 'PCM', sampleRate: RATE };
+    const said = SAY(text), body = { text: said, voiceId: this.#id, locale: /[\u0900-\u0963]/.test(said.replace(/वरा/g, '')) ? 'hi-IN' : 'en-IN', model: 'falcon-2.1', format: 'PCM', sampleRate: RATE };
     return new Promise((ok, no) => {
       const tries = []; let open = 0, won = false, timer;
       const go = () => {

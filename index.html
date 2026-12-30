@@ -162,9 +162,9 @@
       </select>
     </div>
     <div class="field">
-      <label for="avaVoice">Sini's voice</label>
+      <label for="avaVoice">Vara's voice</label>
       <select id="avaVoice">
-        <option value="live">Sini</option>
+        <option value="live">Vara</option>
         <option value="meera">Meera</option>
         <option value="diya">Diya</option>
         <option value="preeti">Preeti</option>
@@ -179,11 +179,11 @@
       <label for="voiceSelect">Backup voice (Malayalam, Punjabi)</label>
       <select id="voiceSelect"><option value="">Loading voices…</option></select>
     </div>
-    <div class="note">Sini answers for both Four Leaf hotels, in Faridabad and Varanasi.</div>
+    <div class="note">Vara answers for both Four Leaf hotels, in Faridabad and Varanasi.</div>
   </div>
 
   <main class="panel" id="callTile">
-    <div class="chat" id="chat" role="log" aria-live="polite" tabindex="0" aria-label="Conversation with Sini"></div>
+    <div class="chat" id="chat" role="log" aria-live="polite" tabindex="0" aria-label="Conversation with Vara"></div>
     <div class="mic-help" id="micHelp" role="alert" hidden>
         <b>Your browser is blocking the microphone</b>
         <ol>
@@ -204,7 +204,7 @@
         <input id="textInput" type="text" placeholder="Or type here" aria-label="Type a message" autocomplete="off">
         <button type="button" class="send" id="sendBtn">Send</button>
       </div>
-      <button type="button" class="mute-btn" id="muteBtn" aria-label="Turn Sini's voice off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="cross" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+      <button type="button" class="mute-btn" id="muteBtn" aria-label="Turn Vara's voice off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="waves" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="cross" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
     </div>
   </main>
 
@@ -247,7 +247,7 @@
 
   let muted = false;
 
-  const AGENT_NAME = "Sini";
+  const AGENT_NAME = "Vara";
   let HOTEL = hotelNameInput.value.trim() || "our hotel";
   let TYPE = propertyType.value; // 'hotel' or 'resort'
   let LANG = langSelect.value;   // BCP-47 code, e.g. 'hi-IN'
@@ -270,10 +270,10 @@
   // ---------- Translations for the core conversation (FAQ answers stay in English) ----------
   const TRANSLATIONS = {
     'en-IN': {
-      callGreet: "{daypart}! {hotel}, this is Sini. How can I help you?",
+      callGreet: "{daypart}! {hotel}, this is Vara. How can I help you?",
       callBack: "Hi, yes, go ahead.",
-      greet: "Good day, thanks for calling {hotel}. This is Sini at the front desk, how can I help?",
-      greetReply: "Hello{name}! This is Sini at {hotel}. What can I do for you?",
+      greet: "Good day, thanks for calling {hotel}. This is Vara at the front desk, how can I help?",
+      greetReply: "Hello{name}! This is Vara at {hotel}. What can I do for you?",
       thanks: "You're welcome! Anything else?",
       bye: "Thanks for calling{name}. Take care, bye!",
       escalate: "Of course. Give me one moment, I'll put you through to my manager.",
@@ -578,7 +578,7 @@
   // loading, the older one is stale and must not play, otherwise you get the previous answer
   // talking over the new one.
   let speechTicket = 0;
-  let callOver = false;      // Sini has said goodbye; the next words start a fresh call
+  let callOver = false;      // Vara has said goodbye; the next words start a fresh call
   const history = [];     // the call so far, sent to the AI model each turn
 
   // Hard stop on everything that could be making noise, both channels.
@@ -632,7 +632,7 @@
   // The normal audio player waits for seconds of a clip before starting. Here each piece is
   // played as it arrives, so she starts talking almost as soon as the voice service does.
   let actx = null;
-  // Sini's voice has its own output, running at the rate her voice is made at. In the phone's usual
+  // Vara's voice has its own output, running at the rate her voice is made at. In the phone's usual
   // 48 kHz output the browser stretches every piece roughly, which dulls and roughens her.
   let vctx = null, voiceOut = null;
   const VOICE_RATE = 24000, LOUD = 1;      // any louder and her loudest words break up
@@ -736,7 +736,7 @@
     }
   }
 
-  // Sini has one voice. If the cloud voice is slow we wait and try once more; if it still fails,
+  // Vara has one voice. If the cloud voice is slow we wait and try once more; if it still fails,
   // the reply stays on screen. It never swaps to the phone's built-in robot voice, except in
   // Malayalam and Punjabi, which have no cloud voice at all.
   async function speak(text, fixed){
@@ -750,7 +750,7 @@
     if (await playLive(text, ticket, fixed)) return;
     if (ticket !== speechTicket) return;
     if (bilingual()){
-      // Sini only ever has her own voice: one more try, then the words on screen have to do.
+      // Vara only ever has her own voice: one more try, then the words on screen have to do.
       if (await playLive(text, ticket, fixed) || ticket !== speechTicket) return;
       stopSpeaking();
       setStatus('idle', 'Voice unavailable, reply is on screen');
@@ -833,7 +833,7 @@
   // ---------- Hindi in English letters ----------
   // The listener writes Hindi in Hindi script. On screen everything stays in English letters, the
   // way people text: "नमस्ते, room का rate क्या है" becomes "namaste, room ka rate kya hai".
-  const HINDI_WORDS = { 'सिनी':'Sini','सीनी':'Sini','आ':'aa','जा':'jaa','गाड़ी':'gaadi','मैनेजर':'manager','फ्री':'free','टैक्सी':'taxi','एयरपोर्ट':'airport','है':'hai','हैं':'hain','में':'mein','मैं':'main','नहीं':'nahi','क्या':'kya','और':'aur','यह':'yeh','ये':'ye','वह':'woh','वो':'woh','हाँ':'haan','हां':'haan','जी':'ji','की':'ki','के':'ke','का':'ka','को':'ko','से':'se','तो':'toh','ही':'hi','भी':'bhi','पर':'par','ना':'na','न':'na','हो':'ho','हूँ':'hoon','हूं':'hoon','थोड़ा':'thoda','थोड़ी':'thodi','बहुत':'bahut','रहना':'rehna','रहे':'rahe','रहा':'raha','रही':'rahi','पहले':'pehle','कहाँ':'kahan','कहां':'kahan','यहाँ':'yahan','यहां':'yahan','वहाँ':'wahan','वहां':'wahan','लिए':'liye','चाहिए':'chahiye','दीजिए':'dijiye','कीजिए':'kijiye','बताइए':'bataiye','रुपये':'rupaye','रुपए':'rupaye','रूपए':'rupaye','नमस्ते':'namaste','नमस्कार':'namaskar','धन्यवाद':'dhanyavaad','शुक्रिया':'shukriya','मुझे':'mujhe','मेरा':'mera','मेरी':'meri','मेरे':'mere','आप':'aap','आपका':'aapka','आपके':'aapke','आपकी':'aapki','आपको':'aapko','हम':'hum','हमें':'humein','कब':'kab','कितना':'kitna','कितने':'kitne','कितनी':'kitni','कौन':'kaun','कैसे':'kaise','ठीक':'theek','अच्छा':'accha','अच्छी':'acchi','बजे':'baje','तारीख':'tareekh','तारीख़':'tareekh','दिन':'din','रात':'raat','सुबह':'subah','शाम':'shaam','आज':'aaj','कल':'kal','लोग':'log','नाम':'naam','कम':'kam','ज़्यादा':'zyada','ज्यादा':'zyada','एक':'ek','दो':'do','तीन':'teen','चार':'chaar','पांच':'paanch','पाँच':'paanch','छह':'chhe','छः':'chhe','सात':'saat','आठ':'aath','नौ':'nau','दस':'dus','सौ':'sau','हजार':'hazaar','हज़ार':'hazaar','शून्य':'zero','सर':'sir','मैडम':'madam','बाय':'bye','ओके':'okay','ओक':'okay','हैलो':'hello','हेलो':'hello','थैंक':'thank','यू':'you','रूम':'room','रेट':'rate','प्राइस':'price','बुक':'book','बुकिंग':'booking','होटल':'hotel','ब्रेकफास्ट':'breakfast','ब्रेकफ़ास्ट':'breakfast','डीलक्स':'deluxe','डिलक्स':'deluxe','सुइट':'suite','पूल':'pool','वाईफाई':'Wi-Fi','डिस्काउंट':'discount','चेक':'check','इन':'in','आउट':'out','नंबर':'number','नम्बर':'number','एसी':'AC','पार्किंग':'parking','प्लीज':'please','प्लीज़':'please','राहुल':'Rahul' };
+  const HINDI_WORDS = { 'सिनी':'Vara','सीनी':'Vara','आ':'aa','जा':'jaa','गाड़ी':'gaadi','मैनेजर':'manager','फ्री':'free','टैक्सी':'taxi','एयरपोर्ट':'airport','है':'hai','हैं':'hain','में':'mein','मैं':'main','नहीं':'nahi','क्या':'kya','और':'aur','यह':'yeh','ये':'ye','वह':'woh','वो':'woh','हाँ':'haan','हां':'haan','जी':'ji','की':'ki','के':'ke','का':'ka','को':'ko','से':'se','तो':'toh','ही':'hi','भी':'bhi','पर':'par','ना':'na','न':'na','हो':'ho','हूँ':'hoon','हूं':'hoon','थोड़ा':'thoda','थोड़ी':'thodi','बहुत':'bahut','रहना':'rehna','रहे':'rahe','रहा':'raha','रही':'rahi','पहले':'pehle','कहाँ':'kahan','कहां':'kahan','यहाँ':'yahan','यहां':'yahan','वहाँ':'wahan','वहां':'wahan','लिए':'liye','चाहिए':'chahiye','दीजिए':'dijiye','कीजिए':'kijiye','बताइए':'bataiye','रुपये':'rupaye','रुपए':'rupaye','रूपए':'rupaye','नमस्ते':'namaste','नमस्कार':'namaskar','धन्यवाद':'dhanyavaad','शुक्रिया':'shukriya','मुझे':'mujhe','मेरा':'mera','मेरी':'meri','मेरे':'mere','आप':'aap','आपका':'aapka','आपके':'aapke','आपकी':'aapki','आपको':'aapko','हम':'hum','हमें':'humein','कब':'kab','कितना':'kitna','कितने':'kitne','कितनी':'kitni','कौन':'kaun','कैसे':'kaise','ठीक':'theek','अच्छा':'accha','अच्छी':'acchi','बजे':'baje','तारीख':'tareekh','तारीख़':'tareekh','दिन':'din','रात':'raat','सुबह':'subah','शाम':'shaam','आज':'aaj','कल':'kal','लोग':'log','नाम':'naam','कम':'kam','ज़्यादा':'zyada','ज्यादा':'zyada','एक':'ek','दो':'do','तीन':'teen','चार':'chaar','पांच':'paanch','पाँच':'paanch','छह':'chhe','छः':'chhe','सात':'saat','आठ':'aath','नौ':'nau','दस':'dus','सौ':'sau','हजार':'hazaar','हज़ार':'hazaar','शून्य':'zero','सर':'sir','मैडम':'madam','बाय':'bye','ओके':'okay','ओक':'okay','हैलो':'hello','हेलो':'hello','थैंक':'thank','यू':'you','रूम':'room','रेट':'rate','प्राइस':'price','बुक':'book','बुकिंग':'booking','होटल':'hotel','ब्रेकफास्ट':'breakfast','ब्रेकफ़ास्ट':'breakfast','डीलक्स':'deluxe','डिलक्स':'deluxe','सुइट':'suite','पूल':'pool','वाईफाई':'Wi-Fi','डिस्काउंट':'discount','चेक':'check','इन':'in','आउट':'out','नंबर':'number','नम्बर':'number','एसी':'AC','पार्किंग':'parking','प्लीज':'please','प्लीज़':'please','राहुल':'Rahul' };
   const CONS = { 'क':'k','ख':'kh','ग':'g','घ':'gh','ङ':'n','च':'ch','छ':'chh','ज':'j','झ':'jh','ञ':'n','ट':'t','ठ':'th','ड':'d','ढ':'dh','ण':'n','त':'t','थ':'th','द':'d','ध':'dh','न':'n','प':'p','फ':'ph','ब':'b','भ':'bh','म':'m','य':'y','र':'r','ल':'l','व':'v','श':'sh','ष':'sh','स':'s','ह':'h','ळ':'l','क़':'q','ख़':'kh','ग़':'g','ज़':'z','ड़':'d','ढ़':'dh','फ़':'f' };
   const SIGNS = { 'ा':'aa','ि':'i','ी':'ee','ु':'u','ू':'oo','े':'e','ै':'ai','ो':'o','ौ':'au','ृ':'ri','ॉ':'o','ॅ':'e' };
   const VOWELS = { 'अ':'a','आ':'aa','इ':'i','ई':'ee','उ':'u','ऊ':'oo','ए':'e','ऐ':'ai','ओ':'o','औ':'au','ऋ':'ri','ऑ':'o','ऍ':'e' };
@@ -1055,7 +1055,7 @@
   // A short nudge back to whatever the guest was doing before they went off-topic, so the
   // conversation actually continues rather than just abandoning the booking or complaint
   // the moment something else gets asked.
-  // Pulls dates and guest count out of however the guest phrases it, so Sini never asks for
+  // Pulls dates and guest count out of however the guest phrases it, so Vara never asks for
   // something she has already been told.
   const NUM = { one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10 };
   const toNum = (w) => NUM[w] || parseInt(w, 10);
@@ -1426,7 +1426,7 @@
 
   muteBtn.addEventListener('click', () => {
     muted = !muted;
-    muteBtn.setAttribute('aria-label', muted ? "Turn Sini's voice on" : "Turn Sini's voice off");
+    muteBtn.setAttribute('aria-label', muted ? "Turn Vara's voice on" : "Turn Vara's voice off");
     muteBtn.classList.toggle('off', muted);
     if (call && call.out) call.out.gain.value = muted ? 0 : LOUD;
     if (muted) { const talking = !!currentAudio; stopSpeaking(); if (talking) afterSpeech(speechTicket); }
@@ -1500,7 +1500,7 @@
 
   async function startTalking(){
     if (opening || turn) return;
-    stopSpeaking();                       // tapping while Sini talks cuts in, as you would in person
+    stopSpeaking();                       // tapping while Vara talks cuts in, as you would in person
     setStatus('idle', 'Ready');
     talkHint.textContent = HINT;
     clearTimeout(helpTimer);
@@ -1590,7 +1590,7 @@
   }
 
   // ---------- The live call ----------
-  // One tap opens the line and it stays open: the guest talks whenever they like, Sini answers
+  // One tap opens the line and it stays open: the guest talks whenever they like, Vara answers
   // when they pause, and stops when they cut in. Another tap, or saying bye, ends it.
   // Malayalam and Punjabi have no voice for this, so they keep the tap-to-talk button.
   let call = null;
@@ -1614,7 +1614,7 @@
     }
   });`;
 
-  // Hearing a guest who talks over Sini. While she speaks, the browser turns the microphone down to
+  // Hearing a guest who talks over Vara. While she speaks, the browser turns the microphone down to
   // cancel her voice out, so the guest arrives faint. This learns how much of her own voice still
   // leaks back, and treats anything above that as the guest: a clear voice makes her lower her volume, and everything they say goes through, including the moment before it was noticed. She
   // stops completely as soon as the service hears speech.
@@ -1625,7 +1625,7 @@
     const ear = {
       open: false, since: 0, note: '',
       rest(){ run = 0; clear = 0; before = []; setLow(false); },
-      // level: how loud the microphone is. mine: how loud Sini has been in the last half second, 0 if silent.
+      // level: how loud the microphone is. mine: how loud Vara has been in the last half second, 0 if silent.
       hear(pcm, level, mine, talking, now){
         if (!talking){
           // How noisy the place is: the quieter moments of the last six seconds, so the guest's own
@@ -1668,7 +1668,7 @@
     return ear;
   }
 
-  // Sini keeps one voice for the whole visit. If Google can't give her the live one (its free daily
+  // Vara keeps one voice for the whole visit. If Google can't give her the live one (its free daily
   // limit, say), everything from then on, typed or spoken, is in the other voice. While trying a voice
   // (?try=) she never uses another.
   let visitVoice = '';
@@ -1762,7 +1762,7 @@
       duck: (low) => me.out.gain.setTargetAtTime(muted ? 0 : low ? LOUD * 0.12 : LOUD, vctx.currentTime, 0.03)
     });
     me.ear = ear;
-    // How loud Sini has been over the last half second, from the sound already queued up.
+    // How loud Vara has been over the last half second, from the sound already queued up.
     me.loudness = () => {
       const t = vctx.currentTime;
       while (me.levels.length && me.levels[0].at < t - 0.6) me.levels.shift();
@@ -1791,7 +1791,7 @@
       }
       const label = talking ? 'Speaking…' : me.thinking ? 'Thinking…' : 'Listening…';
       if (statusText.textContent !== label) setStatus(talking ? 'speaking' : me.thinking ? 'idle' : 'listening', label);
-      const hint = talking ? 'Sini is speaking. You can cut in any time.' : 'Your turn, just talk.';
+      const hint = talking ? 'Vara is speaking. You can cut in any time.' : 'Your turn, just talk.';
       if (talkHint.textContent !== hint) talkHint.textContent = hint;
       if (me.hangUp && !talking && me.audioDone && Date.now() - me.hangUp > 400) me.end('bye');
       else if (me.hangUp && !talking && Date.now() - me.hangUp > 6000) me.end('bye');
@@ -1885,7 +1885,7 @@
       me.audioDone = false;
     }
 
-    // Sini's words arrive a sentence at a time and belong in one bubble.
+    // Vara's words arrive a sentence at a time and belong in one bubble.
     function showWords(m){
       const heard = (m.content || '').trim(), text = toLatin(heard);
       if (!text) return;
@@ -1927,7 +1927,7 @@
   avaVoice.addEventListener('change', () => {
     if (call) endCall();
     visitVoice = '';
-    if (!muted && voiceNow() !== 'live'){ unlockAudio(); askedAt.t = Date.now(); speak('Hi, this is Sini at the front desk. How can I help?', true); }
+    if (!muted && voiceNow() !== 'live'){ unlockAudio(); askedAt.t = Date.now(); speak('Hi, this is Vara at the front desk. How can I help?', true); }
   });
 
   function freshCall(){
