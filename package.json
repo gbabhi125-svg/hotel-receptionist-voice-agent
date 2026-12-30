@@ -2,5 +2,8 @@
   "name": "hotel-receptionist-voice-agent",
   "private": true,
   "type": "module",
-  "dependencies": { "ws": "^8.18.0" }
+  "dependencies": {
+    "@vercel/blob": "^3.0.1",
+    "ws": "^8.18.0"
+  }
 }

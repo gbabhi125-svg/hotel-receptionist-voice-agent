@@ -5,6 +5,7 @@ import { callSettings, followLanguage, openAgent, canLive, isOwn, usual, NOT_YET
 import { saidBye, bothSaidBye } from './_words.js';
 import { easeMeera, unpack, pack } from './_sound.js';
 import { AVA_VOICES } from './_voices.js';
+import { recall, remember, earlier } from './_memory.mjs';
 
 const LIMIT_MS = 280000;          // Vercel closes a connection at five minutes
 const AHEAD_MS = 4000;            // how much of her speech to hand over in advance
@@ -24,7 +25,9 @@ export function phoneCall(phone, way, live = true, log = false){
   const ease = voice === VOICE ? easeMeera(8000) : (b) => b;
   const began = Date.now(), language = followLanguage({ hotel: HOTEL, type: 'hotel', lang: 'en-IN' });
   const tell = (m) => { if (phone.readyState === 1 && id) phone.send(JSON.stringify(m)); };
+  let caller = '', memo = null, cut = false;
   const close = () => {
+    if (!closing && caller && agent && agent.past) remember(caller, agent.past, cut);
     closing = true;
     clearInterval(idle); clearTimeout(limit); clearTimeout(warn); clearTimeout(bye); clearTimeout(pump); clearTimeout(tail);
     if (agent && agent.readyState < 2) agent.close();
@@ -81,15 +84,15 @@ export function phoneCall(phone, way, live = true, log = false){
   const finish = () => { clearTimeout(bye); if (leaving){ flush(); queue.push('bye'); send(); bye = setTimeout(close, 12000); } };
   const leave = () => { leaving = true; clearTimeout(bye); bye = setTimeout(finish, 3000); };
   const stay = () => { leaving = false; clearTimeout(bye); };
-  const warn = setTimeout(() => { if (agent && agent.readyState === 1) agent.send(JSON.stringify({ type: 'InjectAgentMessage', message: language.now() === 'Hindi' ? 'Ek baat bata doon, yeh call mujhe thodi der mein rakhni padegi. Kya aap apna naam aur number bata denge? Hamari team aapko call back karke yahin se aage baat karegi.' : 'Just so you know, I will have to end this call in a moment. Could I have your name and number? Our team will call you back and carry on from right here.' })); }, LIMIT_MS - 35000);
-  const limit = setTimeout(close, LIMIT_MS);
+  const warn = setTimeout(() => { if (agent && agent.readyState === 1) agent.send(JSON.stringify({ type: 'InjectAgentMessage', message: language.now() === 'Hindi' ? 'Ek baat bata doon, yeh call thodi der mein kat jayegi. Aap isi number se mujhe dobara call kar lijiye, hum yahin se aage baat karenge.' : 'Just so you know, this call will drop in a moment. Please call me back from this same number, and we will carry on right from here.' })); }, LIMIT_MS - 35000);
+  const limit = setTimeout(() => { cut = true; close(); }, LIMIT_MS);
   // Not a real call, or someone put the phone down without hanging up: don't keep the line open.
   const idle = setInterval(() => { if (Date.now() - busyAt > (agent ? 60000 : 10000)) close(); }, 5000);
 
   phone.on('message', (data) => {
     let m;
     try { m = JSON.parse(data.toString()); } catch (e) { return; }
-    if (m.event === 'start' && !agent){ id = way.id(m); if (!id) return close(); console.log(way.name, 'phone call started'); connect(); }
+    if (m.event === 'start' && !agent){ id = way.id(m); if (!id) return close(); console.log(way.name, 'phone call started'); caller = m.start?.from || m.start?.customParameters?.from || m.start?.caller_id || ''; agent = 1; recall(caller).then(x => { memo = x; agent = null; if (!closing) connect(); }); }
     else if (m.event === 'media' && m.media && m.media.payload){
       const sound = Buffer.from(m.media.payload, 'base64');
       if (agent && agent.ready && agent.readyState === 1) agent.send(sound, { binary: true });
@@ -105,6 +108,7 @@ export function phoneCall(phone, way, live = true, log = false){
     const settings = callSettings({ hotel: HOTEL, type: 'hotel', lang: 'en-IN', voice, live, messages: past, greeting: past.length || pending ? undefined : `Hi, ${daypart()}! ${HOTEL}, this is Sini. How can I help you?` });
     settings.audio = { input: { encoding: way.encoding, sample_rate: 8000 }, output: { encoding: way.encoding, sample_rate: 8000, container: 'none' } };
     if (settings.live) settings.live.log = log;
+    if (settings.live && memo) for (const k in settings.live.prompts) settings.live.prompts[k] += earlier(memo);
     const mine = agent = openAgent(live);
     agent.on('message', (data, binary) => {
       if (binary){ if (!live) data = way.encoding === 'mulaw' ? pack(ease(unpack(data))) : ease(data); spoke = true; busyAt = Math.max(busyAt, Date.now()) + data.length / way.perMs; play(data); return; }
