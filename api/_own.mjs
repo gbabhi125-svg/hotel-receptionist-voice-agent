@@ -331,7 +331,7 @@ export class OwnAgent extends EventEmitter {
       if (t.parts.length > (t.parts.some(x => /siddh|sapphire|सिद्ध/i.test(x.text)) ? 5 : 2)) return true;      // three sentences is plenty on a phone, six when naming both hotels
       if (!saidBye(t.heard) && /शुभ (?:रात्रि|दिन|यात्रा)|good ?night|have a (?:good|great|nice|lovely|wonderful|pleasant)|see(?:ing)? you|look forward|take care|नमस्ते|अलविदा|फिर मिल|देखेंगे|मिलते हैं/i.test(sentence) && t.text) return true;      // no goodbye before the guest's
       if (t.asked) return true;      // one question, then it's the guest's turn
-      sentence = brief(sentence.replace(/[([]?\bend_call\b(?:\(\))?[)\]]?\.?/g, ''));
+      sentence = brief(sentence.replace(/[([]?\bend_call\b(?:\(\))?[)\]]?\.?/g, '').replace(/\[?\bignore\b\]?\.?/gi, ''));      // [ignore]: talk that wasn't meant for her, so nothing is said
       if (!sentence) return true;
       // Never the same line twice in a call, the welcome above all, unless the guest asked to hear it again.
       if (!/repeat|again|once more|फिर से|dobara|दोबारा|phir se|samjha nahi|समझ नहीं/i.test(t.heard)){
