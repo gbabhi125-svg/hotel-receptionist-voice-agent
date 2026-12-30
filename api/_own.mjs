@@ -83,6 +83,9 @@ const warm = (url = THINK) => { ask(new URL('/', url).href, {}).then(r => r.resu
 
 // Murf's voices. Each sentence is a request of its own, and they are handed over in order. It takes and
 // gives the same messages as the Cartesia connection, so the rest of the call can't tell them apart.
+// Indian names are written in Hindi letters for her voice, so she says them the Indian way.
+const NAMES = [[/\bSini\b/g, 'सिनी'], [/\bSiddha\b/gi, 'सिद्धा'], [/\bManjh?awali\b/gi, 'मंझावली'], [/\bFaridabad\b/gi, 'फ़रीदाबाद'], [/\bHaryana\b/gi, 'हरियाणा'], [/\bVaranasi\b/gi, 'वाराणसी'], [/\bUttar Pradesh\b/gi, 'उत्तर प्रदेश'], [/\bKashi Vishwanath\b/gi, 'काशी विश्वनाथ'], [/\bJasana\b/gi, 'जसाना'], [/\bAkbarpur\b/gi, 'अकबरपुर'], [/\bNizamuddin\b/gi, 'निज़ामुद्दीन'], [/\bCantonment\b/gi, 'कैंटोनमेंट']];
+const SAY = (t) => NAMES.reduce((s, [r, w]) => s.replace(r, w), t);
 class MurfMouth extends EventEmitter {
   readyState = 1; #id; #turns = new Map();
   constructor(id){ super(); this.#id = id; warm(MURF); }
@@ -105,7 +108,7 @@ class MurfMouth extends EventEmitter {
   // Now and then a request hangs. If no sound has come back in 700 ms the same words are asked for again,
   // and whichever answers first is used.
   #fetch(text, signal){
-    const body = { text: text.replace(/\bSini\b/g, 'सिनी'), voiceId: this.#id, locale: /[\u0900-\u0963]/.test(text.replace(/सिनी/g, '')) ? 'hi-IN' : 'en-IN', model: 'falcon-2.1', format: 'PCM', sampleRate: RATE };
+    const body = { text: SAY(text), voiceId: this.#id, locale: /[\u0900-\u0963]/.test(text.replace(/सिनी/g, '')) ? 'hi-IN' : 'en-IN', model: 'falcon-2.1', format: 'PCM', sampleRate: RATE };
     return new Promise((ok, no) => {
       const tries = []; let open = 0, won = false, timer;
       const go = () => {
@@ -325,7 +328,7 @@ export class OwnAgent extends EventEmitter {
     let rest = '', waiting = '', usage = null, text = '', finish = '';
     // One sentence at a time: checked, put right, and only then sent to be spoken.
     const pass = (sentence) => {
-      if (t.parts.length > 2) return true;      // three sentences is plenty on a phone
+      if (t.parts.length > (t.parts.some(x => /siddh|sapphire|सिद्ध/i.test(x.text)) ? 5 : 2)) return true;      // three sentences is plenty on a phone, six when naming both hotels
       if (!saidBye(t.heard) && /शुभ (?:रात्रि|दिन|यात्रा)|good ?night|have a (?:good|great|nice|lovely|wonderful|pleasant)|see(?:ing)? you|look forward|take care|नमस्ते|अलविदा|फिर मिल|देखेंगे|मिलते हैं/i.test(sentence) && t.text) return true;      // no goodbye before the guest's
       if (t.asked) return true;      // one question, then it's the guest's turn
       sentence = brief(sentence.replace(/[([]?\bend_call\b(?:\(\))?[)\]]?\.?/g, ''));
