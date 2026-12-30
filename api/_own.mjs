@@ -336,7 +336,12 @@ export class OwnAgent extends EventEmitter {
       // Never the same line twice in a call, the welcome above all, unless the guest asked to hear it again.
       if (!/repeat|again|once more|फिर से|dobara|दोबारा|phir se|samjha nahi|समझ नहीं/i.test(t.heard)){
         const key = (x) => x.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim(), k = key(sentence), past = her.join(' ');
-        if (/welcome to|स्वागत|swagat/i.test(sentence)) return true;      // the welcome is only in the greeting
+        if (/welcome to|स्वागत|swagat/i.test(sentence)) return true;
+        // A "hello?" in the middle of a call means "are you there?": no second greeting, just show you are listening.
+        if (her.length && /^\s*(?:hi|hello|namaste|नमस्ते|हैलो|हेलो)\b|how (?:can|may) i help|किस प्रकार (?:आपकी )?सहायता|कैसे मदद|क्या मदद कर/i.test(sentence)){
+          if (t.parts.length) return true;
+          sentence = /[\u0900-\u0963]/.test(sentence + t.heard) || t.language === 'Hindi' ? 'हाँ जी, बोलिए, मैं सुन रहा हूँ।' : "Yes, I'm listening, please go ahead.";
+        }      // the welcome is only in the greeting
         if (k.split(' ').length >= 5 && her.some(x => key(x).includes(k))) return true;
       }
       const { text: right, wrong, again } = check(sentence, { type, guest, her: [...her, t.text] });
