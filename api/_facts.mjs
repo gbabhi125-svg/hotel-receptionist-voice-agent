@@ -231,7 +231,7 @@ export function check(text, { type = 'hotel', guest = [], her = [] } = {}){
   }
 
   // Said in one breath, except the three rates and reading a booking back.
-  if (text.split(/\s+/).length > (FOUR ? 45 : 24) && !theirsIn(text) && (text.match(/\d,\d{3}/g) || []).length < 2) wrong.push('Too long. Say only the answer, in under twelve words.');
+  if (text.split(/\s+/).length > (FOUR ? 55 : 24) && !theirsIn(text) && (text.match(/\d,\d{3}/g) || []).length < 2) wrong.push('Too long. Say only the answer, in under twelve words.');
 
   // "It's booked" only after she has read it back and the guest has said yes.
   if (BOOKED.test(text) && !/\?\s*$/.test(text) && !clear && !her.some(h => BOOKED.test(h) && !/\?/.test(h))){
