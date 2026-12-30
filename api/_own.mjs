@@ -333,6 +333,12 @@ export class OwnAgent extends EventEmitter {
       if (t.asked) return true;      // one question, then it's the guest's turn
       sentence = brief(sentence.replace(/[([]?\bend_call\b(?:\(\))?[)\]]?\.?/g, ''));
       if (!sentence) return true;
+      // Never the same line twice in a call, the welcome above all, unless the guest asked to hear it again.
+      if (!/repeat|again|once more|फिर से|dobara|दोबारा|phir se|samjha nahi|समझ नहीं/i.test(t.heard)){
+        const key = (x) => x.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim(), k = key(sentence), past = her.join(' ');
+        if (/welcome to|स्वागत|swagat/i.test(sentence) && /welcome to|स्वागत|swagat/i.test(past)) return true;
+        if (k.split(' ').length >= 5 && her.some(x => key(x).includes(k))) return true;
+      }
       const { text: right, wrong, again } = check(sentence, { type, guest, her: [...her, t.text] });
       const hindi = /[\u0900-\u0963]{2}/.test(right);
       if (t.language === 'English' && hindi || t.language === 'Hindi' && !hindi && right.split(' ').length > 3) again.push(`The guest is speaking ${t.language}. Reply only in ${t.language}.`);

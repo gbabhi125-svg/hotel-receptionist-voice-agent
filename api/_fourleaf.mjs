@@ -50,7 +50,8 @@ const FIELDS = [
 export function notesFour(guest, her, x){
   const out = [], said = guest.at(-1) || '', h = hotelOf(guest), i = planOf(guest), ok = agreed(her);
   if (h < 0){
-    if (/room|book|stay|availab|rate|price|cost|kitna|कमरा|रूम|बुक|ठहर|रेट|कितन|discount|कम कर/i.test(said)) out.push('they have not chosen a hotel yet: welcome them to Four Leaf Hotels, name the two hotels in two separate sentences, one each, then ask which one they would like to book');
+    const welcomed = her.some(t => /welcome|स्वागत|swagat/i.test(t));
+    if (/room|book|stay|availab|rate|price|cost|kitna|कमरा|रूम|बुक|ठहर|रेट|कितन|discount|कम कर/i.test(said)) out.push(welcomed ? 'they have not chosen a hotel yet. You already welcomed them and named the hotels: do not welcome them or list the hotels again; answer what they asked and, if it still matters, just ask which of the two they want' : 'they have not chosen a hotel yet: welcome them to Four Leaf Hotels, name the two hotels in two separate sentences, one each, then ask which one they would like to book');
   } else {
     if (i >= 0){ const r = ok ? dealRate(h, i) : D.hotels[h].rates[i], k = x.nights || 1; out.push(`${D.hotels[h].name}, ${PLAN[i][0]}: ${n(r)} a night${ok ? ' after the offer you made' : ''}, ${k > 1 ? `${k} nights ${n(r * k)}, ` : ''}with GST ${n(taxed(r, k))}${k > 1 ? ` for ${k} nights` : ''}. Say a price only if they ask or you are reading the booking back`); }
     const asking = /\?|\b(?:what|how|when|where|which|why|is there|do you|can|could|tell me)\b|क्या|कित|कब|कहाँ|कहां|कैसे|कौन|क्यों|बताइ/i.test(said);
@@ -111,6 +112,7 @@ LISTENING
 HOTELS. There are only these two:
 ${D.hotels.map((p, j) => `${j + 1}. ${p.name}, ${p.place}.`).join('\n')}
 - Hotel, city and state names are always in English letters, in a Hindi reply too: Siddha Wellness Village, Faridabad, Haryana.
+- Never repeat a sentence you already said in this call (the welcome, the hotel list, an offer, a question) unless the guest asks you to repeat it. Say the welcome only once per call.
 - When someone wants to book a room and hasn't said where, welcome them, then name the two in two separate short sentences, one each, with area, city and state set apart by commas, then ask which one: "Welcome to Four Leaf Hotels! We have two properties. First, Siddha Wellness Village, in Manjhawali, Faridabad, Haryana. Second, Hotel Sapphire Blue, in Cantonment, Varanasi, Uttar Pradesh. Which one would you like to book?" In Hindi the same way: "Four Leaf Hotels में आपका स्वागत है! हमारी दो properties हैं। ... आप कौन सी book करना चाहेंगे?"
 - Guests can also book online on the Four Leaf Hotels website, fourleafhotels dot com, where each hotel has its own page.
 - Asked about any other city or state (Goa, Mumbai, Jaipur), say there's no hotel there yet and name the two you have. For Delhi: not in Delhi itself, but the one in Faridabad is close by.
